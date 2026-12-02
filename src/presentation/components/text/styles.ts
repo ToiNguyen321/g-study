@@ -1,0 +1,14 @@
+import { StyleSheet } from 'react-native-unistyles';
+
+export const styles = StyleSheet.create(({ colors, typography }) => ({
+  ...typography,
+  heading: typography.sectionTitle,
+  primary: { color: colors.text.primary },
+  secondary: { color: colors.text.secondary },
+  disabled: { color: colors.text.disabled },
+  onSelected: { color: colors.action.onSelected },
+  onPrimary: { color: colors.action.onPrimary },
+  action: { color: colors.action.primary },
+  success: { color: colors.status.success },
+  error: { color: colors.status.error },
+}));

@@ -1,97 +1,88 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# AI Engineering Base Template — v2.0
 
-# Getting Started
+Bộ quy chuẩn tái sử dụng cho AI coding agent và developer, tiếng Việt. Universal engineering rules độc lập stack; React Native CLI + TypeScript + Clean Architecture/MVVM là profile tham chiếu đầy đủ. Đây là **documentation-first starter**, không phải app RN đã build hay thư viện UI đã cài đặt.
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+## GStudy
 
-## Step 1: Start Metro
-
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
-
-To start the Metro dev server, run the following command from the root of your React Native project:
+GStudy dùng Yarn 4 và React Native CLI. Header, tab bar và các component dùng chung nằm trong `src/presentation`. Theme dùng React Native Unistyles, cấu hình trong `src/styles`, theo [đặc tả UI GStudy](app-docs/ui/01-theme.md). Đổi Sáng, Tối hoặc Theo hệ thống trong Cài đặt → Giao diện. Lựa chọn được lưu trên thiết bị. Từ điển nằm ở `src/locales/vi.json` và `src/locales/en.json`, với tiếng Việt là mặc định.
 
 ```sh
-# Using npm
-npm start
-
-# OR using Yarn
+yarn install --immutable
 yarn start
 ```
 
-## Step 2: Build and run your app
-
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
-
-### Android
+Mở terminal riêng để chạy `yarn android`. Với iOS, cài Pods sau khi clone hoặc thay đổi dependency native, rồi chạy app từ root.
 
 ```sh
-# Using npm
-npm run android
-
-# OR using Yarn
-yarn android
-```
-
-### iOS
-
-For iOS, remember to install CocoaPods dependencies (this only needs to be run on first clone or after updating native deps).
-
-The first time you create a new project, run the Ruby bundler to install CocoaPods itself:
-
-```sh
-bundle install
-```
-
-Then, and every time you update your native dependencies, run:
-
-```sh
-bundle exec pod install
-```
-
-For more information, please visit [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
-
-```sh
-# Using npm
-npm run ios
-
-# OR using Yarn
+(cd ios && pod install)
 yarn ios
 ```
 
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
+Trong Xcode, mở `ios/GStudy.xcworkspace`.
 
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
+```sh
+yarn test --runInBand --no-watchman
+yarn typecheck
+yarn lint
+yarn format:check
+```
 
-## Step 3: Modify your app
+GitHub Actions chạy các lệnh kiểm tra trên pull request và khi push vào `main`. Xem [project context](base-docs/project-context.md) để biết phiên bản, phạm vi và các gate của GStudy.
 
-Now that you have successfully run the app, let's make changes!
+Trong màn hình, lấy hàm từ `useOverlays` ở `@/presentation/components/overlay-host/hook` rồi gọi trong sự kiện. Provider được mount sẵn ở app root.
 
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
+```tsx
+const { showBottomSheet, showModal, showPopup, showToast } = useOverlays();
 
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
+showBottomSheet(<SheetContent />, { snapPoints: ['50%', '90%'] });
+showModal(<ModalContent />);
+showPopup(({ dismiss }) => <PopupContent onClose={dismiss} />);
+showToast('common.retry');
+```
 
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
+Truyền `scroll: true` khi muốn host cuộn nội dung sheet/modal/popup. Khi cung cấp `snapPoints`, liệt kê các điểm từ thấp đến cao. Xem [hợp đồng overlay](docs/decisions/ADR-0002-overlay-host.md) để biết cách đóng và thay thế.
 
-## Congratulations! :tada:
+## Dùng trong dự án mới
 
-You've successfully run and modified your React Native App. :partying_face:
+1. Copy `AGENTS.md`, `docs/`, `tools/` vào root repository (không ghi đè tài liệu đã có). README này có thể đổi tên thành `AI-BASE-README.md` nếu repo đã có README.
+2. Điền `docs/project-context.md`: chọn profile, stack/version, commands, alias, module tùy chọn, theme, locale, yêu cầu và gate. Không để placeholder cho thông tin bắt buộc trước feature đầu tiên.
+3. Đọc `docs/workflows/bootstrap.md`. Nếu dùng RN, khởi tạo project native theo phiên bản đã duyệt; chạy `python3 tools/scaffold-rn.py --root .` để xem cấu trúc dự kiến, thêm `--apply` để tạo thư mục còn thiếu; `--p0` thêm folder component, `--sqlite`, `--remote`, `--e2e` chỉ khi capability được bật (không sinh code/package, không ghi đè).
+4. Xây dựng P0 shared components theo `docs/profiles/react-native/components.md`, token engine, i18n và test harness. Dùng screen showcase nội bộ để nghiệm thu. Chỉ sau khi nền tảng hoạt động mới triển khai feature đầu tiên.
+5. Copy templates cho mỗi feature, lưu specs vào `docs/features/<feature>/`, ADR vào `docs/decisions/`. Agent phải đọc root AGENTS và hướng dẫn theo task.
 
-### Now what?
+## Dùng cho repository có sẵn
 
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
+Inventory code và conventions trước. So sánh với base; giữ public API, alias và cấu trúc đang chạy nếu chưa duyệt migration. Không tự đổi tên component, format toàn repo hoặc nâng phiên bản. Ghi ngoại lệ trong project-context và ADR; triển khai dần bằng vertical slice.
 
-# Troubleshooting
+## Bố cục bộ tài liệu
 
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
+```text
+AGENTS.md                       # Entry point bắt buộc cho agent
+README.md                       # Cách áp dụng
+CHANGELOG.md                    # Phiên bản base
+docs/
+   project-context.md           # Điền riêng từng sản phẩm
+   standards/                   # Engineering, architecture, testing, data/security
+   profiles/react-native/       # Structure, design, components, screens/forms, offline/sync
+   workflows/                   # Bootstrap, feature, UI, maintenance, release
+   templates/                   # PRD, technical, UI, test, ADR, task report
+   features/                    # Specs thực tế, không chứa nghiệp vụ cũ
+   decisions/                   # ADR thực tế
+   references/                  # Nguồn và quyết định chuẩn hóa
+ tools/scaffold-rn.py            # Tạo folder tùy chọn, dry-run mặc định
+```
 
-# Learn More
+## Mức độ áp dụng
 
-To learn more about React Native, take a look at the following resources:
+| Lớp          | Áp dụng                                                   |
+| ------------ | --------------------------------------------------------- |
+| Universal    | Tất cả repo: context, workflow, quality, safety           |
+| React Native | Khi chọn RN: folder, UI primitives, theme, MVVM, form     |
+| Capability   | Chỉ khi dùng DB/sync/auth/cloud/notifications/media       |
+| Project      | Nghiệp vụ, brand, role, schema, API, KPI của sản phẩm mới |
 
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+Không copy màu, dữ liệu trẻ em, schema, Firebase collections, role và KPI của Cẩm nang dạy bé sang app khác. Các API dưới dạng contract minh họa; phải kiểm tra phiên bản thực trước khi implement.
+
+## Prompt khởi tạo đề xuất
+
+> Đọc AGENTS.md, project-context và bootstrap workflow. Inventory repository và lập kế hoạch foundation theo profile đã chọn. Xây dựng từng P0 component theo catalog; không tạo duplicate, không tự cài package, không bỏ test. Hoàn thành một vertical slice mẫu có typecheck, lint, tests và native smoke test trước khi triển khai nghiệp vụ. Báo cáo kết quả thực tế theo task-report.

@@ -1,0 +1,186 @@
+import { useIsFocused } from '@react-navigation/native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AppState } from 'react-native';
+
+import { useLocalWorkspace } from '@/app/local-workspace-provider';
+import { composeSampleAudio } from '@/di/sample-audio';
+import { sampleAudioDefaultVoice } from '@/domain/entities/audio/sample-audio';
+import type {
+  AudioFailure,
+  PlayerCommand,
+  PlayerSnapshot,
+  SampleAudioAsset,
+  SampleAudioSource,
+} from '@/domain/entities/audio/sample-audio';
+
+let nextSession = 0;
+
+export function useSampleAudioPlayer(
+  { materialId, segmentId, contentVersion, text }: SampleAudioSource,
+  cacheOnly = false,
+) {
+  const { profile, languageProfile } = useLocalWorkspace();
+  const ownerId = profile.id;
+  const { id: languageProfileId, locale } = languageProfile;
+  const voice = languageProfile.preferredVoice ?? sampleAudioDefaultVoice;
+  const source = useMemo(
+    () => ({ materialId, segmentId, contentVersion, text }),
+    [materialId, segmentId, contentVersion, text],
+  );
+  const { player, audio } = useMemo(
+    () => composeSampleAudio({ ownerId, languageProfileId }, locale, voice),
+    [ownerId, languageProfileId, locale, voice],
+  );
+
+  const focused = useIsFocused();
+  const [foreground, setForeground] = useState(
+    AppState.currentState !== 'background' &&
+      AppState.currentState !== 'inactive',
+  );
+  const [asset, setAsset] = useState<SampleAudioAsset | null | undefined>();
+  const [state, setState] = useState<PlayerSnapshot | null>(null);
+  const [error, setError] = useState<AudioFailure | null>(null);
+  const [generating, setGenerating] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const session = useRef<{
+    id: string;
+    controller: AbortController;
+    pending: boolean;
+    polling: boolean;
+    action: number;
+  } | null>(null);
+
+  useEffect(() => {
+    const listener = AppState.addEventListener('change', value => {
+      if (value !== 'active') session.current?.controller.abort();
+      setForeground(value === 'active');
+    });
+    return () => listener.remove();
+  }, []);
+
+  useEffect(() => {
+    if (!focused || !foreground) return;
+    const current = {
+      id: `reader-audio-${++nextSession}`,
+      controller: new AbortController(),
+      pending: false,
+      polling: false,
+      action: 0,
+    };
+    session.current = current;
+    setAsset(undefined);
+    setState(null);
+    setGenerating(false);
+    setError(null);
+    const { signal } = current.controller;
+    audio.read(source, cacheOnly).then(result => {
+      if (signal.aborted) return;
+      if (result.kind === 'left') setError(result.error);
+      else setAsset(result.value);
+    });
+    return () => {
+      session.current = null;
+      current.controller.abort();
+      player.stop(current.id).catch(() => {
+        // The platform also releases playback when the host pauses or is invalidated.
+      });
+    };
+  }, [audio, source, focused, foreground, attempt, player, cacheOnly]);
+
+  const playing = state?.playing === true;
+  useEffect(() => {
+    if (!playing) return;
+    const timer = setInterval(async () => {
+      const current = session.current;
+      if (
+        !current ||
+        current.pending ||
+        current.polling ||
+        current.controller.signal.aborted
+      )
+        return;
+      current.polling = true;
+      const action = current.action;
+      try {
+        const result = await player.command(current.id, 'snapshot');
+        if (current.controller.signal.aborted || current.action !== action)
+          return;
+        if (result.kind === 'left') {
+          setState(null);
+          if (result.error.code !== 'cancelled') setError(result.error);
+        } else setState(result.value);
+      } finally {
+        current.polling = false;
+      }
+    }, 350);
+    return () => clearInterval(timer);
+  }, [player, playing]);
+
+  async function generate() {
+    if (cacheOnly) return;
+    const current = session.current;
+    if (!current || current.pending || current.controller.signal.aborted)
+      return;
+    current.pending = true;
+    setGenerating(true);
+    setError(null);
+    const { signal } = current.controller;
+    try {
+      const result = await audio.generate(source, signal, true);
+      if (signal.aborted) return;
+      if (result.kind === 'left') setError(result.error);
+      else setAsset(result.value);
+    } finally {
+      current.pending = false;
+      if (!signal.aborted) setGenerating(false);
+    }
+  }
+
+  async function control(command: PlayerCommand, value?: number) {
+    const current = session.current;
+    if (
+      !current ||
+      current.pending ||
+      !asset ||
+      current.controller.signal.aborted
+    )
+      return;
+    current.pending = true;
+    current.action++;
+    setError(null);
+    const {
+      id,
+      controller: { signal },
+    } = current;
+    try {
+      if (state === null) {
+        const loaded = await player.load(id, asset.fileId);
+        if (signal.aborted) return;
+        if (loaded.kind === 'left') {
+          if (loaded.error.code === 'missing') setAsset(null);
+          if (loaded.error.code !== 'cancelled') setError(loaded.error);
+          return;
+        }
+        setState(loaded.value);
+      }
+      const result = await player.command(id, command, value);
+      if (signal.aborted) return;
+      if (result.kind === 'left') {
+        setState(null);
+        if (result.error.code !== 'cancelled') setError(result.error);
+      } else setState(result.value);
+    } finally {
+      current.pending = false;
+    }
+  }
+
+  return {
+    asset,
+    state,
+    error,
+    generating,
+    control,
+    generate,
+    reload: () => setAttempt(value => value + 1),
+  };
+}

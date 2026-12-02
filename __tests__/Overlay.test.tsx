@@ -1,0 +1,193 @@
+import { useEffect } from 'react';
+import BottomSheet from '@gorhom/bottom-sheet';
+import { Modal, ScrollView, StyleSheet } from 'react-native';
+import { act } from 'react-test-renderer';
+
+import { translate } from '@/locales/i18n';
+import { Button } from '@/presentation/components/button';
+import { Header } from '@/presentation/components/header';
+import { OverlayProvider } from '@/presentation/components/overlay-host';
+import { useOverlays } from '@/presentation/components/overlay-host/hook';
+import type { OverlayHandle } from '@/presentation/components/overlay-host/hook';
+import { ScreenWrapper } from '@/presentation/components/screen-wrapper';
+import { Text } from '@/presentation/components/text';
+import { themes } from '@/styles/theme';
+import { applyThemeMode } from '@/styles/unistyles';
+
+import { findNative, press, render } from '../test-utils/render';
+
+type OverlayActions = ReturnType<typeof useOverlays>;
+
+function CaptureActions({
+  capture,
+}: {
+  capture: (actions: OverlayActions) => void;
+}) {
+  const actions = useOverlays();
+  useEffect(() => capture(actions), [actions, capture]);
+  return null;
+}
+
+async function mountOverlays() {
+  let actions: OverlayActions | undefined;
+  const root = await render(
+    <>
+      <OverlayProvider>
+        <CaptureActions
+          capture={next => {
+            actions = next;
+          }}
+        />
+      </OverlayProvider>
+    </>,
+  );
+  if (actions === undefined) {
+    throw new Error('Expected overlay actions to be available.');
+  }
+  return { root, actions };
+}
+
+test('shows a modal, replaces it with a popup and ignores an old dismiss handle', async () => {
+  const { root, actions } = await mountOverlays();
+  let first: OverlayHandle | undefined;
+  await act(() => {
+    first = actions.showModal(<Text t18n="home.welcome" />);
+  });
+  expect(findNative(root, 'app.modal.surface')).toHaveLength(1);
+
+  await act(() => {
+    actions.showPopup(({ dismiss }) => (
+      <Button
+        t18n="common.dismiss"
+        onPress={dismiss}
+        testID="test.popup.close"
+      />
+    ));
+    first?.dismiss();
+  });
+  expect(findNative(root, 'app.modal.surface')).toHaveLength(0);
+  expect(findNative(root, 'app.popup.surface')).toHaveLength(1);
+  await press(findNative(root, 'test.popup.close')[0]);
+  expect(findNative(root, 'app.popup.surface')).toHaveLength(0);
+});
+
+test('dismisses via the backdrop by default and respects the opt-out', async () => {
+  const { root, actions } = await mountOverlays();
+  const content = <Text t18n="settings.title" />;
+
+  await act(() => {
+    actions.showPopup(content);
+  });
+  await press(findNative(root, 'app.popup.backdrop')[0]);
+  expect(findNative(root, 'app.popup.surface')).toHaveLength(0);
+
+  await act(() => {
+    actions.showPopup(content, { dismissOnBackdrop: false });
+  });
+  expect(findNative(root, 'app.popup.backdrop')).toHaveLength(0);
+  await act(() => {
+    root.findByType(Modal).props.onRequestClose();
+  });
+  expect(findNative(root, 'app.popup.surface')).toHaveLength(0);
+});
+
+test('passes snap points to Gorhom and clears the sheet when it closes', async () => {
+  const { root, actions } = await mountOverlays();
+  await act(() => {
+    actions.showBottomSheet(
+      <Text t18n="settings.title" testID="test.sheet.content" />,
+      {
+        snapPoints: ['50%', '90%'],
+        scroll: true,
+      },
+    );
+  });
+
+  const sheet = root.findByType(BottomSheet);
+  expect(sheet.props.snapPoints).toEqual(['50%', '90%']);
+  expect(sheet.props.enableDynamicSizing).toBe(false);
+  expect(sheet.props.enablePanDownToClose).toBe(true);
+  expect(findNative(root, 'test.sheet.content')).toHaveLength(1);
+  await act(() => {
+    sheet.props.onClose();
+  });
+  expect(findNative(root, 'test.sheet.content')).toHaveLength(0);
+});
+
+test('shows a custom toast over a modal and expires only the toast', async () => {
+  jest.useFakeTimers();
+  try {
+    const { root, actions } = await mountOverlays();
+    await act(() => {
+      actions.showModal(<Text t18n="settings.title" />);
+      actions.showToast(
+        <Text t18n="common.retry" testID="test.toast.content" />,
+        { durationMs: 100 },
+      );
+    });
+    expect(findNative(root, 'test.toast.content')).toHaveLength(1);
+    await act(() => {
+      jest.advanceTimersByTime(100);
+    });
+    expect(findNative(root, 'test.toast.content')).toHaveLength(0);
+    expect(findNative(root, 'app.modal.surface')).toHaveLength(1);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test('leaves list screens unscrolled and exposes localized header actions', async () => {
+  const onBack = jest.fn();
+  const root = await render(
+    <>
+      <ScreenWrapper padding="none">
+        <Header
+          titleKey="settings.title"
+          subtitleKey="settings.appearance"
+          onBack={onBack}
+          testID="test.header"
+        />
+      </ScreenWrapper>
+      <ScreenWrapper scroll>
+        <Text t18n="home.welcome" />
+      </ScreenWrapper>
+    </>,
+  );
+
+  expect(root.findAllByType(ScrollView)).toHaveLength(1);
+  const [back] = findNative(root, 'test.header.back');
+  expect(back.props.accessibilityLabel).toBe(translate('common.back'));
+  await press(back);
+  expect(onBack).toHaveBeenCalledTimes(1);
+});
+
+test('đổi màu popup và bottom sheet đang mở theo theme Unistyles', async () => {
+  const { root, actions } = await mountOverlays();
+  const content = <Text t18n="home.welcome" />;
+  await act(() => {
+    actions.showPopup(content);
+  });
+  const [popup] = findNative(root, 'app.popup.surface');
+  expect(StyleSheet.flatten(popup.props.style).backgroundColor).toBe(
+    themes.light.colors.bg.surface,
+  );
+  await act(() => applyThemeMode('dark'));
+  expect(StyleSheet.flatten(popup.props.style).backgroundColor).toBe(
+    themes.dark.colors.bg.surface,
+  );
+
+  await act(() => {
+    actions.showBottomSheet(content);
+  });
+  const sheet = root.findByType(BottomSheet);
+  expect(sheet.props.backgroundStyle.backgroundColor).toBe(
+    themes.dark.colors.bg.surface,
+  );
+  await act(() => applyThemeMode('light'));
+  expect(sheet.props.backgroundStyle.backgroundColor).toBe(
+    themes.light.colors.bg.surface,
+  );
+  expect(sheet.props.handleIndicatorStyle.backgroundColor).toBe(
+    themes.light.colors.border.control,
+  );
+});

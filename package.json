@@ -4,16 +4,29 @@
   "private": true,
   "scripts": {
     "android": "react-native run-android",
+    "format:check": "prettier --check .eslintrc.js App.tsx babel.config.js jest.config.js jest.setup.js .github/workflows/ci.yml 'src/**/*.{ts,tsx,json}' '__tests__/**/*.{ts,tsx}' 'test-utils/**/*.{js,ts,tsx}' 'metro.config.js'",
     "ios": "react-native run-ios",
     "lint": "eslint .",
     "start": "react-native start",
-    "test": "jest"
+    "test": "node --experimental-sqlite ./node_modules/jest/bin/jest.js",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@gorhom/bottom-sheet": "5.2.14",
+    "@op-engineering/op-sqlite": "19.0.4",
+    "@react-native/normalize-colors": "0.88.1",
+    "@react-navigation/bottom-tabs": "^7",
+    "@react-navigation/native": "^7",
+    "@react-navigation/native-stack": "^7",
     "react": "19.3.0",
     "react-native": "0.88.1",
-    "@react-native/new-app-screen": "0.88.1",
-    "react-native-safe-area-context": "^5.5.2"
+    "react-native-gesture-handler": "~3.5.0",
+    "react-native-nitro-modules": "0.37.2",
+    "react-native-reanimated": "~4.8.0",
+    "react-native-safe-area-context": "^5.5.2",
+    "react-native-screens": "patch:react-native-screens@npm%3A4.30.1#~/.yarn/patches/react-native-screens-npm-4.30.1-9fbc94c33e.patch",
+    "react-native-unistyles": "3.9.0",
+    "react-native-worklets": "~0.14.0"
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",
@@ -38,5 +51,20 @@
   },
   "engines": {
     "node": ">= 22.11.0"
+  },
+  "packageManager": "yarn@4.3.1+sha512.af78262d7d125afbfeed740602ace8c5e4405cd7f4735c08feb327286b2fdb2390fbca01589bfd1f50b1240548b74806767f5a063c94b67e431aabd0d86f7774",
+  "codegenConfig": {
+    "name": "GStudyGeminiSpec",
+    "type": "modules",
+    "jsSrcsDir": "src/specs",
+    "android": {
+      "javaPackageName": "com.gstudy"
+    },
+    "ios": {
+      "modulesProvider": {
+        "GStudyGemini": "GStudyGemini",
+        "GStudyMedia": "GStudyMedia"
+      }
+    }
   }
 }

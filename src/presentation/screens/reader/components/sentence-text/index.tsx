@@ -1,0 +1,70 @@
+import { Text, View } from 'react-native';
+
+import type {
+  Annotation,
+  ReadingFontSize,
+  ReadingLineSpacing,
+} from '@/domain/entities/reader/reader';
+import type { VocabularyMark } from '@/domain/use-cases/vocabulary/reader-marks';
+
+import { styles } from '../../styles';
+import { annotatedLines, textRuns } from './runs';
+
+export function SentenceText({
+  text,
+  annotations,
+  marks,
+  fontSize,
+  lineSpacing,
+}: {
+  text: string;
+  annotations: readonly Annotation[];
+  marks: readonly VocabularyMark[];
+  fontSize: ReadingFontSize;
+  lineSpacing: ReadingLineSpacing;
+}) {
+  const runs = textRuns(text, annotations, marks);
+  const notes = annotations.filter(item => item.note);
+  const readingStyle = styles.reading(fontSize, lineSpacing);
+  function renderRuns(items: typeof runs) {
+    return items.map(run => (
+      <Text
+        key={run.start}
+        style={[
+          run.annotated && styles.annotation,
+          !run.annotated && run.status && styles[run.status],
+          run.annotated && styles.annotationMarker,
+        ]}
+      >
+        {run.text}
+      </Text>
+    ));
+  }
+  if (notes.length === 0) {
+    return <Text style={readingStyle}>{renderRuns(runs)}</Text>;
+  }
+
+  return annotatedLines(text, notes, runs).map(line => (
+    <View key={line.start} style={styles.rubyLine}>
+      {line.tokens.length === 0 && <Text style={readingStyle}>{' '}</Text>}
+      {line.tokens.map(token => (
+        <View key={token.start} style={styles.rubyWord}>
+          <Text
+            accessibilityElementsHidden
+            importantForAccessibility="no"
+            style={styles.rubyNote}
+            numberOfLines={1}
+            testID={
+              token.notes.length
+                ? `reader.annotation.inline.${token.start}`
+                : undefined
+            }
+          >
+            {token.notes.length ? token.notes.join(' · ') : ' '}
+          </Text>
+          <Text style={readingStyle}>{renderRuns(token.runs)}</Text>
+        </View>
+      ))}
+    </View>
+  ));
+}

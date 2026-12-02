@@ -1,0 +1,96 @@
+import { useCallback, useMemo, useRef } from 'react';
+import type { ComponentRef } from 'react';
+import BottomSheet, {
+  BottomSheetBackdrop,
+  BottomSheetScrollView,
+  BottomSheetView,
+} from '@gorhom/bottom-sheet';
+import { withUnistyles } from 'react-native-unistyles';
+import type { BottomSheetBackdropProps } from '@gorhom/bottom-sheet';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ThemedSafeAreaView } from '@/presentation/components/themed-safe-area-view';
+
+import { translate } from '@/locales/i18n';
+
+import { OverlayChrome } from './chrome';
+import { renderContent, requestDialogClose } from './hook';
+import type { DialogEntry } from './hook';
+import { bottomSheetProps, styles } from './styles';
+
+const ThemedBottomSheet = withUnistyles(BottomSheet, bottomSheetProps);
+
+export function Sheet({
+  entry,
+}: {
+  entry: Extract<DialogEntry, { kind: 'sheet' }>;
+}) {
+  const { content, handle, options } = entry;
+  const insets = useSafeAreaInsets();
+  const sheet = useRef<ComponentRef<typeof BottomSheet>>(null);
+  const guarded = options.onRequestClose !== undefined;
+  const dismissOnBackdrop = !guarded && (options.dismissOnBackdrop ?? true);
+  const snapPoints = useMemo(
+    () => (options.snapPoints?.length ? [...options.snapPoints] : undefined),
+    [options.snapPoints],
+  );
+  const renderBackdrop = useCallback(
+    (props: BottomSheetBackdropProps) => (
+      <BottomSheetBackdrop
+        {...props}
+        appearsOnIndex={0}
+        disappearsOnIndex={-1}
+        opacity={1}
+        style={[props.style, styles.sheetBackdrop]}
+        pressBehavior={dismissOnBackdrop ? 'close' : 'none'}
+        accessible={dismissOnBackdrop}
+        accessibilityLabel={translate('common.dismiss')}
+        accessibilityHint={null}
+      />
+    ),
+    [dismissOnBackdrop],
+  );
+  const header = (
+    <OverlayChrome
+      titleKey={options.titleKey}
+      dismiss={() =>
+        guarded ? requestDialogClose(entry) : sheet.current?.close()
+      }
+      testID="app.sheet.dismiss"
+    />
+  );
+  const body = (
+    <ThemedSafeAreaView
+      edges={['bottom', 'left', 'right']}
+      style={styles.sheetContent}
+    >
+      {renderContent(content, handle)}
+    </ThemedSafeAreaView>
+  );
+
+  return (
+    <ThemedBottomSheet
+      ref={sheet}
+      index={0}
+      snapPoints={snapPoints}
+      enableDynamicSizing={snapPoints === undefined}
+      enablePanDownToClose={!guarded}
+      topInset={insets.top}
+      backdropComponent={renderBackdrop}
+      keyboardBlurBehavior="restore"
+      android_keyboardInputMode="adjustResize"
+      onClose={handle.dismiss}
+    >
+      {options.scroll ? (
+        <BottomSheetScrollView keyboardShouldPersistTaps="handled">
+          {header}
+          {body}
+        </BottomSheetScrollView>
+      ) : (
+        <BottomSheetView>
+          {header}
+          {body}
+        </BottomSheetView>
+      )}
+    </ThemedBottomSheet>
+  );
+}

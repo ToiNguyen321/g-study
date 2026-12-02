@@ -1,0 +1,78 @@
+import type {
+  ReaderLocation,
+  ReaderSelection,
+} from '@/domain/entities/reader/reader';
+
+export const vocabularyTypes = ['word', 'phrase', 'idiom'] as const;
+export const vocabularyStatuses = [
+  'new',
+  'learning',
+  'familiar',
+  'mastered',
+] as const;
+export type VocabularyType = (typeof vocabularyTypes)[number];
+export type VocabularyStatus = (typeof vocabularyStatuses)[number];
+export type VocabularySource = ReaderLocation & ReaderSelection;
+
+export type WordDraft = {
+  surfaceForm: string;
+  type: VocabularyType;
+  personalNote: string;
+  lemma?: string;
+  phonetic?: string;
+  partOfSpeech?: string;
+};
+
+export type SenseDraft = {
+  meaning: string;
+  definition: string;
+  example: string;
+  exampleTranslation: string;
+};
+
+export type VocabularySense = SenseDraft & {
+  id: string;
+  revision: number;
+  explanationLanguage: string;
+};
+
+export type VocabularyOccurrence = VocabularySource & {
+  id: string;
+  senseId: string | null;
+  contextSnapshot: string;
+  materialTitle: string;
+  currentSource: boolean;
+};
+
+export type WordSummary = Pick<WordDraft, 'surfaceForm' | 'type'> & {
+  id: string;
+  revision: number;
+  archived: boolean;
+  status: VocabularyStatus;
+  firstMeaning: string | null;
+  senseCount: number;
+};
+
+export type VocabularyDetail = WordSummary &
+  WordDraft & {
+    senses: VocabularySense[];
+    occurrences: VocabularyOccurrence[];
+    nextDueAt: string | null;
+  };
+
+export type WordRevision = Pick<WordSummary, 'id' | 'revision'>;
+export type SenseRevision = Pick<VocabularySense, 'id' | 'revision'>;
+
+export type VocabularyFilter = {
+  query: string;
+  archived: boolean;
+  status?: VocabularyStatus;
+};
+
+export type ReaderVocabulary = {
+  terms: { normalizedForm: string; status: VocabularyStatus }[];
+  occurrences: (ReaderSelection & {
+    segmentId: string;
+    status: VocabularyStatus;
+  })[];
+};

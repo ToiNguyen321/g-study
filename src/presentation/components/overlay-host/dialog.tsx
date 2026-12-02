@@ -1,0 +1,69 @@
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  View,
+} from 'react-native';
+import { ThemedSafeAreaView } from '@/presentation/components/themed-safe-area-view';
+
+import { OverlayChrome } from './chrome';
+import { renderContent, requestDialogClose } from './hook';
+import type { DialogEntry } from './hook';
+import { styles } from './styles';
+
+export function Dialog({
+  entry,
+}: {
+  entry: Exclude<DialogEntry, { kind: 'sheet' }>;
+}) {
+  const { content, handle, options, kind } = entry;
+  const popup = kind === 'popup';
+  const contentNode = renderContent(content, handle);
+
+  return (
+    <ThemedSafeAreaView
+      style={[styles.safeArea, popup ? styles.scrim : styles.panel]}
+    >
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={popup ? styles.center : styles.root}
+      >
+        {popup && (entry.options.dismissOnBackdrop ?? true) && (
+          <Pressable
+            accessible={false}
+            importantForAccessibility="no"
+            style={styles.backdrop}
+            onPress={handle.dismiss}
+            testID="app.popup.backdrop"
+          />
+        )}
+        <View
+          accessibilityViewIsModal
+          style={[styles.panel, popup ? styles.popup : styles.fullscreen]}
+          testID={`app.${kind}.surface`}
+        >
+          <OverlayChrome
+            titleKey={options.titleKey}
+            dismiss={() => requestDialogClose(entry)}
+            testID={`app.${kind}.dismiss`}
+          />
+          {options.scroll ? (
+            <ScrollView
+              style={popup ? styles.scroll : styles.root}
+              contentContainerStyle={styles.content}
+              keyboardShouldPersistTaps="handled"
+              contentInsetAdjustmentBehavior="never"
+            >
+              {contentNode}
+            </ScrollView>
+          ) : (
+            <View style={[styles.content, !popup && styles.root]}>
+              {contentNode}
+            </View>
+          )}
+        </View>
+      </KeyboardAvoidingView>
+    </ThemedSafeAreaView>
+  );
+}

@@ -1,0 +1,143 @@
+/// <reference types="node" />
+
+import { createHash as mockCreateHash } from 'node:crypto';
+import { TextInput } from 'react-native';
+import { act } from 'react-test-renderer';
+import type { ReactTestInstance } from 'react-test-renderer';
+
+import type { PlayerSnapshot } from '@/domain/entities/audio/sample-audio';
+import { translate } from '@/locales/i18n';
+
+import App from '../App';
+import { openTestDatabase } from '../test-utils/open-test-database';
+import { findByRole, findNative, press, render } from '../test-utils/render';
+import { wavFixture } from '../test-utils/wav-fixture';
+
+const mockConnection = openTestDatabase();
+const mockRequest = jest.fn();
+const mockStop = jest.fn(async (_session: string) => {});
+const mockFileId = '00000000-0000-4000-8000-000000000007';
+let mockPlayer: PlayerSnapshot;
+
+jest.mock('@/infrastructure/storage/open-local-database', () => ({
+  openLocalDatabase: async () => mockConnection.database,
+}));
+jest.mock('@/specs/NativeGStudyGemini', () => ({
+  configurationId: async () => 'fixture-key-id',
+  request: (...args: unknown[]) => mockRequest(...args),
+  cancel: jest.fn(),
+  digest: async (text: string) =>
+    mockCreateHash('sha256').update(text).digest('hex'),
+}));
+jest.mock('@/specs/NativeGStudyMedia', () => ({
+  put: async (base64: string) =>
+    JSON.stringify({
+      fileId: mockFileId,
+      checksum: mockCreateHash('sha256')
+        .update(Buffer.from(base64, 'base64'))
+        .digest('hex'),
+    }),
+  matches: async () => true,
+  remove: async () => {},
+  stop: (session: string) => mockStop(session),
+  load: async () => {
+    mockPlayer = {
+      durationMs: 1000,
+      positionMs: 0,
+      playing: false,
+      speed: 1,
+      looping: false,
+    };
+    return JSON.stringify(mockPlayer);
+  },
+  control: async (_session: string, action: string, value: number) => {
+    if (action === 'play') mockPlayer.playing = true;
+    if (action === 'pause') mockPlayer.playing = false;
+    if (action === 'seek')
+      mockPlayer.positionMs = Math.min(value, mockPlayer.durationMs);
+    if (action === 'speed') mockPlayer.speed = value;
+    if (action === 'loop') mockPlayer.looping = value === 1;
+    return JSON.stringify(mockPlayer);
+  },
+}));
+
+afterAll(() => mockConnection.close());
+
+async function click(root: ReactTestInstance, id: string) {
+  const [node] = findNative(root, id);
+  if (!node) throw new Error(`Expected action ${id}.`);
+  await press(node);
+}
+
+async function enter(root: ReactTestInstance, id: string, value: string) {
+  const field = root
+    .findAllByType(TextInput)
+    .find(item => item.props.testID === id);
+  if (!field) throw new Error(`Expected field ${id}.`);
+  await act(async () => field.props.onChangeText(value));
+}
+
+test('Reader chỉ tạo audio khi yêu cầu, phát cache và dừng khi đổi câu', async () => {
+  mockRequest.mockResolvedValueOnce(
+    JSON.stringify({
+      status: 200,
+      body: JSON.stringify({
+        candidates: [
+          {
+            finishReason: 'STOP',
+            content: {
+              parts: [
+                {
+                  inlineData: {
+                    mimeType: 'audio/wav',
+                    data: Buffer.from(wavFixture()).toString('base64'),
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      }),
+    }),
+  );
+  const root = await render(<App />);
+  const library = findByRole(root, 'tab').find(
+    tab => tab.props.accessibilityLabel === translate('library.title'),
+  )!;
+  await press(library);
+  await click(root, 'library.button.add');
+  await enter(root, 'library.editor.input.title', 'Nghe câu');
+  await enter(root, 'library.editor.input.source', 'Good morning. Come in.');
+  await click(root, 'library.editor.save');
+  await click(root, 'library.preview.read');
+  await click(root, 'reader.audio.open');
+  expect(mockRequest).not.toHaveBeenCalled();
+  await click(root, 'sampleAudio.generate');
+  expect(mockRequest).toHaveBeenCalledTimes(1);
+  expect(findNative(root, 'sampleAudio.duration')[0].props.children).toBe(
+    '0:00 / 0:01',
+  );
+
+  await click(root, 'sampleAudio.playPause');
+  expect(mockPlayer.playing).toBe(true);
+  await click(root, 'sampleAudio.speed.0.75');
+  expect(mockPlayer.speed).toBe(0.75);
+  await click(root, 'sampleAudio.loop');
+  expect(mockPlayer.looping).toBe(true);
+  await click(root, 'sampleAudio.playPause');
+  expect(mockPlayer.playing).toBe(false);
+
+  await click(root, 'reader.next');
+  expect(findNative(root, 'sampleAudio.root')).toHaveLength(0);
+  expect(mockStop).toHaveBeenCalledTimes(1);
+  await click(root, 'reader.previous');
+  expect(findNative(root, 'sampleAudio.playPause')).toHaveLength(1);
+  await click(root, 'reader.practice.listening');
+  const listening = findNative(root, 'listening.screen.root')[0];
+  await click(listening, 'sampleAudio.playPause');
+  expect(mockPlayer.playing).toBe(true);
+  await click(listening, 'listening.next');
+  expect(findNative(listening, 'sampleAudio.generate')).toHaveLength(1);
+  expect(mockStop).toHaveBeenCalledTimes(3);
+  expect(mockRequest).toHaveBeenCalledTimes(1);
+});
