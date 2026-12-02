@@ -1,12 +1,22 @@
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
-import { Pressable } from 'react-native';
-import { ThemedSafeAreaView } from '@/presentation/components/themed-safe-area-view';
+import { Pressable, View } from 'react-native';
 
+import { Icon } from '@/presentation/components/icon';
+import type { IconName } from '@/presentation/components/icon';
 import { Text } from '@/presentation/components/text';
+import { ThemedSafeAreaView } from '@/presentation/components/themed-safe-area-view';
 
 import { styles } from './styles';
 
-/** Renders tab actions while delegating route state and events to React Navigation. */
+const tabIcons: Record<string, IconName> = {
+  Home: 'home',
+  Library: 'library',
+  Vocabulary: 'vocabulary',
+  Practice: 'practice',
+  Progress: 'progress',
+};
+
+/** Renders tab actions with FontAwesome SVG icons while delegating route state to React Navigation. */
 export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   return (
     <ThemedSafeAreaView edges={['bottom', 'left', 'right']} style={styles.bar}>
@@ -14,6 +24,7 @@ export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
         const { options } = descriptors[route.key];
         const label = options.title ?? route.name;
         const selected = state.index === index;
+        const iconName = tabIcons[route.name] ?? 'home';
 
         return (
           <Pressable
@@ -37,13 +48,21 @@ export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
             }
             style={({ pressed }) => [
               styles.tab,
-              selected && styles.selected,
               pressed && !selected && styles.pressed,
             ]}
           >
+            <View style={[styles.pill, selected && styles.selected]}>
+              <Icon
+                name={iconName}
+                size="sm"
+                tone={selected ? 'onSelected' : 'secondary'}
+              />
+            </View>
             <Text
               variant="caption"
-              tone={selected ? 'onSelected' : 'secondary'}
+              tone={selected ? 'action' : 'secondary'}
+              numberOfLines={1}
+              ellipsizeMode="tail"
             >
               {label}
             </Text>

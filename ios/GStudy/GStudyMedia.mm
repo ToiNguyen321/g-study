@@ -2,11 +2,14 @@
 #import <AVFoundation/AVFoundation.h>
 #import <CommonCrypto/CommonDigest.h>
 #import <React/RCTInvalidating.h>
+#import <React/RCTUtils.h>
 #import <ReactCodegen/GStudyGeminiSpec/GStudyGeminiSpec.h>
 #import <UIKit/UIKit.h>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 static const NSUInteger AudioMaxBytes = 3 * 1024 * 1024;
 static const NSUInteger RecordingMaxBytes = 2 * 1024 * 1024;
+static const NSUInteger BackupMaxBytes = 100 * 1024 * 1024;
 static const NSTimeInterval RecordingLimit = 60;
 
 static NSURL *AudioDirectory(void)
@@ -55,7 +58,7 @@ static NSString *AudioJSON(NSDictionary *object)
   return [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
 }
 
-@interface GStudyMedia : NSObject <NativeGStudyMediaSpec, RCTInvalidating, AVAudioPlayerDelegate, AVAudioRecorderDelegate>
+@interface GStudyMedia : NSObject <NativeGStudyMediaSpec, RCTInvalidating, AVAudioPlayerDelegate, AVAudioRecorderDelegate, UIDocumentPickerDelegate>
 @end
 
 @implementation GStudyMedia {
@@ -68,6 +71,11 @@ static NSString *AudioJSON(NSDictionary *object)
   NSString *_recordOwner;
   NSString *_recordId;
   BOOL _recordReady;
+  RCTPromiseResolveBlock _exportResolve;
+  RCTPromiseRejectBlock _exportReject;
+  NSURL *_exportTempURL;
+  RCTPromiseResolveBlock _pickResolve;
+  RCTPromiseRejectBlock _pickReject;
 }
 
 RCT_EXPORT_MODULE(GStudyMedia)
@@ -453,6 +461,32 @@ RCT_EXPORT_MODULE(GStudyMedia)
   });
 }
 
+- (void)readRecording:(NSString *)fileId length:(double)length checksum:(NSString *)checksum
+              resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
+{
+  dispatch_async(_files, ^{
+    NSURL *url = RecordingFile(fileId, NO);
+    if (!url || ![NSFileManager.defaultManager fileExistsAtPath:url.path]) {
+      reject(@"missing", @"Recording file is missing", nil);
+      return;
+    }
+    if (!std::isfinite(length) || length < 1 || length > RecordingMaxBytes || floor(length) != length) {
+      reject(@"storage", @"Invalid recording size", nil);
+      return;
+    }
+    NSFileHandle *handle = [NSFileHandle fileHandleForReadingFromURL:url error:nil];
+    if (!handle) { reject(@"storage", @"Recording unavailable", nil); return; }
+    NSError *error = nil;
+    NSData *data = [handle readDataUpToLength:RecordingMaxBytes + 1 error:&error];
+    [handle closeFile];
+    if (error || data.length != (NSUInteger)length || ![AudioChecksum(data) isEqualToString:checksum]) {
+      reject(@"storage", @"Recording verification failed", nil);
+      return;
+    }
+    resolve([data base64EncodedStringWithOptions:0]);
+  });
+}
+
 - (void)removeRecording:(NSString *)fileId resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
 {
   dispatch_async(_files, ^{
@@ -464,6 +498,196 @@ RCT_EXPORT_MODULE(GStudyMedia)
       reject(@"storage", @"Recording file could not be removed", nil);
     }
   });
+}
+
+- (void)readAudio:(NSString *)kind fileId:(NSString *)fileId length:(double)length checksum:(NSString *)checksum
+          resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
+{
+  dispatch_async(_files, ^{
+    BOOL isRecording = [kind isEqualToString:@"recording"];
+    BOOL isReference = [kind isEqualToString:@"reference"];
+    if (!isRecording && !isReference) {
+      reject(@"storage", @"Unsupported audio kind", nil);
+      return;
+    }
+    NSUInteger cap = isRecording ? RecordingMaxBytes : AudioMaxBytes;
+    NSUInteger minBytes = isRecording ? 1 : 44;
+    NSURL *url = isRecording ? RecordingFile(fileId, NO) : AudioFile(fileId);
+    if (!url || ![NSFileManager.defaultManager fileExistsAtPath:url.path]) {
+      reject(@"missing", @"Audio file is missing", nil);
+      return;
+    }
+    if (!std::isfinite(length) || length < minBytes || length > cap || floor(length) != length) {
+      reject(@"storage", @"Invalid audio size", nil);
+      return;
+    }
+    NSFileHandle *handle = [NSFileHandle fileHandleForReadingFromURL:url error:nil];
+    if (!handle) {
+      reject(@"storage", @"Audio unavailable", nil);
+      return;
+    }
+    NSError *error = nil;
+    NSData *data = [handle readDataUpToLength:cap + 1 error:&error];
+    [handle closeFile];
+    if (error || data.length != (NSUInteger)length || ![AudioChecksum(data) isEqualToString:checksum]) {
+      reject(@"storage", @"Audio verification failed", nil);
+      return;
+    }
+    resolve([data base64EncodedStringWithOptions:0]);
+  });
+}
+
+- (void)writeAudio:(NSString *)kind fileId:(NSString *)fileId base64:(NSString *)base64
+           resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
+{
+  dispatch_async(_files, ^{
+    BOOL isRecording = [kind isEqualToString:@"recording"];
+    BOOL isReference = [kind isEqualToString:@"reference"];
+    if (!isRecording && !isReference) {
+      reject(@"storage", @"Unsupported audio kind", nil);
+      return;
+    }
+    NSUInteger cap = isRecording ? RecordingMaxBytes : AudioMaxBytes;
+    NSUInteger minBytes = isRecording ? 1 : 44;
+    if (base64.length > ((cap + 2) / 3) * 4 + 4) {
+      reject(@"storage", @"Audio file is too large", nil);
+      return;
+    }
+    NSData *data = [[NSData alloc] initWithBase64EncodedString:base64 options:0];
+    NSURL *directory = isRecording ? RecordingDirectory() : AudioDirectory();
+    NSURL *target = isRecording ? RecordingFile(fileId, NO) : AudioFile(fileId);
+    if (!target || data.length < minBytes || data.length > cap ||
+        ![NSFileManager.defaultManager createDirectoryAtURL:directory withIntermediateDirectories:YES
+                                                  attributes:nil error:nullptr] ||
+        ![directory setResourceValue:@YES forKey:NSURLIsExcludedFromBackupKey error:nullptr] ||
+        ![data writeToURL:target options:NSDataWritingAtomic error:nullptr]) {
+      reject(@"storage", @"Audio file could not be written", nil);
+      return;
+    }
+    resolve(nil);
+  });
+}
+
+- (void)exportBackupFile:(NSString *)filename base64:(NSString *)base64
+                 resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
+{
+  if (filename.length == 0 || filename.length > 128 || [filename containsString:@"/"] ||
+      [filename containsString:@"\\"] || ![filename hasSuffix:@".zip"]) {
+    reject(@"storage", @"Invalid backup filename", nil);
+    return;
+  }
+  NSData *data = [[NSData alloc] initWithBase64EncodedString:base64 options:0];
+  if (data.length == 0 || data.length > BackupMaxBytes) {
+    reject(@"storage", @"Invalid backup archive size", nil);
+    return;
+  }
+  dispatch_async(dispatch_get_main_queue(), ^{
+    if (self->_exportResolve || self->_pickResolve) {
+      reject(@"unavailable", @"Backup picker is busy", nil);
+      return;
+    }
+    UIViewController *presenter = RCTPresentedViewController();
+    if (!presenter) {
+      reject(@"unavailable", @"Presenter is unavailable", nil);
+      return;
+    }
+    NSURL *tempURL = [NSURL fileURLWithPath:NSTemporaryDirectory() isDirectory:YES];
+    NSURL *fileURL = [tempURL URLByAppendingPathComponent:filename];
+    if (![data writeToURL:fileURL options:NSDataWritingAtomic error:nullptr]) {
+      reject(@"storage", @"Backup temp file could not be written", nil);
+      return;
+    }
+    self->_exportResolve = resolve;
+    self->_exportReject = reject;
+    self->_exportTempURL = fileURL;
+    UIDocumentPickerViewController *picker =
+        [[UIDocumentPickerViewController alloc] initForExportingURLs:@[fileURL] asCopy:YES];
+    picker.delegate = self;
+    [presenter presentViewController:picker animated:YES completion:nil];
+  });
+}
+
+- (void)pickBackupFile:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
+{
+  dispatch_async(dispatch_get_main_queue(), ^{
+    if (self->_exportResolve || self->_pickResolve) {
+      reject(@"unavailable", @"Backup picker is busy", nil);
+      return;
+    }
+    UIViewController *presenter = RCTPresentedViewController();
+    if (!presenter) {
+      reject(@"unavailable", @"Presenter is unavailable", nil);
+      return;
+    }
+    self->_pickResolve = resolve;
+    self->_pickReject = reject;
+    UIDocumentPickerViewController *picker =
+        [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[UTTypeZIP] asCopy:YES];
+    picker.delegate = self;
+    [presenter presentViewController:picker animated:YES completion:nil];
+  });
+}
+
+- (void)cleanupExportTemp
+{
+  if (_exportTempURL) {
+    [NSFileManager.defaultManager removeItemAtURL:_exportTempURL error:nullptr];
+    _exportTempURL = nil;
+  }
+}
+
+- (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls
+{
+  if (_exportResolve) {
+    RCTPromiseResolveBlock resolve = _exportResolve;
+    _exportResolve = nil;
+    _exportReject = nil;
+    [self cleanupExportTemp];
+    resolve(@YES);
+    return;
+  }
+  if (_pickResolve) {
+    RCTPromiseResolveBlock resolve = _pickResolve;
+    RCTPromiseRejectBlock reject = _pickReject;
+    _pickResolve = nil;
+    _pickReject = nil;
+    NSURL *url = urls.firstObject;
+    if (!url) {
+      resolve(NSNull.null);
+      return;
+    }
+    dispatch_async(_files, ^{
+      BOOL scoped = [url startAccessingSecurityScopedResource];
+      NSFileHandle *handle = [NSFileHandle fileHandleForReadingFromURL:url error:nil];
+      NSError *error = nil;
+      NSData *data = handle ? [handle readDataUpToLength:BackupMaxBytes + 1 error:&error] : nil;
+      [handle closeFile];
+      if (scoped) [url stopAccessingSecurityScopedResource];
+      if (!handle || error || data.length == 0 || data.length > BackupMaxBytes) {
+        reject(@"storage", @"Backup archive could not be read", nil);
+      } else {
+        resolve([data base64EncodedStringWithOptions:0]);
+      }
+    });
+  }
+}
+
+- (void)documentPickerWasCancelled:(UIDocumentPickerViewController *)controller
+{
+  if (_exportResolve) {
+    RCTPromiseResolveBlock resolve = _exportResolve;
+    _exportResolve = nil;
+    _exportReject = nil;
+    [self cleanupExportTemp];
+    resolve(@NO);
+    return;
+  }
+  if (_pickResolve) {
+    RCTPromiseResolveBlock resolve = _pickResolve;
+    _pickResolve = nil;
+    _pickReject = nil;
+    resolve(NSNull.null);
+  }
 }
 
 - (void)backgrounded:(NSNotification *)notification

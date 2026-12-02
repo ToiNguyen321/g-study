@@ -56,6 +56,7 @@ test('mở S10 từ Reader, ẩn câu gốc, giữ nháp, chấm offline và m�
   await enter(root, 'library.editor.input.source', 'Good morning. Try again.');
   await click(root, 'library.editor.save');
   await click(root, 'library.preview.read');
+  await click(root, 'reader.practice.open');
   await click(root, 'reader.practice.listening');
   expect(findNative(root, 'listening.screen.root')).toHaveLength(1);
   expect(findNative(root, 'listening.transcript')).toHaveLength(0);

@@ -1,4 +1,4 @@
-import { Modal, TextInput } from 'react-native';
+import { FlatList, Modal, TextInput } from 'react-native';
 import { act } from 'react-test-renderer';
 import type { ReactTestInstance } from 'react-test-renderer';
 
@@ -46,17 +46,41 @@ test('mở Reader từ preview, chọn từ thứ hai và giữ tiến độ khi
     `${translate('reader.sentence')} 1/2`,
   );
   expect(
-    findNative(root, 'reader.previous')[0].props.accessibilityState.disabled,
+    findNative(root, 'reader.next')[0].props.accessibilityState.disabled,
   ).toBe(true);
+  const scrollToIndexSpy = jest.spyOn(FlatList.prototype, 'scrollToIndex');
+  const scrollToOffsetSpy = jest.spyOn(FlatList.prototype, 'scrollToOffset');
   await press(findNative(root, 'reader.next')[0]);
+  await act(async () => {
+    await new Promise<void>(resolve => setTimeout(() => resolve(), 25));
+  });
   expect(findNative(root, 'reader.progress')[0].props.children).toBe(
     `${translate('reader.sentence')} 2/2`,
   );
+  expect(scrollToIndexSpy).toHaveBeenCalledWith(
+    expect.objectContaining({ index: 1, animated: true, viewPosition: 0.12 }),
+  );
+  await press(findNative(root, 'reader.previous')[0]);
+  await act(async () => {
+    await new Promise<void>(resolve => setTimeout(() => resolve(), 25));
+  });
+  expect(scrollToOffsetSpy).toHaveBeenCalledWith(
+    expect.objectContaining({ offset: 0, animated: true }),
+  );
+  await press(findNative(root, 'reader.next')[0]);
+  scrollToIndexSpy.mockRestore();
+  scrollToOffsetSpy.mockRestore();
+  await press(findNative(root, 'reader.controls.toggle')[0]);
   expect(
     findNative(root, 'reader.next')[0].props.accessibilityState.disabled,
   ).toBe(true);
   await press(findNative(root, 'reader.select')[0]);
 
+  expect(
+    findNative(root, 'reader.annotation.save')[0].props.accessibilityState
+      .disabled,
+  ).toBe(true);
+  await press(findNative(root, 'reader.annotation.word.3')[0]);
   await press(findNative(root, 'reader.annotation.word.6')[0]);
   expect(
     findNative(root, 'reader.annotation.selectedText')[0].props.children,
@@ -121,13 +145,102 @@ test('chọn cụm, đổi cỡ chữ và cập nhật Reader khi sửa văn b�
   await press(findNative(root, 'library.preview.read')[0]);
 
   await press(findNative(root, 'reader.select')[0]);
+  await press(findNative(root, 'reader.annotation.mode.phrase')[0]);
   await press(findNative(root, 'reader.annotation.word.0')[0]);
+  await press(findNative(root, 'reader.annotation.word.6')[0]);
+  await press(findNative(root, 'reader.annotation.word.11')[0]);
+  expect(
+    findNative(root, 'reader.annotation.selectedText')[0].props.children,
+  ).toBe('Alpha beta gamma');
+  expect(
+    findNative(root, 'reader.annotation.word.0')[0].props.accessibilityState
+      .selected,
+  ).toBe(true);
+  await press(findNative(root, 'reader.annotation.word.11')[0]);
+  expect(
+    findNative(root, 'reader.annotation.word.0')[0].props.accessibilityState
+      .selected,
+  ).toBe(true);
+  expect(
+    findNative(root, 'reader.annotation.word.6')[0].props.accessibilityState
+      .selected,
+  ).toBe(true);
+  await press(findNative(root, 'reader.annotation.word.0')[0]);
+  expect(
+    findNative(root, 'reader.annotation.word.0')[0].props.accessibilityState
+      .selected,
+  ).toBe(false);
+  expect(
+    findNative(root, 'reader.annotation.word.6')[0].props.accessibilityState
+      .selected,
+  ).toBe(true);
+  expect(
+    findNative(root, 'reader.annotation.selectedText')[0].props.children,
+  ).toBe('beta gamma');
+  await press(findNative(root, 'reader.annotation.word.6')[0]);
+  expect(
+    findNative(root, 'reader.annotation.selectedText')[0].props.children,
+  ).toBe('beta');
+  await press(findNative(root, 'reader.annotation.word.11')[0]);
+  expect(
+    findNative(root, 'reader.annotation.selectedText')[0].props.children,
+  ).toBe('gamma');
+  await press(findNative(root, 'reader.annotation.word.6')[0]);
+  await press(findNative(root, 'reader.annotation.word.11')[0]);
+  expect(
+    findNative(root, 'reader.annotation.selectedText')[0].props.children,
+  ).toBe('beta gamma');
+  expect(
+    findNative(root, 'reader.annotation.highlight')[0].props.accessibilityState
+      .disabled,
+  ).toBe(true);
+  await press(findNative(root, 'reader.annotation.word.6')[0]);
+  expect(
+    findNative(root, 'reader.annotation.selectedText')[0].props.children,
+  ).toBe('beta gamma');
+  await press(findNative(root, 'reader.annotation.word.0')[0]);
+  await press(findNative(root, 'reader.annotation.word.0')[0]);
+  expect(
+    findNative(root, 'reader.annotation.save')[0].props.accessibilityState
+      .disabled,
+  ).toBe(true);
   await press(findNative(root, 'reader.annotation.word.6')[0]);
   expect(
     findNative(root, 'reader.annotation.selectedText')[0].props.children,
   ).toBe('Alpha beta');
+  await press(findNative(root, 'reader.annotation.color.pink')[0]);
   await press(findNative(root, 'reader.annotation.highlight')[0]);
   expect(findNative(root, 'reader.annotation.open')).toHaveLength(1);
+  await press(findNative(root, 'reader.quickHighlight.green')[0]);
+  expect(
+    (
+      await mockConnection.database.execute(
+        "SELECT selected_text, color FROM annotations WHERE kind = 'highlight' ORDER BY start_offset, end_offset",
+      )
+    ).rows,
+  ).toEqual([
+    { selected_text: 'Alpha beta', color: 'pink' },
+    { selected_text: 'Alpha beta gamma.', color: 'green' },
+  ]);
+
+  await press(findNative(root, 'reader.select')[0]);
+  await press(findNative(root, 'reader.annotation.mode.whole')[0]);
+  expect(
+    findNative(root, 'reader.annotation.selectedText')[0].props.children,
+  ).toBe('Alpha beta gamma.');
+  await press(findNative(root, 'reader.annotation.mode.phrase')[0]);
+  expect(findNative(root, 'reader.annotation.selectedText')).toHaveLength(0);
+  await press(findNative(root, 'reader.annotation.word.11')[0]);
+  await press(findNative(root, 'reader.annotation.word.6')[0]);
+  await enter(root, 'reader.annotation.note', 'phrase note');
+  await press(findNative(root, 'reader.annotation.save')[0]);
+  expect(
+    (
+      await mockConnection.database.execute(
+        "SELECT start_offset, end_offset, selected_text FROM annotations WHERE kind = 'note' AND note = 'phrase note'",
+      )
+    ).rows,
+  ).toEqual([{ start_offset: 6, end_offset: 16, selected_text: 'beta gamma' }]);
 
   await press(findNative(root, 'reader.font')[0]);
   await press(findNative(root, 'reader.font.22')[0]);
@@ -165,10 +278,13 @@ test('chọn cụm, đổi cỡ chữ và cập nhật Reader khi sửa văn b�
   expect(
     (
       await mockConnection.database.execute(
-        "SELECT selected_text FROM annotations WHERE kind = 'highlight'",
+        "SELECT selected_text, color FROM annotations WHERE kind = 'highlight' ORDER BY start_offset, end_offset",
       )
     ).rows,
-  ).toEqual([{ selected_text: 'Alpha beta' }]);
+  ).toEqual([
+    { selected_text: 'Alpha beta', color: 'pink' },
+    { selected_text: 'Alpha beta gamma.', color: 'green' },
+  ]);
   await press(findNative(root, 'reader.header.back')[0]);
   expect(
     root.findAll(

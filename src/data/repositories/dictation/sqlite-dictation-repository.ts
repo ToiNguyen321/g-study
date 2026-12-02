@@ -290,7 +290,9 @@ export function createSqliteDictationRepository(
              AND a.status = 'submitted' AND a.deleted_at IS NULL`,
           [ownerId, languageProfileId, id],
         );
-        return row?.type === 'translation' || row?.type === 'dictation'
+        return row?.type === 'translation' ||
+          row?.type === 'dictation' ||
+          row?.type === 'speaking'
           ? success(row.type)
           : dictationFailure('notFound');
       });

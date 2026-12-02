@@ -75,5 +75,11 @@ export function useVocabularyViewModel() {
     open(vocabularyId: string) {
       navigation.navigate('WordDetail', { vocabularyId });
     },
+    openReview() {
+      navigation.navigate('Review');
+    },
+    openMistakes() {
+      navigation.navigate('Mistakes');
+    },
   };
 }

@@ -8,6 +8,8 @@ Nhu cầu: nghe mẫu, nói, so sánh bản ghi. Chế độ listen-repeat (nghe
 
 T09 mở Ghi âm từ Reader cho câu hiện tại, xin quyền mic theo thao tác, giữ một bản ghi nháp local và cho phát lại. T10 triển khai các chế độ luyện nói, nộp attempt và đánh giá AI.
 
+T10 tái sử dụng route `Recording` cho S11. Người dùng chọn Nghe-nói hoặc Đọc to trước khi ghi; bản nháp giữ chế độ qua mở lại app. Audio mẫu và bản ghi phát riêng, không ghi khi mẫu đang phát. Shadowing đồng thời hiển thị chưa hỗ trợ trên iOS/Android cho đến khi có xác minh native. Lưu bài local mở S12 theo `attemptId`; ở đó người dùng có thể nghe lại, xem lịch sử nhận xét, yêu cầu AI hoặc luyện lại. Xác nhận O03 có lựa chọn Chỉ lưu bài/Gửi nhận xét AI; không tự upload khi lưu. Lưu lỗi vào sổ lỗi thuộc T11.
+
 ## Nghiệm thu
 - F06-A1: từ chối mic không để bản ghi; có hướng dẫn/retry.
 - F06-A2: ghi/phát thành công còn sau restart; hủy/gián đoạn giải phóng native.

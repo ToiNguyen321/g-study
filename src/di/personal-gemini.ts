@@ -5,6 +5,7 @@ import {
   sampleAudioModel,
   sampleAudioPrompt,
 } from '@/domain/entities/audio/sample-audio';
+import { recordingMaxBytes } from '@/domain/entities/recording/recording';
 import { parseProviderEnvelope } from '@/domain/use-cases/ai/validation';
 import {
   createGeminiProvider,
@@ -21,15 +22,21 @@ export const geminiSample = {
   targetLanguage: 'vi',
 } as const;
 
+const fallbackTextModels = [
+  'gemini-3.5-flash-lite',
+  'gemini-2.5-flash-lite',
+  'gemini-2.5-flash',
+] as const;
+
 const metadata: AiMetadata = {
   provider: 'gemini',
-  model: 'gemini-3.5-flash-lite',
+  model: fallbackTextModels[0],
   promptVersion: 'byok-1',
   schemaVersion: 1,
 };
 
 const limits: AiLimits = {
-  maxStringLength: 4000,
+  maxStringLength: 4_000,
   maxItems: 25,
   maxRequestBytes: 32 * 1024,
   maxResponseBytes: 64 * 1024,
@@ -37,8 +44,22 @@ const limits: AiLimits = {
   timeoutMs: 20_000,
 };
 
+/** Removes accidental clipboard invisible characters, line breaks, and wrapping quotes around a pasted API key. */
+export function sanitizeGeminiApiKey(raw: string): string {
+  let cleaned = raw.replace(/[\u200B-\u200D\uFEFF\s]+/g, '');
+  if (
+    (cleaned.startsWith('"') && cleaned.endsWith('"')) ||
+    (cleaned.startsWith("'") && cleaned.endsWith("'")) ||
+    (cleaned.startsWith('`') && cleaned.endsWith('`'))
+  ) {
+    cleaned = cleaned.slice(1, -1);
+  }
+  return cleaned;
+}
+
 export function createPersonalGemini(native: Spec | null) {
   let activeId: string | null = null;
+  let activeModel: string = fallbackTextModels[0];
   let reading: Promise<AiResult<string | null>> | undefined;
 
   function configuration(): Promise<AiResult<string | null>> {
@@ -69,27 +90,55 @@ export function createPersonalGemini(native: Spec | null) {
       if (!native) {
         return aiFailure('unavailable');
       }
-      const candidate = key.trim();
-      if (!/^[A-Za-z0-9_-]{16,512}$/.test(candidate)) {
+      const candidate = sanitizeGeminiApiKey(key);
+      if (!/^[A-Za-z0-9._-]{16,512}$/.test(candidate)) {
         return aiFailure('invalidInput');
       }
-      const reply = await requestGemini(
-        native,
-        {
-          task: 'translate',
-          input: geminiSample,
-          metadata,
-        },
-        signal,
-        '',
-        candidate,
-      );
-      if (reply.kind === 'left') {
-        return reply;
+
+      let resolved = false;
+      let lastFailure: AiResult<void> = aiFailure('unavailable');
+      for (const candidateModel of fallbackTextModels) {
+        const attemptMetadata: AiMetadata = {
+          ...metadata,
+          model: candidateModel,
+        };
+        const reply = await requestGemini(
+          native,
+          {
+            task: 'translate',
+            input: geminiSample,
+            metadata: attemptMetadata,
+          },
+          signal,
+          '',
+          candidate,
+        );
+        if (reply.kind === 'left') {
+          lastFailure = reply;
+          if (reply.error.code === 'unsupported') {
+            continue;
+          }
+          return reply;
+        }
+        if (
+          !parseProviderEnvelope(
+            'translate',
+            reply.value,
+            attemptMetadata,
+            limits,
+          )
+        ) {
+          return aiFailure('invalidResponse');
+        }
+        activeModel = candidateModel;
+        resolved = true;
+        break;
       }
-      if (!parseProviderEnvelope('translate', reply.value, metadata, limits)) {
-        return aiFailure('invalidResponse');
+
+      if (!resolved) {
+        return lastFailure;
       }
+
       await reading;
       if (signal.aborted) {
         return aiFailure('cancelled');
@@ -118,12 +167,16 @@ export function createPersonalGemini(native: Spec | null) {
       native
         ? native.digest(input)
         : Promise.reject(new Error('Native digest unavailable.')),
-    async service(ownerId: string, mode: 'text' | 'speech' = 'text') {
+    async service(
+      ownerId: string,
+      mode: 'text' | 'speech' | 'speaking' = 'text',
+    ) {
       const stored = await configuration();
       if (!native || stored.kind === 'left' || !stored.value) {
         return null;
       }
       const id = stored.value;
+      const textMetadata: AiMetadata = { ...metadata, model: activeModel };
       return localApp.ai(ownerId, {
         config: {
           id,
@@ -131,15 +184,26 @@ export function createPersonalGemini(native: Spec | null) {
             mode === 'speech'
               ? {
                   synthesize: {
-                    ...metadata,
+                    ...textMetadata,
                     model: sampleAudioModel,
                     promptVersion: sampleAudioPrompt,
                   },
                 }
+              : mode === 'speaking'
+              ? {
+                  assessSpeaking: {
+                    ...textMetadata,
+                    promptVersion: 'speaking-1',
+                  },
+                }
               : {
-                  explainVocabulary: metadata,
-                  translate: metadata,
-                  assessTranslation: { ...metadata, promptVersion: 'byok-2' },
+                  explainVocabulary: textMetadata,
+                  translate: textMetadata,
+                  translateBatch: textMetadata,
+                  assessTranslation: {
+                    ...textMetadata,
+                    promptVersion: 'byok-2',
+                  },
                 },
         },
         limits:
@@ -147,6 +211,13 @@ export function createPersonalGemini(native: Spec | null) {
             ? {
                 ...limits,
                 maxAudioBytes: sampleAudioMaxBytes,
+                timeoutMs: 45_000,
+              }
+            : mode === 'speaking'
+            ? {
+                ...limits,
+                maxAudioBytes: recordingMaxBytes,
+                maxRequestBytes: recordingMaxBytes + 64 * 1024,
                 timeoutMs: 45_000,
               }
             : limits,

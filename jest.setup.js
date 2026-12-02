@@ -13,6 +13,33 @@ jest.mock('@gorhom/bottom-sheet', () => ({
   __esModule: true,
 }));
 
+jest.mock('react-native-svg', () => {
+  const React = require('react');
+  const { View } = jest.requireActual('react-native');
+  const mockElement = (name: string) => {
+    const Component = (props: Record<string, unknown>) =>
+      React.createElement(View, { ...props, accessibilityHint: name });
+    Component.displayName = name;
+    return Component;
+  };
+  const Svg = mockElement('Svg');
+  return {
+    __esModule: true,
+    default: Svg,
+    Svg,
+    Path: mockElement('Path'),
+    Rect: mockElement('Rect'),
+    Circle: mockElement('Circle'),
+    Defs: mockElement('Defs'),
+    Mask: mockElement('Mask'),
+    G: mockElement('G'),
+    ClipPath: mockElement('ClipPath'),
+    Line: mockElement('Line'),
+    Polygon: mockElement('Polygon'),
+    Polyline: mockElement('Polyline'),
+  };
+});
+
 jest.mock('react-native-unistyles', () =>
   require('./test-utils/unistyles-mock'),
 );

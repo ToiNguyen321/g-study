@@ -6,7 +6,7 @@ export const styles = StyleSheet.create(
       backgroundColor: colors.bg.surface,
       borderColor: colors.border.default,
       borderWidth: borderWidths.default,
-      borderRadius: radius.md,
+      borderRadius: radius.lg,
       padding: spacing.lg,
     },
   }),

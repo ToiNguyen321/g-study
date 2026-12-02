@@ -1,3 +1,4 @@
+import { useNavigation } from '@react-navigation/native';
 import type { StaticScreenProps } from '@react-navigation/native';
 import { View } from 'react-native';
 
@@ -7,15 +8,19 @@ import { Block } from '@/presentation/components/block';
 import { Button } from '@/presentation/components/button';
 import { Card } from '@/presentation/components/card';
 import { ErrorState } from '@/presentation/components/error-state';
+import { FeedbackCard } from '@/presentation/components/feedback-card';
 import { Header } from '@/presentation/components/header';
 import { Loading } from '@/presentation/components/loading';
 import { ScreenWrapper } from '@/presentation/components/screen-wrapper';
 import { Text } from '@/presentation/components/text';
 import { translationErrorKey } from '@/presentation/components/translation-editor/labels';
+import { useAttemptMistakes } from '@/presentation/hooks/use-attempt-mistakes';
 
 import { dictationErrorKeys } from '@/presentation/utils/dictation-error';
+import { mistakeErrorKey } from '@/presentation/utils/mistake-error';
 
 import { DictationResultContent } from './components/dictation-result';
+import { SpeakingResultContent } from './components/speaking-result';
 import { usePracticeResultRoute } from './route-hook';
 import { usePracticeResultViewModel } from './hook';
 import { styles } from './styles';
@@ -51,7 +56,13 @@ function Field({
   );
 }
 
-function Assessment({ appraisal }: { appraisal: TranslationAssessment }) {
+function Assessment({
+  appraisal,
+  mistakes,
+}: {
+  appraisal: TranslationAssessment;
+  mistakes: ReturnType<typeof useAttemptMistakes>;
+}) {
   const { output } = appraisal;
   return (
     <Card testID="translation.assessment">
@@ -71,15 +82,20 @@ function Assessment({ appraisal }: { appraisal: TranslationAssessment }) {
           <Field label="translation.corrected" value={output.correctedText} />
         )}
         {output.errors.map((issue, index) => (
-          <Block key={index} gap="xs">
-            <Text t18n={issueLabels[issue.type]} variant="label" />
-            <Field label="translation.issue.original" value={issue.original} />
-            <Field
-              label="translation.issue.correction"
-              value={issue.correction}
-            />
-            <Text>{issue.explanation}</Text>
-          </Block>
+          <FeedbackCard
+            key={index}
+            errorTypeKey={issueLabels[issue.type]}
+            originalLabelKey="translation.issue.original"
+            original={issue.original}
+            correctionLabelKey="translation.issue.correction"
+            correction={issue.correction}
+            explanation={issue.explanation}
+            saved={mistakes.isSaved(appraisal.id, index)}
+            saving={mistakes.isSaving(appraisal.id, index)}
+            disabled={mistakes.saving}
+            onSave={() => mistakes.save(appraisal.id, index)}
+            saveTestID={`translation.issue.save.${index}`}
+          />
         ))}
         {output.suggestions.length > 0 && (
           <Block gap="xs">
@@ -104,7 +120,9 @@ export function PracticeResultScreen({
 function PracticeResultRoute({ attemptId }: { attemptId: string }) {
   const model = usePracticeResultRoute(attemptId);
   if (model.kind?.kind === 'right') {
-    return model.kind.value === 'dictation' ? (
+    return model.kind.value === 'speaking' ? (
+      <SpeakingResultContent attemptId={attemptId} />
+    ) : model.kind.value === 'dictation' ? (
       <DictationResultContent attemptId={attemptId} />
     ) : (
       <PracticeResultContent attemptId={attemptId} />
@@ -129,6 +147,11 @@ function PracticeResultRoute({ attemptId }: { attemptId: string }) {
 
 function PracticeResultContent({ attemptId }: { attemptId: string }) {
   const model = usePracticeResultViewModel(attemptId);
+  const mistakes = useAttemptMistakes(attemptId);
+  const navigation = useNavigation();
+  const hasErrors =
+    model.result?.kind === 'right' &&
+    model.result.value.assessments.some(item => item.output.errors.length > 0);
   return (
     <>
       <Header
@@ -202,9 +225,28 @@ function PracticeResultContent({ attemptId }: { attemptId: string }) {
                 accessibilityRole="alert"
               />
             )}
+            {mistakes.saveError && (
+              <Text
+                t18n={mistakeErrorKey(mistakes.saveError)}
+                tone="error"
+                accessibilityRole="alert"
+              />
+            )}
             {model.result.value.assessments.map(appraisal => (
-              <Assessment key={appraisal.id} appraisal={appraisal} />
+              <Assessment
+                key={appraisal.id}
+                appraisal={appraisal}
+                mistakes={mistakes}
+              />
             ))}
+            {hasErrors && (
+              <Button
+                t18n="mistakes.open"
+                variant="ghost"
+                onPress={() => navigation.navigate('Mistakes')}
+                testID="practice.mistakes.open"
+              />
+            )}
             <View style={styles.options}>
               {model.canRepeat && (
                 <Button

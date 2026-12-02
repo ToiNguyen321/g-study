@@ -9,12 +9,15 @@ import {
   readerText,
 } from '@/data/mappers/reader/reader-mapper';
 import {
+  defaultHighlightColor,
+  isHighlightColor,
   isReadingFontSize,
   isReadingLineSpacing,
 } from '@/domain/entities/reader/reader';
 import type { MaterialScope } from '@/domain/entities/material/material';
 import type {
   Annotation,
+  HighlightColor,
   ReaderDocument,
   ReaderLocation,
   ReaderSegment,
@@ -26,7 +29,7 @@ import type {
 import { isExactSelection } from '@/domain/use-cases/reader/selection';
 
 const annotationColumns =
-  'id, material_id, content_version, segment_id, start_offset, end_offset, selected_text, kind, note, revision';
+  'id, material_id, content_version, segment_id, start_offset, end_offset, selected_text, kind, note, color, revision';
 
 export function createSqliteReaderRepository(
   database: SqliteDatabase,
@@ -106,11 +109,26 @@ export function createSqliteReaderRepository(
     });
   }
 
-  function changeAnnotation(original: Annotation, note: string | null) {
+  function changeAnnotation(
+    original: Annotation,
+    mutation:
+      | { deleted: true }
+      | { note: string | null; color: HighlightColor },
+  ) {
     return forSegment<Annotation>(original, async transaction => {
       const timestamp = now().toISOString();
+      const sqlParams =
+        'deleted' in mutation
+          ? [timestamp, timestamp]
+          : mutation.note === null
+          ? [mutation.color, timestamp]
+          : [mutation.note, mutation.color, timestamp];
       const changes =
-        note === null ? 'deleted_at = ?' : "note = ?, kind = 'note'";
+        'deleted' in mutation
+          ? 'deleted_at = ?'
+          : mutation.note === null
+          ? "note = NULL, kind = 'highlight', color = ?"
+          : "note = ?, kind = 'note', color = ?";
       const {
         rows: [updated],
       } = await transaction.execute(
@@ -119,8 +137,7 @@ export function createSqliteReaderRepository(
            AND segment_id = ? AND id = ? AND revision = ? AND deleted_at IS NULL
          RETURNING ${annotationColumns}`,
         [
-          note ?? timestamp,
-          timestamp,
+          ...sqlParams,
           scope.ownerId,
           original.materialId,
           original.contentVersion,
@@ -256,14 +273,17 @@ export function createSqliteReaderRepository(
           if (!isExactSelection(segment.text, annotation)) {
             return { kind: 'left', error: { code: 'invalidSelection' } };
           }
+          const color = isHighlightColor(annotation.color)
+            ? annotation.color
+            : defaultHighlightColor;
           const timestamp = now().toISOString();
           const {
             rows: [inserted],
           } = await transaction.execute(
             `INSERT INTO annotations
              (owner_id, material_id, content_version, segment_id, start_offset, end_offset,
-              selected_text, kind, note, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING ${annotationColumns}`,
+              selected_text, kind, note, color, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING ${annotationColumns}`,
             [
               scope.ownerId,
               annotation.materialId,
@@ -274,6 +294,7 @@ export function createSqliteReaderRepository(
               annotation.text,
               annotation.kind,
               annotation.note,
+              color,
               timestamp,
               timestamp,
             ],
@@ -285,9 +306,14 @@ export function createSqliteReaderRepository(
         },
       );
     },
-    updateAnnotation: changeAnnotation,
+    updateAnnotation(original, note, color) {
+      return changeAnnotation(original, {
+        note,
+        color: isHighlightColor(color) ? color : original.color,
+      });
+    },
     async deleteAnnotation(original) {
-      const result = await changeAnnotation(original, null);
+      const result = await changeAnnotation(original, { deleted: true });
       return result.kind === 'left'
         ? result
         : { kind: 'right', value: undefined };

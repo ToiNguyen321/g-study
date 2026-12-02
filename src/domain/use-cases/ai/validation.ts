@@ -132,6 +132,35 @@ export function prepareProviderRequest(
           }
         : null;
     }
+    case 'translateBatch': {
+      const { items, sourceLanguage, targetLanguage } = input;
+      if (
+        !Array.isArray(items) ||
+        items.length === 0 ||
+        items.length > limits.maxItems ||
+        !language(sourceLanguage, limits) ||
+        !language(targetLanguage, limits)
+      ) {
+        return null;
+      }
+      const normalizedItems: { id: string; text: string }[] = [];
+      for (const item of items) {
+        const entry = object(item);
+        if (
+          !entry ||
+          !string(entry.id, limits) ||
+          !string(entry.text, limits)
+        ) {
+          return null;
+        }
+        normalizedItems.push({ id: entry.id, text: entry.text });
+      }
+      return {
+        task: request.task,
+        metadata,
+        input: { items: normalizedItems, sourceLanguage, targetLanguage },
+      };
+    }
     case 'assessTranslation': {
       const { referenceText, userAnswer, sourceLanguage, targetLanguage } =
         input;
@@ -190,7 +219,9 @@ export function prepareProviderRequest(
       const recording = audio(input.audio, limits);
       return string(referenceText, limits) &&
         language(locale, limits) &&
-        (mode === 'listenRepeat' || mode === 'shadowing') &&
+        (mode === 'listenRepeat' ||
+          mode === 'readAloud' ||
+          mode === 'shadowing') &&
         recording
         ? {
             task: request.task,
@@ -337,6 +368,33 @@ const parseOutput: {
     return value && string(value.translatedText, limits)
       ? { translatedText: value.translatedText }
       : null;
+  },
+  translateBatch(raw, limits) {
+    const value = object(raw);
+    if (
+      !value ||
+      !Array.isArray(value.translations) ||
+      value.translations.length === 0 ||
+      value.translations.length > limits.maxItems
+    ) {
+      return null;
+    }
+    const translations: { id: string; translatedText: string }[] = [];
+    for (const entry of value.translations) {
+      const item = object(entry);
+      if (
+        !item ||
+        !string(item.id, limits) ||
+        !string(item.translatedText, limits)
+      ) {
+        return null;
+      }
+      translations.push({
+        id: item.id,
+        translatedText: item.translatedText,
+      });
+    }
+    return { translations };
   },
   assessTranslation: assessment,
   assessSpeaking: assessment,

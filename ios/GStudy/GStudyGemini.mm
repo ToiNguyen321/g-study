@@ -12,7 +12,7 @@ static BOOL Matches(NSString *value, NSString *pattern)
 
 static BOOL ValidKey(NSString *key)
 {
-  return Matches(key, @"\\A[A-Za-z0-9_-]{16,512}\\z");
+  return Matches(key, @"\\A[A-Za-z0-9._-]{16,512}\\z");
 }
 
 static NSDictionary *CredentialQuery(void)
@@ -74,12 +74,10 @@ didReceiveResponse:(NSURLResponse *)response
     return;
   }
   self.status = ((NSHTTPURLResponse *)response).statusCode;
-  if (self.status != 200) {
-    completionHandler(NSURLSessionResponseCancel);
-    return;
-  }
   if (response.expectedContentLength > (int64_t)self.limit) {
-    self.failure = @"payloadTooLarge";
+    if (self.status == 200) {
+      self.failure = @"payloadTooLarge";
+    }
     completionHandler(NSURLSessionResponseCancel);
     return;
   }
@@ -214,7 +212,9 @@ configurationId:(NSString *)configurationId
          reject:(RCTPromiseRejectBlock)reject
 {
   NSData *payload = [body dataUsingEncoding:NSUTF8StringEncoding];
-  if (!Matches(model, @"\\A[a-zA-Z0-9._-]{1,100}\\z") || payload.length > MaxResponseBytes) {
+  BOOL speaking = candidateKey.length == 0 && [body containsString:@"\"inlineData\""];
+  NSUInteger requestLimit = speaking ? 3 * 1024 * 1024 + MaxResponseBytes : MaxResponseBytes;
+  if (!Matches(model, @"\\A[a-zA-Z0-9._-]{1,100}\\z") || payload.length > requestLimit) {
     reject(@"invalidInput", @"Invalid Gemini request", nil);
     return;
   }
@@ -246,8 +246,8 @@ configurationId:(NSString *)configurationId
   configuration.HTTPCookieStorage = nil;
   configuration.URLCredentialStorage = nil;
   BOOL speech = [model isEqualToString:@"gemini-3.8-flash-lite-tts"] && candidateKey.length == 0;
-  configuration.timeoutIntervalForRequest = speech ? 45 : 20;
-  configuration.timeoutIntervalForResource = speech ? 45 : 20;
+  configuration.timeoutIntervalForRequest = (speech || speaking) ? 45 : 20;
+  configuration.timeoutIntervalForResource = (speech || speaking) ? 45 : 20;
   GStudyGeminiExchange *exchange = [GStudyGeminiExchange new];
   exchange.limit = speech ? 4 * 1024 * 1024 + MaxResponseBytes : MaxResponseBytes;
   exchange.data = [NSMutableData new];

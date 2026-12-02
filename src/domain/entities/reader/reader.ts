@@ -14,6 +14,20 @@ export function isReadingLineSpacing(
   return readingLineSpacings.some(spacing => value === spacing);
 }
 
+export const highlightColors = [
+  'yellow',
+  'green',
+  'blue',
+  'pink',
+  'purple',
+] as const;
+export type HighlightColor = (typeof highlightColors)[number];
+export const defaultHighlightColor: HighlightColor = 'yellow';
+
+export function isHighlightColor(value: unknown): value is HighlightColor {
+  return highlightColors.some(color => value === color);
+}
+
 export type ReaderLocation = {
   materialId: string;
   contentVersion: number;
@@ -34,6 +48,7 @@ export type Annotation = ReaderLocation &
     revision: number;
     kind: 'highlight' | 'note';
     note: string | null;
+    color: HighlightColor;
   };
 
 export type ReaderDocument = {
@@ -49,4 +64,6 @@ export type ReaderDocument = {
 
 export type NewAnnotation = ReaderLocation &
   ReaderSelection &
-  Pick<Annotation, 'kind' | 'note'>;
+  Pick<Annotation, 'kind' | 'note'> & {
+    color?: HighlightColor;
+  };

@@ -4,7 +4,9 @@ import type { ReaderLocation } from '@/domain/entities/reader/reader';
 
 export const sampleAudioModel = 'gemini-3.8-flash-lite-tts';
 export const sampleAudioPrompt = 'speech-1';
-export const sampleAudioDefaultVoice = 'Kore';
+export const sampleAudioVoices = ['Kore', 'Puck', 'Aoede'] as const;
+export type SampleAudioVoice = (typeof sampleAudioVoices)[number];
+export const sampleAudioDefaultVoice = sampleAudioVoices[0];
 export const sampleAudioMaxBytes = 3 * 1024 * 1024;
 
 export type SampleAudioSource = ReaderLocation & { text: string };

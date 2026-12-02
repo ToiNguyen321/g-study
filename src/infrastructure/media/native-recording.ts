@@ -13,6 +13,9 @@ import type {
 } from '@/domain/entities/recording/recording';
 import type { RecordingDevice } from '@/domain/services/recording-ports';
 import nativeModule from '@/specs/NativeGStudyMedia';
+import { decodeAudioBase64 } from '@/infrastructure/media/base64';
+import { speakingFailure } from '@/domain/entities/speaking/speaking';
+import type { ReadSpeakingAudio } from '@/domain/entities/speaking/speaking';
 
 const nativeMedia = nativeModule;
 
@@ -155,3 +158,25 @@ export const nativeRecording: RecordingDevice = {
 export async function openMicrophoneSettings() {
   return invoke(() => Linking.openSettings(), 'unavailable');
 }
+
+export const readSpeakingAudio: ReadSpeakingAudio = async file => {
+  if (!asset(file)) return speakingFailure({ code: 'invalidRecording' });
+  if (!nativeMedia) return speakingFailure({ code: 'missing' });
+  try {
+    const encoded = await nativeMedia.readRecording(
+      file.fileId,
+      file.byteLength,
+      file.checksum,
+    );
+    const bytes = decodeAudioBase64(encoded, recordingMaxBytes);
+    return bytes && bytes.byteLength === file.byteLength
+      ? success({ bytes, mimeType: 'audio/mp4' })
+      : speakingFailure({ code: 'invalidRecording' });
+  } catch (error) {
+    const code =
+      error && typeof error === 'object' && 'code' in error ? error.code : null;
+    return speakingFailure({
+      code: code === 'missing' ? 'missing' : 'storage',
+    });
+  }
+};

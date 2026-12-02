@@ -4,7 +4,11 @@ import type { SampleAudioAsset } from '@/domain/entities/audio/sample-audio';
 export const recordingLimitMs = 60_000;
 export const recordingMaxBytes = 2 * 1024 * 1024;
 export type RecordingAsset = SampleAudioAsset;
-export type RecordingDraft = { asset: RecordingAsset; available: boolean };
+export type RecordingDraft = {
+  asset: RecordingAsset;
+  available: boolean;
+  mode: 'listenRepeat' | 'readAloud';
+};
 export type RecordingState = { durationMs: number; finished: boolean };
 export type RecordingError =
   | 'denied'

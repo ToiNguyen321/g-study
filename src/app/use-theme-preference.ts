@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { ResultState } from '@/core/result-state';
 import type { ThemeMode } from '@/domain/entities/local-profile/theme-mode';
@@ -12,6 +12,12 @@ export function useThemePreference(
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const pending = useRef(false);
+
+  useEffect(() => {
+    if (!pending.current) {
+      setMode(initialMode);
+    }
+  }, [initialMode]);
 
   async function selectMode(next: ThemeMode) {
     if (pending.current || next === mode) {

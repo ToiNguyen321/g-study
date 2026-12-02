@@ -24,3 +24,7 @@ Tên dưới là tên logic, không bắt buộc rename component hiện có. Ư
 | C16 SectionHeader | title, action? | 18/26 semibold; action chữ primary; wrap |
 
 Accessibility: accessibilityRole/Label/State cho control, không gắn label trùng khi parent đọc children; hit target 48, focus order theo thứ tự nhìn; không yêu cầu swipe/long press là cách duy nhất; mọi icon action có nhãn. VoiceOver/TalkBack đọc trạng thái loading, lỗi, ghi âm và kết quả ở thời điểm hợp lý, không announce timer mỗi giây. Hỗ trợ font lớn, giảm motion, không phụ thuộc màu. Dùng native controls nếu phù hợp.
+
+## T10 — Điều phối C08
+
+`SampleAudioPlayer` giữ props `source` và `cacheOnly`, thêm callback tùy chọn `onActivityChange(active)` cho trạng thái đang tạo/phát. S11/S12 dùng callback để khóa thao tác ghi hoặc phát bản ghi trong lúc audio mẫu đang hoạt động. Callback trả `false` khi player dừng hoặc unmount; player vẫn sở hữu session và cleanup native.

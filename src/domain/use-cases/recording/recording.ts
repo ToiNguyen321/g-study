@@ -24,7 +24,16 @@ export function createRecording(
       if (available.kind === 'left') return available;
       return {
         kind: 'right',
-        value: { asset: saved.value, available: available.value },
+        value: {
+          asset: {
+            fileId: saved.value.fileId,
+            checksum: saved.value.checksum,
+            byteLength: saved.value.byteLength,
+            durationMs: saved.value.durationMs,
+          },
+          available: available.value,
+          mode: saved.value.mode,
+        },
       };
     },
     async start(session: string, signal: AbortSignal) {
@@ -46,6 +55,7 @@ export function createRecording(
       session: string,
       previousId: string | null,
       signal: AbortSignal,
+      mode: 'listenRepeat' | 'readAloud' = 'readAloud',
     ) {
       if (signal.aborted) return recordingFailure('cancelled');
       const file = await device.finish(session);
@@ -56,7 +66,7 @@ export function createRecording(
           ? removed
           : recordingFailure('cancelled');
       }
-      const saved = await store.replace(location, previousId, file.value);
+      const saved = await store.replace(location, previousId, file.value, mode);
       if (saved.kind === 'left') {
         const removed = await device.remove(file.value.fileId);
         return removed.kind === 'left' ? removed : saved;
@@ -64,7 +74,11 @@ export function createRecording(
       const cleanup = saved.value ? await device.remove(saved.value) : null;
       return {
         kind: 'right',
-        value: { asset: file.value, cleanupFailed: cleanup?.kind === 'left' },
+        value: {
+          asset: file.value,
+          mode,
+          cleanupFailed: cleanup?.kind === 'left',
+        },
       } as const;
     },
   };

@@ -69,6 +69,7 @@ export function useDictationResult(attemptId: string) {
     snapshot,
     showAudio,
     edits: edits.slice(pageStart, pageStart + pageSize),
+    editOffset: pageStart,
     canPreviousEdits: editPage > 0,
     canNextEdits: pageStart + pageSize < edits.length,
     pageEdits: (delta: -1 | 1) =>

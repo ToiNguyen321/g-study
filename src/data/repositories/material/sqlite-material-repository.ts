@@ -103,21 +103,21 @@ export function createSqliteMaterialRepository(
       : { kind: 'right', value: mapMaterial(row) };
   }
 
-  async function readMutationMiss(
+  async function readMutationMiss<T = Material>(
     executor: SqliteExecutor,
     id: string,
-  ): Promise<MaterialResult<Material>> {
+  ): Promise<MaterialResult<T>> {
     const current = await readMaterial(executor, id);
     return current.kind === 'left'
       ? current
       : { kind: 'left', error: { code: 'conflict' } };
   }
 
-  async function mutate(
-    action: (transaction: SqliteExecutor) => Promise<MaterialResult<Material>>,
-  ): Promise<MaterialResult<Material>> {
+  async function mutate<T>(
+    action: (transaction: SqliteExecutor) => Promise<MaterialResult<T>>,
+  ): Promise<MaterialResult<T>> {
     try {
-      let result: MaterialResult<Material> | undefined;
+      let result: MaterialResult<T> | undefined;
       await database.transaction(async transaction => {
         result = await action(transaction);
       });
@@ -214,6 +214,19 @@ export function createSqliteMaterialRepository(
           await saveSegments(transaction, material, segments);
         }
         return { kind: 'right', value: material };
+      });
+    },
+    remove(item) {
+      return mutate<void>(async transaction => {
+        const timestamp = now().toISOString();
+        const { rows } = await transaction.execute(
+          `UPDATE materials SET deleted_at = ?, updated_at = ?, revision = revision + 1
+           WHERE ${inScope} AND id = ? AND revision = ? RETURNING id`,
+          [timestamp, timestamp, ...scopeParameters, item.id, item.revision],
+        );
+        return rows.length === 0
+          ? readMutationMiss<void>(transaction, item.id)
+          : { kind: 'right', value: undefined };
       });
     },
     setArchived(item, archived) {

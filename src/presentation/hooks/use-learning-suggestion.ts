@@ -16,6 +16,13 @@ export function useLearningSuggestion() {
 
   useEffect(() => () => pending.current?.abort(), []);
 
+  function cancel() {
+    pending.current?.abort();
+    pending.current = null;
+    setLoading(false);
+    setError(null);
+  }
+
   async function generate<R extends AiRequest>(
     request: R,
     onSuccess: (response: AiResponse<R['task']>) => void,
@@ -53,5 +60,5 @@ export function useLearningSuggestion() {
     }
   }
 
-  return { loading, error, setError, generate };
+  return { loading, error, setError, generate, cancel };
 }

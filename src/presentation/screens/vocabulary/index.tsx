@@ -1,12 +1,13 @@
-import { FlatList, View } from 'react-native';
+import { FlatList, Text as NativeText, View } from 'react-native';
 
-import { translate } from '@/locales/i18n';
 import { vocabularyStatuses } from '@/domain/entities/vocabulary/vocabulary';
+import { translate } from '@/locales/i18n';
 import { Block } from '@/presentation/components/block';
 import { Button } from '@/presentation/components/button';
 import { Card } from '@/presentation/components/card';
 import { EmptyState } from '@/presentation/components/empty-state';
 import { ErrorState } from '@/presentation/components/error-state';
+import { Icon } from '@/presentation/components/icon';
 import { Input } from '@/presentation/components/input';
 import { Loading } from '@/presentation/components/loading';
 import { useOverlays } from '@/presentation/components/overlay-host/hook';
@@ -64,11 +65,28 @@ export function VocabularyScreen() {
       testID="vocabulary.screen.root"
     >
       <Block gap="sm">
-        <Button
-          t18n="vocabulary.add"
-          onPress={model.add}
-          testID="vocabulary.add"
-        />
+        <View style={styles.filters}>
+          <Button
+            t18n="vocabulary.add"
+            icon={<Icon name="add" size="sm" tone="onPrimary" />}
+            onPress={model.add}
+            testID="vocabulary.add"
+          />
+          <Button
+            t18n="review.open"
+            variant="outline"
+            icon={<Icon name="flashcard" size="sm" tone="action" />}
+            onPress={model.openReview}
+            testID="vocabulary.review"
+          />
+          <Button
+            t18n="mistakes.title"
+            variant="outline"
+            icon={<Icon name="mistakes" size="sm" tone="action" />}
+            onPress={model.openMistakes}
+            testID="vocabulary.mistakes"
+          />
+        </View>
         <Input
           labelKey="vocabulary.search"
           value={model.query}
@@ -140,23 +158,31 @@ export function VocabularyScreen() {
           renderItem={({ item }) => (
             <Card testID={`vocabulary.entry.${item.id}`}>
               <Block gap="xs">
-                <Button
-                  text={item.surfaceForm}
-                  variant="ghost"
-                  onPress={() => model.open(item.id)}
-                  testID="vocabulary.open"
-                />
-                <Text
-                  t18n={vocabularyStatusLabels[item.status]}
-                  variant="label"
-                />
+                <View style={styles.itemRow}>
+                  <View style={styles.itemMain}>
+                    <Button
+                      text={item.surfaceForm}
+                      variant="ghost"
+                      icon={
+                        <Icon name="chevronRight" size="xs" tone="action" />
+                      }
+                      onPress={() => model.open(item.id)}
+                      testID="vocabulary.open"
+                    />
+                  </View>
+                  <View style={styles.statusBadge(item.status)}>
+                    <NativeText style={styles.statusText(item.status)}>
+                      {translate(vocabularyStatusLabels[item.status])}
+                    </NativeText>
+                  </View>
+                </View>
                 {item.senseCount > 1 && (
                   <Text variant="caption" tone="secondary">{`${
                     item.senseCount
                   } ${translate('vocabulary.meaningCount')}`}</Text>
                 )}
                 {item.firstMeaning ? (
-                  <Text>{item.firstMeaning}</Text>
+                  <Text tone="secondary">{item.firstMeaning}</Text>
                 ) : (
                   <Text tone="secondary" t18n="vocabulary.noMeaning" />
                 )}

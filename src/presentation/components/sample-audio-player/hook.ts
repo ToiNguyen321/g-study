@@ -2,7 +2,11 @@ import { useIsFocused } from '@react-navigation/native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { useLocalWorkspace } from '@/app/local-workspace-provider';
+import {
+  useLocalWorkspace,
+  useLocalWorkspaceActions,
+} from '@/app/local-workspace-provider';
+import { localApp } from '@/di/local-app';
 import { composeSampleAudio } from '@/di/sample-audio';
 import { sampleAudioDefaultVoice } from '@/domain/entities/audio/sample-audio';
 import type {
@@ -11,6 +15,7 @@ import type {
   PlayerSnapshot,
   SampleAudioAsset,
   SampleAudioSource,
+  SampleAudioVoice,
 } from '@/domain/entities/audio/sample-audio';
 
 let nextSession = 0;
@@ -20,6 +25,7 @@ export function useSampleAudioPlayer(
   cacheOnly = false,
 ) {
   const { profile, languageProfile } = useLocalWorkspace();
+  const { updateLanguageProfile } = useLocalWorkspaceActions();
   const ownerId = profile.id;
   const { id: languageProfileId, locale } = languageProfile;
   const voice = languageProfile.preferredVoice ?? sampleAudioDefaultVoice;
@@ -41,6 +47,9 @@ export function useSampleAudioPlayer(
   const [state, setState] = useState<PlayerSnapshot | null>(null);
   const [error, setError] = useState<AudioFailure | null>(null);
   const [generating, setGenerating] = useState(false);
+  const [savingVoice, setSavingVoice] = useState(false);
+  const [voiceError, setVoiceError] = useState(false);
+  const voicePending = useRef(false);
   const [attempt, setAttempt] = useState(0);
   const session = useRef<{
     id: string;
@@ -117,7 +126,7 @@ export function useSampleAudioPlayer(
   }, [player, playing]);
 
   async function generate() {
-    if (cacheOnly) return;
+    if (cacheOnly || voicePending.current) return;
     const current = session.current;
     if (!current || current.pending || current.controller.signal.aborted)
       return;
@@ -142,6 +151,7 @@ export function useSampleAudioPlayer(
       !current ||
       current.pending ||
       !asset ||
+      voicePending.current ||
       current.controller.signal.aborted
     )
       return;
@@ -174,8 +184,31 @@ export function useSampleAudioPlayer(
     }
   }
 
+  async function selectVoice(next: SampleAudioVoice) {
+    if (next === voice || voicePending.current || session.current?.pending)
+      return;
+    voicePending.current = true;
+    setSavingVoice(true);
+    setVoiceError(false);
+    try {
+      const result = await localApp.updateLearningPreferences(
+        { id: languageProfileId, ownerId },
+        { preferredVoice: next },
+      );
+      if (result.kind === 'left') setVoiceError(true);
+      else updateLanguageProfile(result.value);
+    } finally {
+      voicePending.current = false;
+      setSavingVoice(false);
+    }
+  }
+
   return {
     asset,
+    voice,
+    selectVoice,
+    savingVoice,
+    voiceError,
     state,
     error,
     generating,

@@ -45,7 +45,7 @@ class GStudyGeminiModule(context: ReactApplicationContext) : NativeGStudyGeminiS
     const val MAX_BYTES = 64 * 1024
     const val SPEECH_MODEL = "gemini-3.8-flash-lite-tts"
     const val MAX_SPEECH_RESPONSE = 4 * 1024 * 1024 + MAX_BYTES
-    val keyPattern = Regex("[A-Za-z0-9_-]{16,512}")
+    val keyPattern = Regex("[A-Za-z0-9._-]{16,512}")
     val modelPattern = Regex("[a-zA-Z0-9._-]{1,100}")
     val jsonType = "application/json; charset=utf-8".toMediaType()
   }
@@ -145,7 +145,9 @@ class GStudyGeminiModule(context: ReactApplicationContext) : NativeGStudyGeminiS
     requestId: String, model: String, body: String, configurationId: String,
     candidateKey: String, promise: Promise,
   ) {
-    if (!modelPattern.matches(model) || body.encodeToByteArray().size > MAX_BYTES) {
+    val speaking = candidateKey.isEmpty() && body.contains("\"inlineData\"")
+    val requestLimit = if (speaking) 3 * 1024 * 1024 + MAX_BYTES else MAX_BYTES
+    if (!modelPattern.matches(model) || body.encodeToByteArray().size > requestLimit) {
       promise.reject("invalidInput", "Invalid Gemini request")
       return
     }
@@ -168,7 +170,7 @@ class GStudyGeminiModule(context: ReactApplicationContext) : NativeGStudyGeminiS
     val speech = model == SPEECH_MODEL && candidateKey.isEmpty()
     val responseLimit = if (speech) MAX_SPEECH_RESPONSE else MAX_BYTES
     val call = client.newCall(request)
-    if (speech) call.timeout().timeout(45, TimeUnit.SECONDS)
+    if (speech || speaking) call.timeout().timeout(45, TimeUnit.SECONDS)
     if (calls.putIfAbsent(requestId, call) != null) {
       promise.reject("invalidInput", "Duplicate Gemini request")
       return
@@ -188,7 +190,11 @@ class GStudyGeminiModule(context: ReactApplicationContext) : NativeGStudyGeminiS
       override fun onResponse(call: Call, response: Response) {
         try {
           response.use {
-            val raw = if (response.isSuccessful) readResponse(response, responseLimit) else ""
+            val raw = if (response.isSuccessful) {
+              readResponse(response, responseLimit)
+            } else {
+              readResponse(response, MAX_BYTES) ?: ""
+            }
             when {
               call.isCanceled() -> promise.reject("cancelled", "Gemini request cancelled")
               raw == null -> promise.reject("payloadTooLarge", "Gemini response too large")

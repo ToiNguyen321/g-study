@@ -1,14 +1,24 @@
 import { Block } from '@/presentation/components/block';
 import { Button } from '@/presentation/components/button';
 import { Card } from '@/presentation/components/card';
+import { Icon } from '@/presentation/components/icon';
 import { Input } from '@/presentation/components/input';
 import { Text } from '@/presentation/components/text';
 
 import { useGeminiSettingsViewModel } from './hook';
 
 export function GeminiSettings() {
-  const { busy, configured, error, key, run, setKey, translation } =
-    useGeminiSettingsViewModel();
+  const {
+    busy,
+    configured,
+    error,
+    key,
+    run,
+    setKey,
+    showKey,
+    toggleShowKey,
+    translation,
+  } = useGeminiSettingsViewModel();
 
   return (
     <Card>
@@ -40,13 +50,23 @@ export function GeminiSettings() {
               testID="settings.gemini.key"
               value={key}
               onChangeText={setKey}
-              secureTextEntry
+              secureTextEntry={!showKey}
               autoCapitalize="none"
               autoCorrect={false}
               autoComplete="off"
               textContentType="none"
               maxLength={512}
               disabled={busy !== undefined}
+            />
+            <Button
+              t18n={
+                showKey ? 'settings.gemini.hideKey' : 'settings.gemini.showKey'
+              }
+              variant="ghost"
+              icon={<Icon name="eye" size="sm" tone="action" />}
+              onPress={toggleShowKey}
+              disabled={busy !== undefined}
+              testID="settings.gemini.toggleKey"
             />
             <Button
               t18n="settings.gemini.save"

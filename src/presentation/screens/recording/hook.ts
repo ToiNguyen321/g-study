@@ -12,9 +12,15 @@ import type {
   RecordingDraft,
   RecordingError,
 } from '@/domain/entities/recording/recording';
+import { useSpeaking } from '@/presentation/hooks/use-speaking';
+import type {
+  SpeakingError,
+  SpeakingAttempt,
+} from '@/domain/entities/speaking/speaking';
+
 import { useReader } from '@/presentation/hooks/use-reader';
 
-type Operation = 'start' | 'finish' | 'cancel' | 'play';
+type Operation = 'start' | 'finish' | 'cancel' | 'play' | 'submit';
 export type RecordingParams = { materialId: string; segmentId: string };
 let sessionSequence = 0;
 
@@ -25,6 +31,31 @@ export function useRecordingViewModel({
   const navigation = useNavigation();
   const focused = useIsFocused();
   const reader = useReader();
+  const speaking = useSpeaking();
+  const [mode, setMode] = useState<'listenRepeat' | 'readAloud'>('readAloud');
+  const [sampleBusy, setSampleBusy] = useState(false);
+  const [submitError, setSubmitError] = useState<SpeakingError | null>(null);
+  const [history, setHistory] = useState<SpeakingAttempt[]>([]);
+  const [historyPage, setHistoryPage] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
+  const [historyError, setHistoryError] = useState<SpeakingError | null>(null);
+  const [historyRequest, setHistoryRequest] = useState(0);
+  useEffect(() => {
+    if (!focused) return;
+    let active = true;
+    speaking.history(materialId, historyPage).then(result => {
+      if (!active) return;
+      if (result.kind === 'left') setHistoryError(result.error);
+      else {
+        setHistory(result.value.items);
+        setHasMore(result.value.hasMore);
+        setHistoryError(null);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [focused, speaking, materialId, historyPage, historyRequest]);
   const { profile, languageProfile } = useLocalWorkspace();
   const { recording, player, openSettings } = useMemo(
     () =>
@@ -42,6 +73,9 @@ export function useRecordingViewModel({
   const [draft, setDraft] = useState<RecordingDraft | null | undefined>();
   const [elapsed, setElapsed] = useState(0);
   const [capturing, setCapturing] = useState(false);
+  const captureActive = useRef(false);
+  captureActive.current = capturing;
+  const [interrupted, setInterrupted] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [busy, setBusy] = useState<Operation | null>(null);
   const [error, setError] = useState<RecordingError | null>(null);
@@ -58,6 +92,7 @@ export function useRecordingViewModel({
     const subscription = AppState.addEventListener('change', next => {
       // A permission dialog may temporarily make the app inactive on iOS.
       if (next === 'background') {
+        if (captureActive.current) setInterrupted(true);
         current.current?.controller.abort();
         setForeground(false);
       } else if (next === 'active') setForeground(true);
@@ -108,6 +143,7 @@ export function useRecordingViewModel({
         setLocation(activeLocation);
         setSegment(source);
         setDraft(stored.value);
+        if (stored.value) setMode(stored.value.mode);
       }
     }
     load().catch(() => {
@@ -156,11 +192,16 @@ export function useRecordingViewModel({
         id,
         draft?.asset.fileId ?? null,
         signal,
+        mode,
       );
       if (signal.aborted) return;
       if (result.kind === 'left') setError(result.error.code);
       else {
-        setDraft({ asset: result.value.asset, available: true });
+        setDraft({
+          asset: result.value.asset,
+          available: true,
+          mode: result.value.mode,
+        });
         setCleanupFailed(result.value.cleanupFailed);
       }
     } catch {
@@ -172,7 +213,7 @@ export function useRecordingViewModel({
         setBusy(null);
       }
     }
-  }, [capturing, draft, location, recording]);
+  }, [capturing, draft, location, recording, mode]);
 
   useEffect(() => {
     if ((!capturing && !playing) || !focused || !foreground) return;
@@ -217,11 +258,17 @@ export function useRecordingViewModel({
 
   async function run(operation: Exclude<Operation, 'finish'>) {
     const session = current.current;
-    if (!session || session.pending || session.controller.signal.aborted)
+    if (
+      !session ||
+      session.pending ||
+      sampleBusy ||
+      session.controller.signal.aborted
+    )
       return;
     session.pending = true;
     session.action++;
     setError(null);
+    setSubmitError(null);
     setCleanupFailed(false);
     setBusy(operation);
     const {
@@ -229,7 +276,21 @@ export function useRecordingViewModel({
       controller: { signal },
     } = session;
     try {
-      if (operation === 'start') {
+      if (operation === 'submit') {
+        if (!location || !draft?.available || capturing) return;
+        await player.stop(id);
+        if (signal.aborted) return;
+        const saved = await speaking.submit(
+          location,
+          draft.asset.fileId,
+          draft.mode,
+        );
+        if (signal.aborted) return;
+        if (saved.kind === 'left') setSubmitError(saved.error);
+        else
+          navigation.navigate('PracticeResult', { attemptId: saved.value.id });
+      } else if (operation === 'start') {
+        setInterrupted(false);
         await player.stop(id);
         if (signal.aborted) return;
         setPlaying(false);
@@ -270,9 +331,27 @@ export function useRecordingViewModel({
 
   return {
     segment,
+    mode,
+    setMode,
+    sampleBusy,
+    setSampleBusy,
+    submitError,
+    history,
+    historyPage,
+    hasMore,
+    historyError,
+    retryHistory: () => setHistoryRequest(value => value + 1),
+    pageHistory: (delta: number) => {
+      setHistory([]);
+      setHistoryPage(value => Math.max(0, value + delta));
+    },
+    openResult: (attemptId: string) =>
+      navigation.navigate('PracticeResult', { attemptId }),
+    location,
     draft,
     elapsed,
     capturing,
+    interrupted,
     playing,
     busy,
     error,

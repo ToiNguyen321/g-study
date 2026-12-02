@@ -30,6 +30,9 @@ export interface MaterialRepository {
     segments: TextSegment[],
   ): Promise<MaterialResult<Material>>;
   update(update: MaterialUpdate): Promise<MaterialResult<Material>>;
+  remove(
+    item: Pick<MaterialSummary, 'id' | 'revision'>,
+  ): Promise<MaterialResult<void>>;
   setArchived(
     item: Pick<MaterialSummary, 'id' | 'revision'>,
     archived: boolean,

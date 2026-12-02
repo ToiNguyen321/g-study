@@ -1,5 +1,10 @@
+import {
+  defaultHighlightColor,
+  isHighlightColor,
+} from '@/domain/entities/reader/reader';
 import type {
   Annotation,
+  HighlightColor,
   NewAnnotation,
 } from '@/domain/entities/reader/reader';
 import type {
@@ -26,20 +31,28 @@ export function createReader(repository: ReaderRepository) {
           error: { code: 'noteRequired' },
         });
       }
-      return repository.addAnnotation({ ...annotation, note });
+      const color = isHighlightColor(annotation.color)
+        ? annotation.color
+        : defaultHighlightColor;
+      return repository.addAnnotation({ ...annotation, note, color });
     },
     updateAnnotation(
       original: Annotation,
-      text: string,
+      text: string | null,
+      color?: HighlightColor,
     ): Promise<ReaderResult<Annotation>> {
-      const note = text.trim();
-      if (note.length === 0) {
+      const resolvedColor = isHighlightColor(color) ? color : original.color;
+      const trimmed = text === null ? '' : text.trim();
+      if (original.kind === 'highlight' && trimmed.length === 0) {
+        return repository.updateAnnotation(original, null, resolvedColor);
+      }
+      if (trimmed.length === 0) {
         return Promise.resolve({
           kind: 'left',
           error: { code: 'noteRequired' },
         });
       }
-      return repository.updateAnnotation(original, note);
+      return repository.updateAnnotation(original, trimmed, resolvedColor);
     },
     deleteAnnotation: repository.deleteAnnotation,
   };

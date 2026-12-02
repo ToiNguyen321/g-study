@@ -82,6 +82,7 @@ Task T03/T04/T06 · [F02](../features/F02-reader.md), [F03](../features/F03-voca
    [Lưu ghi chú]
 ```
 - Hiện chính xác selected text + context; action lưu từ mở S07 hoặc sheet form tương đương; chưa T04 thì không hiện CTA giả. Ghi chú thêm/sửa/xóa có xác nhận xóa; cancel không ghi dữ liệu. AI gợi ý editable, không tự lưu. T03 dùng chọn từ hoặc chọn hai đầu của cụm theo offset UTF-16. Có nút chọn cả câu. Sheet scroll/keyboard, đóng trả focus Reader.
+- Mặc định ở chế độ Một từ và chưa có lựa chọn. Chế độ Cụm từ chỉ cho lưu sau khi chạm hai từ khác nhau. Đổi chế độ xóa lựa chọn cũ và giữ nội dung ghi chú đang nhập. Chọn cả câu xác nhận phạm vi cả câu ngay.
 
 ## S05 — Từ vựng (Vocabulary)
 Task T04 · [F03](../features/F03-vocabulary.md).
@@ -210,15 +211,17 @@ F  [Luyện lại] [Câu tiếp theo] (nếu hợp lệ)
 ## S13 — Ôn tập (Review)
 Task T11 · [F07](../features/F07-review.md).
 ```
-H  < Ôn từ                    3/20
-   ━━━━━────────
-B  [        reluctant         ]
-   [       Tự nhớ nghĩa        ]
-   [Hiện đáp án]
-   Sau reveal: nghĩa, ví dụ nếu có
-F  [Quên] [Khó] [Nhớ] [Dễ] (sau reveal)
+H  < Bộ thẻ             [Thống kê] [Đổi bộ]
+B  3/20  ━━━━━━━━━────
+   [Đang học] [Cần ôn] [Thành thạo]
+   ╭──────────────────────────╮
+   │       reluctant          │
+   │       /rɪˈlʌktənt/       │
+   ╰──────────────────────────╯
+F  [Gợi ý] [Hiện đáp án] (trước reveal)
+   [Quên] [Khó] [Nhớ] [Dễ] (luôn cùng màn; khóa trước reveal)
 ```
-- Card lớn vừa đủ, scroll nếu nghĩa dài; trước reveal không lộ đáp án bằng accessibility tree. Rating label rõ, bố cục 2x2 nếu font lớn; chặn double tap, chỉ tiến sau atomic save. Hàng cố định theo F07, không chèn lại ngay. Empty “Không có thẻ đến hạn”, CTA về từ vựng; hoàn tất hiện số đã ôn thật, về Today. Lỗi lưu giữ thẻ/rating retry.
+- Trong phiên học, bỏ thanh chọn mode/phạm vi để nhường chiều cao; header giữ Đổi bộ và Thống kê. Tiến độ và ba số liệu nằm gọn phía trên thẻ. Thẻ co theo chiều cao khả dụng, mặt đáp án cuộn bên trong khi nghĩa/ví dụ dài. Thanh thao tác và rating luôn nằm dưới, không cuộn theo nội dung. Trước reveal, bốn rating vẫn hiện nhưng khóa; không lộ đáp án qua accessibility tree. Chặn double tap, chỉ tiến sau atomic save. Hàng cố định theo F07, không chèn lại ngay. Empty “Không có thẻ đến hạn”, CTA về từ vựng; hoàn tất hiện số đã ôn thật, về Today. Lỗi lưu giữ thẻ/rating retry.
 
 ## S14 — Sổ lỗi sai (Mistakes)
 Task T11 · [F07](../features/F07-review.md).

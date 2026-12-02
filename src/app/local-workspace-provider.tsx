@@ -1,4 +1,11 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import type { ReactNode } from 'react';
 
 import type { ResultState } from '@/core/result-state';
@@ -7,7 +14,21 @@ import { ErrorState } from '@/presentation/components/error-state';
 import { Loading } from '@/presentation/components/loading';
 import { ScreenWrapper } from '@/presentation/components/screen-wrapper';
 
+type WorkspaceActions = {
+  updateLanguageProfile: (
+    languageProfile: LocalWorkspace['languageProfile'],
+  ) => void;
+  reloadWorkspace: () => Promise<ResultState<LocalWorkspace>>;
+};
+
 const LocalWorkspaceContext = createContext<LocalWorkspace | null>(null);
+const WorkspaceActionsContext = createContext<WorkspaceActions>({
+  updateLanguageProfile: () => {},
+  reloadWorkspace: async () => ({
+    kind: 'left',
+    error: { code: 'storage', cause: new Error('Workspace unavailable.') },
+  }),
+});
 
 /** Reads the loaded local workspace within the ready application tree. */
 export function useLocalWorkspace(): LocalWorkspace {
@@ -16,6 +37,16 @@ export function useLocalWorkspace(): LocalWorkspace {
     throw new Error('LocalWorkspaceProvider is required.');
   }
   return workspace;
+}
+
+/** Reads the loaded local workspace if mounted inside LocalWorkspaceProvider. */
+export function useOptionalLocalWorkspace(): LocalWorkspace | null {
+  return useContext(LocalWorkspaceContext);
+}
+
+/** Exposes workspace mutation/reload actions for settings and backup restore. */
+export function useLocalWorkspaceActions(): WorkspaceActions {
+  return useContext(WorkspaceActionsContext);
 }
 
 /** Waits for the local database and lets the user retry a failed startup. */
@@ -45,6 +76,33 @@ export function LocalWorkspaceProvider({
     };
   }, [initialize, attempt]);
 
+  const updateLanguageProfile = useCallback(
+    (languageProfile: LocalWorkspace['languageProfile']) => {
+      setResult(current =>
+        current?.kind === 'right'
+          ? {
+              kind: 'right',
+              value: { ...current.value, languageProfile },
+            }
+          : current,
+      );
+    },
+    [],
+  );
+
+  const reloadWorkspace = useCallback(async () => {
+    const next = await initialize();
+    if (next.kind === 'right') {
+      setResult(next);
+    }
+    return next;
+  }, [initialize]);
+
+  const actions = useMemo(
+    () => ({ updateLanguageProfile, reloadWorkspace }),
+    [updateLanguageProfile, reloadWorkspace],
+  );
+
   if (result === null) {
     return renderFallback(
       <ScreenWrapper testID="local-app.screen.loading">
@@ -68,7 +126,9 @@ export function LocalWorkspaceProvider({
   }
   return (
     <LocalWorkspaceContext.Provider value={result.value}>
-      {children}
+      <WorkspaceActionsContext.Provider value={actions}>
+        {children}
+      </WorkspaceActionsContext.Provider>
     </LocalWorkspaceContext.Provider>
   );
 }

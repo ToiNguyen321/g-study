@@ -32,7 +32,7 @@ export type DictationSnapshot = {
   assessment: DictationScore & { id: string; version: string };
 };
 
-export type PracticeKind = 'translation' | 'dictation';
+export type PracticeKind = 'translation' | 'dictation' | 'speaking';
 export type DictationErrorCode =
   | 'storage'
   | 'notFound'

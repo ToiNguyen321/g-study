@@ -12,9 +12,9 @@ export const styles = StyleSheet.create(
       alignItems: 'center',
       minHeight: dimensions.headerHeight,
       gap: spacing.sm,
-      paddingHorizontal: spacing.lg,
+      paddingHorizontal: spacing.md,
       paddingVertical: spacing.xs,
     },
-    titles: { flex: 1, minWidth: 0 },
+    titles: { flex: 1, minWidth: 0, justifyContent: 'center' },
   }),
 );

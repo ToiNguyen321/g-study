@@ -12,6 +12,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@fortawesome/fontawesome-svg-core": "^7.3.1",
+    "@fortawesome/free-solid-svg-icons": "^7.3.1",
+    "@fortawesome/react-native-fontawesome": "^1.0.0",
     "@gorhom/bottom-sheet": "5.2.14",
     "@op-engineering/op-sqlite": "19.0.4",
     "@react-native/normalize-colors": "0.88.1",
@@ -25,6 +28,7 @@
     "react-native-reanimated": "~4.8.0",
     "react-native-safe-area-context": "^5.5.2",
     "react-native-screens": "patch:react-native-screens@npm%3A4.30.1#~/.yarn/patches/react-native-screens-npm-4.30.1-9fbc94c33e.patch",
+    "react-native-svg": "^15.16.2",
     "react-native-unistyles": "3.9.0",
     "react-native-worklets": "~0.14.0"
   },

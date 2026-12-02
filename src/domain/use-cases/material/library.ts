@@ -32,6 +32,7 @@ export function createLibrary(
     list: (filter: MaterialFilter) =>
       repository.list({ ...filter, query: processor.normalize(filter.query) }),
     get: (id: string) => repository.get(id),
+    remove: repository.remove,
     setArchived: (...args: Parameters<MaterialRepository['setArchived']>) =>
       repository.setArchived(...args),
     async save(

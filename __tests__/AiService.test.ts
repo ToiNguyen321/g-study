@@ -93,6 +93,7 @@ async function start(
     id: 'fixture-config',
     models: {
       translate: metadata,
+      translateBatch: metadata,
       explainVocabulary: metadata,
       assessTranslation: metadata,
       assessSpeaking: metadata,
@@ -560,6 +561,67 @@ test('hủy người gọi cuối cùng sẽ hủy provider và bỏ late respon
     expect(
       (await database.execute('SELECT cache_key FROM ai_cache')).rows,
     ).toHaveLength(0);
+  } finally {
+    close();
+  }
+});
+
+test('dịch hàng loạt translateBatch kiểm tra cấu trúc đầu vào và đầu ra', async () => {
+  const { database, close } = openTestDatabase();
+  try {
+    const fake = createFakeAiProvider(async request =>
+      envelope(request.metadata, {
+        translations: [
+          { id: 's1', translatedText: 'Câu một.' },
+          { id: 's2', translatedText: 'Câu hai.' },
+        ],
+      }),
+    );
+    const runtime = await start(database, fake.provider);
+    enable(runtime);
+
+    const batchCall = {
+      task: 'translateBatch',
+      input: {
+        items: [
+          { id: 's1', text: 'First sentence.' },
+          { id: 's2', text: 'Second sentence.' },
+        ],
+        sourceLanguage: 'en',
+        targetLanguage: 'vi',
+      },
+    } satisfies AiRequest<'translateBatch'>;
+
+    const first = await runtime.service.generate(batchCall, options);
+    expect(first).toEqual({
+      kind: 'right',
+      value: {
+        task: 'translateBatch',
+        metadata,
+        output: {
+          translations: [
+            { id: 's1', translatedText: 'Câu một.' },
+            { id: 's2', translatedText: 'Câu hai.' },
+          ],
+        },
+        source: 'provider',
+      },
+    });
+    expect(fake.calls).toHaveLength(1);
+
+    expect(
+      await runtime.service.generate(
+        {
+          task: 'translateBatch',
+          input: {
+            items: [],
+            sourceLanguage: 'en',
+            targetLanguage: 'vi',
+          },
+        },
+        options,
+      ),
+    ).toEqual({ kind: 'left', error: { code: 'invalidInput' } });
   } finally {
     close();
   }

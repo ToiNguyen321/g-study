@@ -41,6 +41,11 @@ export type AiInputs = {
     explanationLanguage: string;
   };
   translate: { text: string; sourceLanguage: string; targetLanguage: string };
+  translateBatch: {
+    items: { id: string; text: string }[];
+    sourceLanguage: string;
+    targetLanguage: string;
+  };
   assessTranslation: {
     referenceText: string;
     userAnswer: string;
@@ -57,7 +62,7 @@ export type AiInputs = {
     referenceText: string;
     audio: AudioPayload;
     locale: string;
-    mode: 'listenRepeat' | 'shadowing';
+    mode: 'listenRepeat' | 'readAloud' | 'shadowing';
   };
 };
 
@@ -71,6 +76,7 @@ export type AiOutputs = {
     exampleTranslation?: string;
   };
   translate: { translatedText: string };
+  translateBatch: { translations: { id: string; translatedText: string }[] };
   assessTranslation: AssessmentPayload;
   synthesize: AudioPayload;
   assessSpeaking: AssessmentPayload;

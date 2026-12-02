@@ -32,7 +32,7 @@ Index đề xuất: material(profile,archived,updatedAt), segment(material,versi
 ## Bất biến và chỉnh sửa
 - Giữ nguyên sourceText; chia câu không đổi ký tự. Slice của mỗi segment khớp text, không rỗng, đúng thứ tự, không chồng lấn; cho phép khoảng trắng giữa các segment. Offset segment theo material; offset annotation/occurrence theo segment. Validate selectedText khớp slice trước ghi. MVP không chọn xuyên segment; cung cấp chọn từng segment. Không đoán vị trí từ lặp. Không cắt đôi surrogate pair; xử lý combining mark theo khả năng API chọn.
 - Sửa title/tags không tăng contentVersion. Sửa văn bản tạo bộ segment bất biến mới trong một transaction, tăng version, reset tiến độ đọc. Segment, ghi chú, bản dịch, audio, occurrence và attempt cũ giữ làm lịch sử, không xuất hiện trong reader hiện tại. Cảnh báo trước sửa, cho hủy. Không tự remap offset. Từ đã lưu độc lập, giữ contextSnapshot.
-- Archive ẩn material khỏi danh sách mặc định nhưng không ẩn lịch sử ôn; cho restore. MVP không hard delete nội dung/lịch sử. Archive từ tạm ngưng thẻ, restore kích hoạt lại. Không xóa liên đới khi archive. Chỉ soft delete annotation. Chỉ dọn rõ ràng file tạm/mồ côi không được lịch sử hoặc cache tham chiếu.
+- Archive ẩn material khỏi danh sách mặc định nhưng không ẩn lịch sử ôn; cho restore. MVP không hard delete nội dung/lịch sử. Archive từ tạm ngưng thẻ, restore kích hoạt lại. Không xóa liên đới khi archive. Xóa tài liệu theo thao tác xác nhận chỉ cập nhật deletedAt và revision, giữ segment, dữ liệu liên quan và lịch sử. Annotation cũng dùng soft delete. Chỉ dọn rõ ràng file tạm/mồ côi không được lịch sử hoặc cache tham chiếu.
 - Lưu từ, nghĩa, occurrence và thẻ đầu tiên trong cùng transaction khi phù hợp. Thẻ chiều ngôn ngữ học sang ngôn ngữ giải thích đến hạn ngay khi nghĩa được tạo. Từ chuẩn hóa trùng dùng lại Vocabulary; nghĩa khác tách sense, người dùng xác nhận gộp/thêm. Không tạo occurrence/thẻ trùng khi retry. Gợi ý AI/bản dịch chưa lưu không ghi đè dữ liệu thủ công.
 - Nộp bài lưu snapshot referenceText, câu trả lời/link audio; Assessment là kết quả append-only riêng. AI lỗi không mất attempt. Lưu lỗi idempotent theo assessment+error index. Chấm lại tạo Assessment mới không ghi đè lịch sử; không tự tạo lỗi trùng khi chấm lại trừ khi người dùng chọn.
 - Đánh giá thẻ cập nhật card và thêm log cùng transaction. Chống bấm hai lần bằng action ID duy nhất hoặc transaction guard. Thời gian UTC, hiển thị ngày local. Lịch ôn xem F07.
@@ -55,3 +55,17 @@ Migration 10 mở rộng `practice_sessions` và `practice_attempts` để nhậ
 ## Ánh xạ SQLite của T09
 
 Migration 11 mở rộng `audio_assets` cho loại `recording`, giữ ID, cache key và metadata mẫu của schema 10. Bản ghi dùng `audio/mp4` và đường dẫn tương đối `recordings/<id>.m4a`. `recording_drafts` trỏ đến audio của cùng hồ sơ, tài liệu, phiên bản và câu. Thay bản nháp so sánh ID đang lưu để tránh ghi đè do hai lượt cạnh tranh. Trong transaction, app thêm metadata mới, đổi tham chiếu rồi bỏ metadata nháp cũ. Tệp nháp cũ chỉ dọn sau khi commit thành công. Quan hệ giữa audio và bài nói đã nộp thuộc T10.
+
+## Ánh xạ SQLite của T10
+
+Migration 12 mở rộng bảng phiên/bài/đánh giá cho loại `speaking`, bảo toàn ID, snapshot và cờ trợ giúp của bài dịch/chính tả. Bài nói lưu `speaking_mode` (`listenRepeat`, `readAloud`, `shadowing`), `recording_asset_id`, câu gốc và locale trong `source_language`/`target_language`. Khóa ngoại liên kết bản ghi cùng owner, tài liệu, phiên bản và câu. UI/use case hiện chỉ cho nộp `listenRepeat` và `readAloud`; shadowing đồng thời chưa được xác minh trên native.
+
+Nộp tạo phiên đã kết thúc và bài `submitted`, bỏ con trỏ nháp, giữ metadata/file trong cùng transaction. Một recording chỉ thuộc một bài nói đang hoạt động; nộp lại cùng recording/chế độ trả bài đã nộp. Ghi lại sau nộp dùng file mới và tạo bài mới. Retry/chấm lại chỉ thêm assessment vào bài cũ, không tạo attempt mới. Lịch sử đọc snapshot kể cả khi nguồn đã đổi phiên bản hoặc được lưu trữ.
+
+`recording_drafts.speaking_mode` lưu chế độ của bản nháp; nháp T09 nhận `readAloud` vì trước đó chưa có audio mẫu trong luồng ghi. Chế độ khóa khi đã có nháp để tránh gắn sai chế độ cho bản thu. Bài được lưu local trước; người dùng yêu cầu nhận xét tại S12 và xác nhận gửi audio riêng.
+
+## Ánh xạ SQLite của T11
+
+Migration 13 bổ sung chỉ mục duy nhất `(owner_id, id)` cho `review_cards` và `assessments`, rồi tạo `review_logs` và `mistakes`. `review_logs` là log bất biến lưu `action_id` duy nhất theo `owner_id` để chống bấm lặp và tham chiếu `review_cards`. Mỗi lượt đánh giá cập nhật `review_cards` (`due_at`, `interval_days`, `repetitions`, `lapses`, `last_reviewed_at`, `revision`) và ghi `review_logs` trong cùng transaction mà không thay đổi `vocabulary.status`.
+
+`mistakes` lưu bản chụp `reference_text`, `user_answer`, `original`, `correction`, `explanation`, `practice_type`, `material_id`, `segment_id` tùy chọn, `content_version` và trạng thái `open`/`resolved`. Chỉ mục duy nhất `(owner_id, assessment_id, error_index) WHERE deleted_at IS NULL` bảo đảm lưu lỗi từ kết quả luyện dịch, chính tả và luyện nói là idempotent. Sửa hoặc lưu trữ tài liệu giữ nguyên bản chụp để xem lại và vô hiệu hành động luyện lại trực tiếp.

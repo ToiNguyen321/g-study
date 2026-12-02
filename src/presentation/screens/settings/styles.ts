@@ -29,5 +29,10 @@ export const styles = StyleSheet.create(
       borderRadius: radius.pill,
       backgroundColor: colors.action.onSelected,
     },
+    chips: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: spacing.sm,
+    },
   }),
 );

@@ -108,6 +108,17 @@ export function useLibraryViewModel() {
           editMaterial(result.value);
         }
       }),
+    remove: (item: MaterialSummary) =>
+      run(async () => {
+        const result = await library.remove(item);
+        refresh();
+        showToast(
+          result.kind === 'left'
+            ? libraryErrorKey(result.error)
+            : 'library.deletedToast',
+          { tone: result.kind === 'left' ? 'error' : 'success' },
+        );
+      }),
     toggleArchive: (item: MaterialSummary) =>
       run(async () => {
         const result = await library.setArchived(item, !item.archived);

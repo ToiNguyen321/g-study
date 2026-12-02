@@ -1,27 +1,132 @@
-import { Text } from 'react-native';
+import type { IconDefinition } from '@fortawesome/fontawesome-svg-core';
+import {
+  faArrowDown,
+  faBoxArchive,
+  faBookOpen,
+  faChartColumn,
+  faCheck,
+  faChevronLeft,
+  faChevronRight,
+  faCircleExclamation,
+  faClockRotateLeft,
+  faClone,
+  faCloudArrowDown,
+  faEye,
+  faGear,
+  faHeadphones,
+  faHighlighter,
+  faHouse,
+  faLanguage,
+  faLayerGroup,
+  faMagnifyingGlass,
+  faMicrophone,
+  faEllipsis,
+  faNoteSticky,
+  faPalette,
+  faPenToSquare,
+  faPlus,
+  faRotate,
+  faTextHeight,
+  faTrash,
+  faTriangleExclamation,
+  faVolumeHigh,
+  faWandMagicSparkles,
+  faXmark,
+} from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeIcon } from '@fortawesome/react-native-fontawesome';
+import { View } from 'react-native';
+import { useUnistyles } from 'react-native-unistyles';
 
 import { translate } from '@/locales/i18n';
 import type { TranslationKey } from '@/locales/i18n';
 
 import { styles } from './styles';
 
-const glyphs = { add: '+', back: '‹', close: '×', warning: '!' } as const;
-export type IconName = keyof typeof glyphs;
+const iconDefinitions = {
+  add: faPlus,
+  archive: faBoxArchive,
+  back: faChevronLeft,
+  backup: faCloudArrowDown,
+  bookOpen: faBookOpen,
+  check: faCheck,
+  chevronRight: faChevronRight,
+  close: faXmark,
+  download: faArrowDown,
+  edit: faPenToSquare,
+  more: faEllipsis,
+  eye: faEye,
+  flashcard: faClone,
+  highlighter: faHighlighter,
+  home: faHouse,
+  language: faLanguage,
+  library: faBookOpen,
+  listening: faHeadphones,
+  microphone: faMicrophone,
+  mistakes: faCircleExclamation,
+  note: faNoteSticky,
+  palette: faPalette,
+  practice: faHeadphones,
+  progress: faChartColumn,
+  restore: faClockRotateLeft,
+  rotate: faRotate,
+  search: faMagnifyingGlass,
+  settings: faGear,
+  sparkles: faWandMagicSparkles,
+  textSize: faTextHeight,
+  translate: faLanguage,
+  trash: faTrash,
+  vocabulary: faLayerGroup,
+  volume: faVolumeHigh,
+  warning: faTriangleExclamation,
+} satisfies Record<string, IconDefinition>;
 
-/** Renders a local glyph, decorative by default. Pass `labelKey` for a standalone icon. */
+export type IconName = keyof typeof iconDefinitions;
+export type IconTone =
+  | 'primary'
+  | 'secondary'
+  | 'muted'
+  | 'onPrimary'
+  | 'onSelected'
+  | 'action'
+  | 'error'
+  | 'success'
+  | 'warning';
+
+/** Renders a FontAwesome SVG icon, decorative by default unless `labelKey` is provided. */
 export function Icon({
   name,
   tone = 'primary',
+  size = 'md',
   labelKey,
   testID,
 }: {
   name: IconName;
-  tone?: 'primary' | 'action' | 'error';
+  tone?: IconTone;
+  size?: 'xs' | 'sm' | 'md' | 'lg';
   labelKey?: TranslationKey;
   testID?: string;
 }) {
+  const { theme } = useUnistyles();
+  const palette = {
+    primary: theme.colors.text.primary,
+    secondary: theme.colors.text.secondary,
+    muted: theme.colors.text.muted,
+    onPrimary: theme.colors.action.onPrimary,
+    onSelected: theme.colors.action.onSelected,
+    action: theme.colors.action.primary,
+    error: theme.colors.status.error,
+    success: theme.colors.status.success,
+    warning: theme.colors.status.warning,
+  } as const satisfies Record<IconTone, string>;
+  const pixelSize = {
+    xs: 14,
+    sm: theme.dimensions.smallIconSize,
+    md: theme.dimensions.iconSize,
+    lg: 26,
+  }[size];
+
   return (
-    <Text
+    <View
       accessible={labelKey !== undefined}
       accessibilityElementsHidden={labelKey === undefined}
       importantForAccessibility={labelKey === undefined ? 'no' : 'auto'}
@@ -30,9 +135,13 @@ export function Icon({
         labelKey === undefined ? undefined : translate(labelKey)
       }
       testID={testID}
-      style={[styles.primary, styles[tone]]}
+      style={styles.container}
     >
-      {glyphs[name]}
-    </Text>
+      <FontAwesomeIcon
+        icon={iconDefinitions[name]}
+        size={pixelSize}
+        color={palette[tone]}
+      />
+    </View>
   );
 }

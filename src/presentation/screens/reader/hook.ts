@@ -3,8 +3,11 @@ import { createElement, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useLocalWorkspace } from '@/app/local-workspace-provider';
 import { localApp } from '@/di/local-app';
+import { personalGemini } from '@/di/personal-gemini';
+import type { AiMetadata } from '@/domain/entities/ai/ai';
 import type {
   Annotation,
+  HighlightColor,
   ReaderLocation,
   ReaderSegment,
   ReaderSelection,
@@ -26,20 +29,63 @@ import type { ReaderVocabulary } from '@/domain/entities/vocabulary/vocabulary';
 import { createReaderMarkLookup } from '@/domain/use-cases/vocabulary/reader-marks';
 
 import { useReader } from '@/presentation/hooks/use-reader';
+import { useLearningSuggestion } from '@/presentation/hooks/use-learning-suggestion';
 import { useTranslation } from '@/presentation/hooks/use-translation';
 import { useTranslationEditorOverlay } from '@/presentation/components/translation-editor/overlay';
 import { translationErrorKey } from '@/presentation/components/translation-editor/labels';
 import type { SegmentTranslation } from '@/domain/entities/translation/translation';
+import { studyAiErrorKey } from '@/presentation/utils/study-ai-error';
 
 import { AnnotationSheet } from './components/annotation-sheet';
 
 export type ReaderSource = Pick<ReaderLocation, 'segmentId' | 'contentVersion'>;
 
+export type ReaderTranslationMode = 'manual' | 'current' | 'notes' | 'all';
+
+function chunkSegmentsForBatch(
+  segments: ReaderSegment[],
+  maxItems = 12,
+  maxChars = 2800,
+): ReaderSegment[][] {
+  const batches: ReaderSegment[][] = [];
+  let current: ReaderSegment[] = [];
+  let charCount = 0;
+  for (const segment of segments) {
+    if (
+      current.length > 0 &&
+      (current.length >= maxItems || charCount + segment.text.length > maxChars)
+    ) {
+      batches.push(current);
+      current = [];
+      charCount = 0;
+    }
+    current.push(segment);
+    charCount += segment.text.length;
+  }
+  if (current.length > 0) {
+    batches.push(current);
+  }
+  return batches;
+}
+
 export function useReaderViewModel(materialId: string, source?: ReaderSource) {
   const vocabulary = useVocabulary();
   const translation = useTranslation();
+  const ai = useLearningSuggestion();
   const showTranslationEditor = useTranslationEditorOverlay();
-  const [bilingual, setBilingual] = useState(false);
+  const [translationMode, setMode] = useState<ReaderTranslationMode>('manual');
+  const [visibilityOverrides, setVisibilityOverrides] = useState<
+    Map<string, boolean>
+  >(() => new Map());
+  const [translatingSegmentId, setTranslatingSegmentId] = useState<
+    string | null
+  >(null);
+  const [translatingAll, setTranslatingAll] = useState(false);
+  const [translateProgress, setTranslateProgress] = useState<{
+    done: number;
+    total: number;
+  } | null>(null);
+  const batchAbort = useRef<AbortController | null>(null);
   const [translated, setTranslated] = useState<{
     version: number;
     entries: Map<string, SegmentTranslation>;
@@ -102,6 +148,7 @@ export function useReaderViewModel(materialId: string, source?: ReaderSource) {
     mounted.current = true;
     return () => {
       mounted.current = false;
+      batchAbort.current?.abort();
       overlay.current?.dismiss();
     };
   }, []);
@@ -295,6 +342,9 @@ export function useReaderViewModel(materialId: string, source?: ReaderSource) {
           segment,
           original,
           reader,
+          onVocabularySaved() {
+            setVocabularyRevision(value => value + 1);
+          },
           onSaveVocabulary(selection: ReaderSelection) {
             overlay.current = showVocabularyEditor(
               {
@@ -371,23 +421,382 @@ export function useReaderViewModel(materialId: string, source?: ReaderSource) {
               }
             : previous,
         );
-        setBilingual(true);
+        setVisibilityOverrides(previous =>
+          new Map(previous).set(value.segmentId, true),
+        );
       },
     });
   }
 
+  async function quickHighlight(segment: ReaderSegment, color: HighlightColor) {
+    if (document === null || pending.current || refreshing) {
+      return;
+    }
+    const location: ReaderLocation = {
+      materialId,
+      contentVersion: document.contentVersion,
+      segmentId: segment.id,
+    };
+    const existing = document.annotations.find(
+      item =>
+        item.segmentId === segment.id &&
+        item.kind === 'highlight' &&
+        item.start === 0 &&
+        item.end === segment.text.length,
+    );
+    pending.current = true;
+    setSaving(true);
+    setWriteError(null);
+    try {
+      if (existing && existing.color === color) {
+        const removed = await reader.deleteAnnotation(existing);
+        if (removed.kind === 'left') {
+          reconcile(removed.error);
+          return;
+        }
+        setResult(previous =>
+          previous?.kind === 'right'
+            ? {
+                kind: 'right',
+                value: {
+                  ...previous.value,
+                  annotations: previous.value.annotations.filter(
+                    item => item.id !== existing.id,
+                  ),
+                },
+              }
+            : previous,
+        );
+        return;
+      }
+      const outcome = existing
+        ? await reader.updateAnnotation(existing, null, color)
+        : await reader.addAnnotation({
+            ...location,
+            start: 0,
+            end: segment.text.length,
+            text: segment.text,
+            kind: 'highlight',
+            note: null,
+            color,
+          });
+      if (outcome.kind === 'left') {
+        reconcile(outcome.error);
+        return;
+      }
+      setResult(previous => {
+        if (
+          previous?.kind !== 'right' ||
+          previous.value.contentVersion !== location.contentVersion
+        ) {
+          return previous;
+        }
+        const annotations = previous.value.annotations.filter(
+          item => item.id !== existing?.id,
+        );
+        annotations.push(outcome.value);
+        return { kind: 'right', value: { ...previous.value, annotations } };
+      });
+    } finally {
+      pending.current = false;
+      setSaving(false);
+    }
+  }
+
+  function setTranslationMode(mode: ReaderTranslationMode) {
+    if (translationMode === mode) return;
+    setMode(mode);
+    setVisibilityOverrides(new Map());
+  }
+
+  function isTranslationVisible(segmentId: string, hasNote: boolean) {
+    const override = visibilityOverrides.get(segmentId);
+    if (override !== undefined) return override;
+    return (
+      translationMode === 'all' ||
+      (translationMode === 'current' &&
+        document?.currentSegmentId === segmentId) ||
+      (translationMode === 'notes' && hasNote)
+    );
+  }
+
+  function toggleTranslationVisibility(segmentId: string, hasNote: boolean) {
+    const visible = isTranslationVisible(segmentId, hasNote);
+    setVisibilityOverrides(previous =>
+      new Map(previous).set(segmentId, !visible),
+    );
+  }
+
+  async function persistSegmentTranslation(
+    segmentId: string,
+    text: string,
+    meta: AiMetadata,
+  ) {
+    if (version === undefined) return false;
+    const saved = await translation.save({
+      materialId,
+      contentVersion: version,
+      segmentId,
+      origin: 'ai',
+      provider: meta.provider,
+      model: meta.model,
+      text,
+      original: translations?.get(segmentId) ?? null,
+    });
+    if (!mounted.current) {
+      return false;
+    }
+    if (saved.kind === 'left') {
+      showToast(translationErrorKey(saved.error), { tone: 'error' });
+      return false;
+    }
+    setTranslated(previous =>
+      previous?.version === version
+        ? {
+            version,
+            entries: new Map(previous.entries).set(
+              saved.value.segmentId,
+              saved.value,
+            ),
+          }
+        : previous,
+    );
+    return true;
+  }
+
+  function cancelTranslateAll() {
+    batchAbort.current?.abort();
+  }
+
+  async function translateAll(retranslateAll = false) {
+    if (
+      !document ||
+      version === undefined ||
+      !translations ||
+      refreshing ||
+      saving ||
+      translatingSegmentId !== null ||
+      translatingAll
+    ) {
+      return;
+    }
+    const targets = retranslateAll
+      ? document.segments
+      : document.segments.filter(item => !translations.has(item.id));
+    if (targets.length === 0) {
+      setVisibilityOverrides(new Map());
+      setMode('all');
+      return;
+    }
+
+    const controller = new AbortController();
+    batchAbort.current = controller;
+    setTranslatingAll(true);
+    setTranslateProgress({ done: 0, total: targets.length });
+    setVisibilityOverrides(new Map());
+    setMode('all');
+
+    let done = 0;
+    try {
+      const service = await personalGemini.service(profile.id);
+      if (controller.signal.aborted || !mounted.current) return;
+      if (!service) {
+        showToast(studyAiErrorKey('notConfigured'), { tone: 'error' });
+        return;
+      }
+
+      const batches = chunkSegmentsForBatch(targets);
+      for (const batch of batches) {
+        if (controller.signal.aborted || !mounted.current) break;
+
+        const batchResponse = await service.generate(
+          {
+            task: 'translateBatch',
+            input: {
+              items: batch.map(item => ({ id: item.id, text: item.text })),
+              sourceLanguage: languageProfile.targetLanguage,
+              targetLanguage: languageProfile.explanationLanguage,
+            },
+          },
+          {
+            signal: controller.signal,
+            consent: { discloseExternalProcessing: true },
+          },
+        );
+        if (controller.signal.aborted || !mounted.current) break;
+
+        const translatedMap = new Map<
+          string,
+          { text: string; metadata: AiMetadata }
+        >();
+
+        if (batchResponse.kind === 'right') {
+          for (const entry of batchResponse.value.output.translations) {
+            translatedMap.set(entry.id, {
+              text: entry.translatedText,
+              metadata: batchResponse.value.metadata,
+            });
+          }
+        } else if (batchResponse.error.code !== 'unsupported') {
+          if (batchResponse.error.code !== 'cancelled') {
+            showToast(studyAiErrorKey(batchResponse.error.code), {
+              tone: 'error',
+            });
+          }
+          break;
+        }
+
+        // Fallback to single-sentence translate when batch task is unsupported or omits an id.
+        let abortedOrFailed = false;
+        for (const segment of batch) {
+          if (controller.signal.aborted || !mounted.current) {
+            abortedOrFailed = true;
+            break;
+          }
+          let entry = translatedMap.get(segment.id);
+          if (!entry) {
+            const single = await service.generate(
+              {
+                task: 'translate',
+                input: {
+                  text: segment.text,
+                  sourceLanguage: languageProfile.targetLanguage,
+                  targetLanguage: languageProfile.explanationLanguage,
+                },
+              },
+              {
+                signal: controller.signal,
+                consent: { discloseExternalProcessing: true },
+              },
+            );
+            if (controller.signal.aborted || !mounted.current) {
+              abortedOrFailed = true;
+              break;
+            }
+            if (single.kind === 'left') {
+              if (single.error.code !== 'cancelled') {
+                showToast(studyAiErrorKey(single.error.code), {
+                  tone: 'error',
+                });
+              }
+              abortedOrFailed = true;
+              break;
+            }
+            entry = {
+              text: single.value.output.translatedText,
+              metadata: single.value.metadata,
+            };
+          }
+
+          const savedOk = await persistSegmentTranslation(
+            segment.id,
+            entry.text,
+            entry.metadata,
+          );
+          if (!savedOk) {
+            abortedOrFailed = true;
+            break;
+          }
+          done += 1;
+          if (mounted.current) {
+            setTranslateProgress({ done, total: targets.length });
+          }
+        }
+        if (abortedOrFailed) break;
+      }
+
+      if (
+        !controller.signal.aborted &&
+        mounted.current &&
+        done === targets.length
+      ) {
+        showToast('reader.translateAllDone', { tone: 'success' });
+      }
+    } catch {
+      if (!controller.signal.aborted && mounted.current) {
+        showToast(studyAiErrorKey('unavailable'), { tone: 'error' });
+      }
+    } finally {
+      if (batchAbort.current === controller) {
+        batchAbort.current = null;
+      }
+      if (mounted.current) {
+        setTranslatingAll(false);
+        setTranslateProgress(null);
+      }
+    }
+  }
+
+  async function quickTranslate(segment: ReaderSegment) {
+    if (
+      version === undefined ||
+      !translations ||
+      refreshing ||
+      saving ||
+      translatingSegmentId !== null ||
+      translatingAll
+    ) {
+      return;
+    }
+    setTranslatingSegmentId(segment.id);
+    try {
+      await ai.generate(
+        {
+          task: 'translate',
+          input: {
+            text: segment.text,
+            sourceLanguage: languageProfile.targetLanguage,
+            targetLanguage: languageProfile.explanationLanguage,
+          },
+        },
+        async response => {
+          const savedOk = await persistSegmentTranslation(
+            segment.id,
+            response.output.translatedText,
+            response.metadata,
+          );
+          if (savedOk && mounted.current) {
+            setVisibilityOverrides(previous =>
+              new Map(previous).set(segment.id, true),
+            );
+          }
+        },
+      );
+    } finally {
+      if (mounted.current) {
+        setTranslatingSegmentId(null);
+      }
+    }
+  }
+
+  useEffect(() => {
+    if (ai.error) {
+      showToast(studyAiErrorKey(ai.error), { tone: 'error' });
+      ai.setError(null);
+    }
+  }, [ai, showToast]);
+
   return {
     result,
-    bilingual,
-    setBilingual,
+    translationMode,
+    setTranslationMode,
     translations,
     editTranslation,
+    quickTranslate,
+    translateAll,
+    cancelTranslateAll,
+    translatingAll,
+    translateProgress,
+    translatingSegmentId,
+    isTranslationVisible,
+    toggleTranslationVisibility,
     document,
     writeError,
     saving,
     refreshing,
     reload,
     selectSegment,
+    quickHighlight,
     showAnnotation,
     setReadingPreference,
     editMaterial,

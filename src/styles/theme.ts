@@ -7,9 +7,9 @@ const layout = {
   dimensions: {
     minTouchTarget: 48,
     headerHeight: 56,
-    tabBarHeight: 56,
-    iconSize: 24,
-    smallIconSize: 20,
+    tabBarHeight: 62,
+    iconSize: 22,
+    smallIconSize: 18,
     multilineInputHeight: 120,
     contentMaxWidth: 720,
     readerMaxWidth: 640,
@@ -18,6 +18,7 @@ const layout = {
   typography: {
     display: { fontSize: 28, lineHeight: 36, fontWeight: '700' },
     screenTitle: { fontSize: 24, lineHeight: 32, fontWeight: '700' },
+    headerTitle: { fontSize: 18, lineHeight: 24, fontWeight: '600' },
     sectionTitle: { fontSize: 18, lineHeight: 26, fontWeight: '600' },
     cardTitle: { fontSize: 16, lineHeight: 24, fontWeight: '600' },
     body: { fontSize: 16, lineHeight: 24, fontWeight: '400' },
@@ -54,6 +55,10 @@ type ColorTokens = {
   vocabulary: Record<
     'unsaved' | 'new' | 'learning' | 'familiar' | 'mastered',
     { background: string; foreground: string }
+  >;
+  highlight: Record<
+    'yellow' | 'green' | 'blue' | 'pink' | 'purple',
+    { background: string; foreground: string; swatch: string }
   >;
 };
 
@@ -96,6 +101,13 @@ const lightColors: ColorTokens = {
     familiar: { background: '#DBEAFE', foreground: '#1E40AF' },
     mastered: { background: '#DCFCE7', foreground: '#166534' },
   },
+  highlight: {
+    yellow: { background: '#FEF08A', foreground: '#713F12', swatch: '#EAB308' },
+    green: { background: '#BBF7D0', foreground: '#14532D', swatch: '#22C55E' },
+    blue: { background: '#BFDBFE', foreground: '#1E3A8A', swatch: '#3B82F6' },
+    pink: { background: '#FBCFE8', foreground: '#831843', swatch: '#EC4899' },
+    purple: { background: '#E9D5FF', foreground: '#581C87', swatch: '#A855F7' },
+  },
 };
 
 const darkColors: ColorTokens = {
@@ -136,6 +148,13 @@ const darkColors: ColorTokens = {
     learning: { background: '#78350F', foreground: '#FDE68A' },
     familiar: { background: '#1E3A8A', foreground: '#BFDBFE' },
     mastered: { background: '#14532D', foreground: '#BBF7D0' },
+  },
+  highlight: {
+    yellow: { background: '#713F12', foreground: '#FEF08A', swatch: '#FACC15' },
+    green: { background: '#14532D', foreground: '#BBF7D0', swatch: '#4ADE80' },
+    blue: { background: '#1E3A8A', foreground: '#BFDBFE', swatch: '#60A5FA' },
+    pink: { background: '#831843', foreground: '#FBCFE8', swatch: '#F472B6' },
+    purple: { background: '#581C87', foreground: '#E9D5FF', swatch: '#C084FC' },
   },
 };
 

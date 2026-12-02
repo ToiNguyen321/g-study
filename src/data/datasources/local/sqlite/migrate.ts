@@ -11,6 +11,10 @@ import { referenceAudioMigration } from './migrations/009-reference-audio';
 import { dictationMigration } from './migrations/010-dictation';
 import { recordingMigration } from './migrations/011-recording';
 
+import { speakingMigration } from './migrations/012-speaking';
+import { reviewMistakesMigration } from './migrations/013-review-mistakes';
+import { annotationColorMigration } from './migrations/014-annotation-color';
+
 const migrations = [
   localProfileMigration,
   libraryMigration,
@@ -23,6 +27,9 @@ const migrations = [
   referenceAudioMigration,
   dictationMigration,
   recordingMigration,
+  speakingMigration,
+  reviewMistakesMigration,
+  annotationColorMigration,
 ];
 
 /** Enables connection constraints and upgrades to the current schema without dropping data. */

@@ -10,6 +10,10 @@ import { ErrorState } from '@/presentation/components/error-state';
 import { Header } from '@/presentation/components/header';
 import { Loading } from '@/presentation/components/loading';
 import { ScreenWrapper } from '@/presentation/components/screen-wrapper';
+import { SampleAudioPlayer } from '@/presentation/components/sample-audio-player';
+import { speakingErrorKey } from '@/presentation/utils/speaking-error';
+import { translate } from '@/locales/i18n';
+
 import { Text } from '@/presentation/components/text';
 
 import { useRecordingViewModel } from './hook';
@@ -39,7 +43,7 @@ export function RecordingScreen({ route }: StaticScreenProps<RecordingParams>) {
 
 function RecordingContent({ params }: { params: RecordingParams }) {
   const model = useRecordingViewModel(params);
-  const locked = model.busy !== null;
+  const locked = model.busy !== null || model.sampleBusy;
   return (
     <>
       <Header
@@ -60,6 +64,42 @@ function RecordingContent({ params }: { params: RecordingParams }) {
           )
         ) : (
           <Block gap="md">
+            <Block gap="sm">
+              <Text t18n="speaking.mode" variant="label" />
+              <View style={styles.actions}>
+                {(['listenRepeat', 'readAloud'] as const).map(mode => (
+                  <Button
+                    key={mode}
+                    t18n={`speaking.mode.${mode}`}
+                    selected={model.mode === mode}
+                    variant={model.mode === mode ? 'secondary' : 'outline'}
+                    onPress={() => model.setMode(mode)}
+                    disabled={locked || model.capturing || !!model.draft}
+                    testID={`speaking.mode.${mode}`}
+                  />
+                ))}
+                <Button
+                  t18n="speaking.mode.shadowing"
+                  variant="outline"
+                  disabled
+                  onPress={() => {}}
+                  testID="speaking.mode.shadowing"
+                />
+              </View>
+              <Text
+                t18n="speaking.shadowingUnavailable"
+                variant="bodySmall"
+                tone="secondary"
+              />
+              <Text
+                t18n={
+                  model.mode === 'listenRepeat'
+                    ? 'speaking.listenFirst'
+                    : 'speaking.readAloudHelp'
+                }
+                tone="secondary"
+              />
+            </Block>
             <Card>
               <Block gap="xs">
                 <Text t18n="recording.reference" variant="label" />
@@ -71,6 +111,27 @@ function RecordingContent({ params }: { params: RecordingParams }) {
               tone="secondary"
               variant="bodySmall"
             />
+            {model.interrupted && (
+              <Text
+                t18n={
+                  model.draft
+                    ? 'speaking.interrupted'
+                    : 'recording.error.cancelled'
+                }
+                tone="secondary"
+                accessibilityLiveRegion="polite"
+              />
+            )}
+            {model.mode === 'listenRepeat' &&
+              model.location &&
+              !model.capturing &&
+              !model.playing &&
+              !model.busy && (
+                <SampleAudioPlayer
+                  source={{ ...model.location, text: model.segment.text }}
+                  onActivityChange={model.setSampleBusy}
+                />
+              )}
             {model.capturing ? (
               <Card>
                 <Block gap="md">
@@ -143,6 +204,22 @@ function RecordingContent({ params }: { params: RecordingParams }) {
                 )}
               </>
             )}
+            {!model.capturing && model.draft?.available && (
+              <Button
+                t18n="speaking.submit"
+                onPress={() => model.run('submit')}
+                disabled={locked}
+                loading={model.busy === 'submit'}
+                testID="speaking.submit"
+              />
+            )}
+            {model.submitError && (
+              <Text
+                t18n={speakingErrorKey(model.submitError)}
+                tone="error"
+                accessibilityRole="alert"
+              />
+            )}
             {model.error && (
               <Text
                 t18n={errors[model.error]}
@@ -165,6 +242,45 @@ function RecordingContent({ params }: { params: RecordingParams }) {
                 onPress={model.retry}
                 testID="recording.reload"
               />
+            )}
+            {model.historyError && (
+              <ErrorState
+                titleKey={speakingErrorKey(model.historyError)}
+                onRetry={model.retryHistory}
+              />
+            )}
+            {(model.history.length > 0 || model.historyPage > 0) && (
+              <Block gap="sm">
+                <Text t18n="speaking.history" variant="sectionTitle" />
+                {model.history.map(item => (
+                  <Button
+                    key={item.id}
+                    text={`${translate(
+                      `speaking.mode.${item.mode}`,
+                    )} · ${new Date(item.createdAt).toLocaleString('vi-VN')}`}
+                    variant="ghost"
+                    onPress={() => model.openResult(item.id)}
+                    disabled={locked || model.capturing}
+                    testID="speaking.history.item"
+                  />
+                ))}
+                {model.historyPage > 0 && (
+                  <Button
+                    t18n="translation.history.previous"
+                    variant="outline"
+                    onPress={() => model.pageHistory(-1)}
+                    disabled={locked || model.capturing}
+                  />
+                )}
+                {model.hasMore && (
+                  <Button
+                    t18n="translation.history.next"
+                    variant="outline"
+                    onPress={() => model.pageHistory(1)}
+                    disabled={locked || model.capturing}
+                  />
+                )}
+              </Block>
             )}
             {model.cleanupFailed && (
               <Text t18n="recording.cleanupFailed" tone="secondary" />

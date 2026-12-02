@@ -79,7 +79,7 @@ android {
 
     namespace "com.gstudy"
     defaultConfig {
-        applicationId "com.gstudy"
+        applicationId "com.danik.gstudy"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1

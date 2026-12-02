@@ -19,7 +19,21 @@ export interface Spec extends TurboModule {
     checksum: string,
   ): Promise<boolean>;
   removeRecording(fileId: string): Promise<void>;
+  readRecording(
+    fileId: string,
+    length: number,
+    checksum: string,
+  ): Promise<string>;
   loadRecording(session: string, fileId: string): Promise<string>;
+  readAudio(
+    kind: string,
+    fileId: string,
+    length: number,
+    checksum: string,
+  ): Promise<string>;
+  writeAudio(kind: string, fileId: string, base64: string): Promise<void>;
+  exportBackupFile(filename: string, base64: string): Promise<boolean>;
+  pickBackupFile(): Promise<string | null>;
 }
 
 export default TurboModuleRegistry.get<Spec>('GStudyMedia');

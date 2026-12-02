@@ -31,9 +31,9 @@ export function SentenceText({
       <Text
         key={run.start}
         style={[
-          run.annotated && styles.annotation,
-          !run.annotated && run.status && styles[run.status],
-          run.annotated && styles.annotationMarker,
+          run.status && styles[run.status],
+          run.highlightColor && styles.highlightColor(run.highlightColor),
+          run.hasNote && styles.annotationMarker,
         ]}
       >
         {run.text}
@@ -46,7 +46,7 @@ export function SentenceText({
 
   return annotatedLines(text, notes, runs).map(line => (
     <View key={line.start} style={styles.rubyLine}>
-      {line.tokens.length === 0 && <Text style={readingStyle}>{' '}</Text>}
+      {line.tokens.length === 0 && <Text style={readingStyle}>{'\u00A0'}</Text>}
       {line.tokens.map(token => (
         <View key={token.start} style={styles.rubyWord}>
           <Text
@@ -60,7 +60,7 @@ export function SentenceText({
                 : undefined
             }
           >
-            {token.notes.length ? token.notes.join(' · ') : ' '}
+            {token.notes.length ? token.notes.join(' · ') : '\u00A0'}
           </Text>
           <Text style={readingStyle}>{renderRuns(token.runs)}</Text>
         </View>

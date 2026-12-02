@@ -92,6 +92,48 @@ export function createSqliteLocalProfileRepository(
         return { kind: 'left', error: { code: 'storage', cause } };
       }
     },
+    async updateLearningPreferences({ id, ownerId }, input) {
+      if (
+        input.dailyReviewGoal !== undefined &&
+        (!Number.isSafeInteger(input.dailyReviewGoal) ||
+          input.dailyReviewGoal < 1 ||
+          input.dailyReviewGoal > 100)
+      ) {
+        return {
+          kind: 'left',
+          error: {
+            code: 'storage',
+            cause: new Error('Invalid daily review goal.'),
+          },
+        };
+      }
+      try {
+        const { rows } = await database.execute(
+          `UPDATE language_profiles
+           SET daily_review_goal = COALESCE(?, daily_review_goal), locale = COALESCE(?, locale), preferred_voice = ?, updated_at = ?, revision = revision + 1
+           WHERE id = ? AND owner_id = ? AND deleted_at IS NULL
+           RETURNING id`,
+          [
+            input.dailyReviewGoal ?? null,
+            input.locale ?? null,
+            input.preferredVoice,
+            now().toISOString(),
+            id,
+            ownerId,
+          ],
+        );
+        if (rows.length !== 1) {
+          throw new Error('The language profile could not be updated.');
+        }
+        const workspace = await loadWorkspace(database);
+        if (!workspace) {
+          throw new Error('The local workspace could not be reloaded.');
+        }
+        return { kind: 'right', value: workspace.languageProfile };
+      } catch (cause) {
+        return { kind: 'left', error: { code: 'storage', cause } };
+      }
+    },
     async initialize() {
       try {
         let workspace: LocalWorkspace | null = null;

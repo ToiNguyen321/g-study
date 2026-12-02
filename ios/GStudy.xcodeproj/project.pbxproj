@@ -7,26 +7,28 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		761780AF2CA45674006654AA /* GStudyMedia.mm in Sources */ = {isa = PBXBuildFile; fileRef = 761780AE2CA45674006654AA /* GStudyMedia.mm */; };
-		761780FD2CA45674006654FA /* GStudyGemini.mm in Sources */ = {isa = PBXBuildFile; fileRef = 761780FC2CA45674006654FA /* GStudyGemini.mm */; };
 		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
 		6AC4421B9DDEAEA54217C748 /* libPods-GStudy.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 8485CE8C4029BA497ADB0775 /* libPods-GStudy.a */; };
+		761780AF2CA45674006654AA /* GStudyMedia.mm in Sources */ = {isa = PBXBuildFile; fileRef = 761780AE2CA45674006654AA /* GStudyMedia.mm */; };
+		761780B12CA45674006654AA /* AVFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 761780B02CA45674006654AA /* AVFoundation.framework */; };
 		761780ED2CA45674006654EE /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EC2CA45674006654EE /* AppDelegate.swift */; };
 		761780EF2CA45674006654EF /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EE2CA45674006654EF /* SceneDelegate.swift */; };
+		761780FD2CA45674006654FA /* GStudyGemini.mm in Sources */ = {isa = PBXBuildFile; fileRef = 761780FC2CA45674006654FA /* GStudyGemini.mm */; };
 		81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */; };
 		EDD91BB90677AD94D0D7A56D /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		761780AE2CA45674006654AA /* GStudyMedia.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = GStudyMedia.mm; path = GStudy/GStudyMedia.mm; sourceTree = "<group>"; };
-		761780FC2CA45674006654FA /* GStudyGemini.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = GStudyGemini.mm; path = GStudy/GStudyGemini.mm; sourceTree = "<group>"; };
 		13B07F961A680F5B00A75B9A /* GStudy.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GStudy.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		13B07FB51A68108700A75B9A /* Images.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Images.xcassets; path = GStudy/Images.xcassets; sourceTree = "<group>"; };
 		13B07FB61A68108700A75B9A /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = Info.plist; path = GStudy/Info.plist; sourceTree = "<group>"; };
 		13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = PrivacyInfo.xcprivacy; path = GStudy/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		3E13D885B9F8D479E0D8108E /* Pods-GStudy.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-GStudy.release.xcconfig"; path = "Target Support Files/Pods-GStudy/Pods-GStudy.release.xcconfig"; sourceTree = "<group>"; };
+		761780AE2CA45674006654AA /* GStudyMedia.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = GStudyMedia.mm; path = GStudy/GStudyMedia.mm; sourceTree = "<group>"; };
+		761780B02CA45674006654AA /* AVFoundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AVFoundation.framework; path = System/Library/Frameworks/AVFoundation.framework; sourceTree = SDKROOT; };
 		761780EC2CA45674006654EE /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = GStudy/AppDelegate.swift; sourceTree = "<group>"; };
 		761780EE2CA45674006654EF /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SceneDelegate.swift; path = GStudy/SceneDelegate.swift; sourceTree = "<group>"; };
+		761780FC2CA45674006654FA /* GStudyGemini.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = GStudyGemini.mm; path = GStudy/GStudyGemini.mm; sourceTree = "<group>"; };
 		81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = GStudy/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		8485CE8C4029BA497ADB0775 /* libPods-GStudy.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-GStudy.a"; sourceTree = BUILT_PRODUCTS_DIR; };
 		9AC396065B68A5E6556996C8 /* Pods-GStudy.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-GStudy.debug.xcconfig"; path = "Target Support Files/Pods-GStudy/Pods-GStudy.debug.xcconfig"; sourceTree = "<group>"; };
@@ -38,6 +40,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				6AC4421B9DDEAEA54217C748 /* libPods-GStudy.a in Frameworks */,
+				761780B12CA45674006654AA /* AVFoundation.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -63,6 +66,7 @@
 			isa = PBXGroup;
 			children = (
 				8485CE8C4029BA497ADB0775 /* libPods-GStudy.a */,
+				761780B02CA45674006654AA /* AVFoundation.framework */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -73,7 +77,6 @@
 				9AC396065B68A5E6556996C8 /* Pods-GStudy.debug.xcconfig */,
 				3E13D885B9F8D479E0D8108E /* Pods-GStudy.release.xcconfig */,
 			);
-			name = Pods;
 			path = Pods;
 			sourceTree = "<group>";
 		};
@@ -199,9 +202,13 @@
 			inputFileListPaths = (
 				"${PODS_ROOT}/Target Support Files/Pods-GStudy/Pods-GStudy-resources-${CONFIGURATION}-input-files.xcfilelist",
 			);
+			inputPaths = (
+			);
 			name = "[CP] Copy Pods Resources";
 			outputFileListPaths = (
 				"${PODS_ROOT}/Target Support Files/Pods-GStudy/Pods-GStudy-resources-${CONFIGURATION}-output-files.xcfilelist",
+			);
+			outputPaths = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
@@ -238,9 +245,13 @@
 			inputFileListPaths = (
 				"${PODS_ROOT}/Target Support Files/Pods-GStudy/Pods-GStudy-frameworks-${CONFIGURATION}-input-files.xcfilelist",
 			);
+			inputPaths = (
+			);
 			name = "[CP] Embed Pods Frameworks";
 			outputFileListPaths = (
 				"${PODS_ROOT}/Target Support Files/Pods-GStudy/Pods-GStudy-frameworks-${CONFIGURATION}-output-files.xcfilelist",
+			);
+			outputPaths = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
@@ -271,6 +282,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = WX7J8CMT49;
 				ENABLE_BITCODE = NO;
 				INFOPLIST_FILE = GStudy/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
@@ -284,7 +296,7 @@
 					"-ObjC",
 					"-lc++",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "org.reactjs.native.example.$(PRODUCT_NAME:rfc1034identifier)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.danik.gstudy;
 				PRODUCT_NAME = GStudy;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
@@ -301,6 +313,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = WX7J8CMT49;
 				INFOPLIST_FILE = GStudy/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -313,7 +326,7 @@
 					"-ObjC",
 					"-lc++",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "org.reactjs.native.example.$(PRODUCT_NAME:rfc1034identifier)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.danik.gstudy;
 				PRODUCT_NAME = GStudy;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_VERSION = 5.0;

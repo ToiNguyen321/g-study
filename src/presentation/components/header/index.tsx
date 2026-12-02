@@ -44,18 +44,31 @@ export function Header({
         )}
         <View style={styles.titles}>
           {titleKey === undefined ? (
-            <Text accessibilityRole="header" variant="screenTitle">
+            <Text
+              accessibilityRole="header"
+              variant="headerTitle"
+              numberOfLines={1}
+              ellipsizeMode="tail"
+            >
               {title}
             </Text>
           ) : (
             <Text
               accessibilityRole="header"
               t18n={titleKey}
-              variant="screenTitle"
+              variant="headerTitle"
+              numberOfLines={1}
+              ellipsizeMode="tail"
             />
           )}
           {subtitleKey !== undefined && (
-            <Text t18n={subtitleKey} tone="secondary" variant="caption" />
+            <Text
+              t18n={subtitleKey}
+              tone="secondary"
+              variant="caption"
+              numberOfLines={1}
+              ellipsizeMode="tail"
+            />
           )}
         </View>
         {rightAction}

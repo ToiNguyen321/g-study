@@ -263,7 +263,7 @@ test('migration 10 giữ bài dịch và đánh giá đang có, rollback khi sch
     await database.execute('DROP TABLE sessions_before_dictation');
     await migrateLocalDatabase(database);
     expect((await database.execute('PRAGMA user_version')).rows).toEqual([
-      { user_version: 11 },
+      { user_version: 14 },
     ]);
     expect(value(await translation.readResult(draft.id))).toEqual(prior);
     expect((await database.execute('PRAGMA foreign_key_check')).rows).toEqual(

@@ -19,6 +19,32 @@ jest.mock('@/di/local-app', () => ({
     initialize: () => mockInitialize(),
     setThemeMode: (scope: LocalWorkspace['settings'], mode: ThemeMode) =>
       mockSetThemeMode(scope, mode),
+    library: () => ({
+      list: async () => ({ kind: 'right', value: [] }),
+    }),
+    dashboard: () => ({
+      today: async () => ({
+        kind: 'right',
+        value: {
+          targetLanguage: 'en',
+          dueCardsCount: 0,
+          activeVocabularyCount: 0,
+          continueReading: null,
+          recentAttempts: [],
+        },
+      }),
+      progress: async () => ({
+        kind: 'right',
+        value: {
+          targetLanguage: 'en',
+          activeVocabularyCount: 0,
+          reviewLogsCount: 0,
+          submittedAttemptsCount: 0,
+          activeLocalDaysCount: 0,
+          recentAttempts: [],
+        },
+      }),
+    }),
   },
 }));
 
@@ -67,26 +93,25 @@ beforeEach(() => {
 
 test('opens Home and switches to Settings', async () => {
   const root = await render(<App />);
-  const [homeTab, libraryTab, vocabularyTab, settingsTab] = findByRole(
-    root,
-    'tab',
-  );
+  const [homeTab, libraryTab, vocabularyTab, practiceTab, progressTab] =
+    findByRole(root, 'tab');
   expect(libraryTab.props.accessibilityLabel).toBe(translate('library.title'));
   expect(vocabularyTab.props.accessibilityLabel).toBe(
     translate('vocabulary.title'),
   );
-  expect(homeTab.props.accessibilityLabel).toBe(translate('home.title'));
-  expect(settingsTab.props.accessibilityLabel).toBe(
-    translate('settings.title'),
+  expect(practiceTab.props.accessibilityLabel).toBe(
+    translate('practice.title'),
   );
+  expect(progressTab.props.accessibilityLabel).toBe(
+    translate('progress.title'),
+  );
+  expect(homeTab.props.accessibilityLabel).toBe(translate('home.title'));
   expect(homeTab.props.accessibilityState.selected).toBe(true);
   expect(findNative(root, 'home.screen.root')).toHaveLength(1);
   expect(findNative(root, 'settings.screen.root')).toHaveLength(0);
 
-  await press(settingsTab);
+  await press(findNative(root, 'home.settings')[0]);
 
-  expect(settingsTab.props.accessibilityState.selected).toBe(true);
-  expect(homeTab.props.accessibilityState.selected).toBe(false);
   expect(findNative(root, 'settings.screen.root')).toHaveLength(1);
   expect(
     root.findAll(
@@ -96,9 +121,9 @@ test('opens Home and switches to Settings', async () => {
     ),
   ).toHaveLength(1);
 
-  await press(homeTab);
+  await press(findNative(root, 'settings.header.back')[0]);
+  expect(findNative(root, 'settings.screen.root')).toHaveLength(0);
   expect(homeTab.props.accessibilityState.selected).toBe(true);
-  expect(settingsTab.props.accessibilityState.selected).toBe(false);
 });
 
 test('hiển thị lỗi mở dữ liệu và chỉ vào Trang chủ sau khi thử lại thành công', async () => {
@@ -146,8 +171,7 @@ test('đọc chế độ tối trước khi mở màn hình và đổi theme khi
     themes.dark.colors.bg.screen,
   );
 
-  const [, , , settingsTab] = findByRole(root, 'tab');
-  await press(settingsTab);
+  await press(findNative(root, 'home.settings')[0]);
   const [system, light, dark] = findByRole(root, 'radio');
   expect(dark.props.accessibilityState.checked).toBe(true);
   expect(light.props.accessibilityLabel).toBe(
@@ -176,8 +200,7 @@ test('phục hồi giao diện đang lưu và báo lỗi khi cập nhật chế 
       }),
   );
   const root = await render(<App />);
-  const [, , , settingsTab] = findByRole(root, 'tab');
-  await press(settingsTab);
+  await press(findNative(root, 'home.settings')[0]);
   const [system, light, dark] = findByRole(root, 'radio');
 
   await press(dark);
@@ -222,8 +245,7 @@ test('theme Theo hệ thống đổi theo OS và chế độ Sáng giữ nguyên
     setTestSystemTheme(scheme: 'light' | 'dark'): void;
   }>('react-native-unistyles');
   const root = await render(<App />);
-  const [, , , settingsTab] = findByRole(root, 'tab');
-  await press(settingsTab);
+  await press(findNative(root, 'home.settings')[0]);
 
   await act(async () => setTestSystemTheme('dark'));
   expect(root.findByType(StatusBar).props.barStyle).toBe('light-content');

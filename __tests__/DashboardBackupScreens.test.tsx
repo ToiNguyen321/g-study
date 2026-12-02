@@ -1,0 +1,131 @@
+/// <reference types="node" />
+import { createHash as mockCreateHash } from 'node:crypto';
+import { TextInput } from 'react-native';
+import { act } from 'react-test-renderer';
+import type { ReactTestInstance } from 'react-test-renderer';
+
+import { translate } from '@/locales/i18n';
+
+import App from '../App';
+import { openTestDatabase } from '../test-utils/open-test-database';
+import { findByRole, findNative, press, render } from '../test-utils/render';
+
+const mockConnection = openTestDatabase();
+const mockExportBackupFile = jest.fn<Promise<boolean>, [string, string]>();
+const mockPickBackupFile = jest.fn<Promise<string | null>, []>();
+
+jest.mock('@/infrastructure/storage/open-local-database', () => ({
+  openLocalDatabase: async () => mockConnection.database,
+}));
+jest.mock('@/specs/NativeGStudyGemini', () => ({
+  configurationId: async () => null,
+  digest: async (text: string) =>
+    mockCreateHash('sha256').update(text).digest('hex'),
+  request: jest.fn(),
+  cancel: jest.fn(),
+}));
+jest.mock('@/specs/NativeGStudyMedia', () => ({
+  readAudio: jest.fn(),
+  writeAudio: jest.fn().mockResolvedValue(undefined),
+  remove: jest.fn().mockResolvedValue(undefined),
+  removeRecording: jest.fn().mockResolvedValue(undefined),
+  exportBackupFile: (filename: string, base64: string) =>
+    mockExportBackupFile(filename, base64),
+  pickBackupFile: () => mockPickBackupFile(),
+}));
+
+afterAll(() => mockConnection.close());
+
+beforeEach(() => {
+  mockExportBackupFile.mockReset().mockResolvedValue(true);
+  mockPickBackupFile.mockReset().mockResolvedValue(null);
+});
+
+async function click(root: ReactTestInstance, id: string) {
+  const [node] = findNative(root, id);
+  if (!node) throw new Error(`Expected action ${id}.`);
+  await press(node);
+}
+
+async function enter(root: ReactTestInstance, id: string, text: string) {
+  const input = root
+    .findAllByType(TextInput)
+    .find(item => item.props.testID === id);
+  if (!input) throw new Error(`Expected input ${id}.`);
+  await act(async () => input.props.onChangeText(text));
+}
+
+test('S01/S08/S16/S17/S19: năm tab, cài đặt học tập (chặn goal sai), tiến độ thật và luồng backup/restore O02', async () => {
+  const root = await render(<App />);
+
+  // Today starts with 0 counts and empty CTA.
+  expect(findNative(root, 'today.due.value')[0].props.children).toBe('0');
+  expect(findNative(root, 'today.active.value')[0].props.children).toBe('0');
+  expect(findNative(root, 'today.empty')).toHaveLength(1);
+
+  // Switch to Progress tab -> 0 stats.
+  const [, , , practiceTab, progressTab] = findByRole(root, 'tab');
+  await press(progressTab);
+  expect(findNative(root, 'progress.screen.root')).toHaveLength(1);
+  expect(findNative(root, 'progress.value.words')[0].props.children).toBe('0');
+  expect(findNative(root, 'progress.value.days')[0].props.children).toBe('0');
+
+  // Open Settings from Progress header -> validate goal 0 rejected, 35 + Puck saved.
+  await click(root, 'progress.settings');
+  expect(findNative(root, 'settings.screen.root')).toHaveLength(1);
+  await enter(root, 'settings.learning.goal', '0');
+  await click(root, 'settings.learning.save');
+  expect(
+    root.findAll(
+      node =>
+        typeof node.type === 'string' &&
+        node.props.children === translate('settings.learning.goalError'),
+    ),
+  ).toHaveLength(1);
+
+  await enter(root, 'settings.learning.goal', '35');
+  await click(root, 'settings.learning.voice.Puck');
+  await click(root, 'settings.learning.save');
+  expect(findNative(root, 'settings.learning.saved')).toHaveLength(1);
+  expect(
+    (
+      await mockConnection.database.execute(
+        'SELECT daily_review_goal, preferred_voice FROM language_profiles',
+      )
+    ).rows,
+  ).toEqual([{ daily_review_goal: 35, preferred_voice: 'Puck' }]);
+
+  // Open Backup/Restore screen from Settings -> export archive -> cancel picker safely -> restore with O02 confirm.
+  await click(root, 'settings.data.backup');
+  expect(findNative(root, 'backup.screen.root')).toHaveLength(1);
+  await click(root, 'backup.export');
+  expect(mockExportBackupFile).toHaveBeenCalledTimes(1);
+  expect(findNative(root, 'backup.status')[0].props.children).toBe(
+    translate('backup.exportSuccess'),
+  );
+  const [, exportedBase64] = mockExportBackupFile.mock.calls[0];
+
+  // Cancel picker does not show an error.
+  mockPickBackupFile.mockResolvedValueOnce(null);
+  await click(root, 'backup.pick');
+  expect(findNative(root, 'backup.error')).toHaveLength(0);
+
+  // Pick valid archive -> shows preview -> O02 confirmation -> restore succeeds.
+  mockPickBackupFile.mockResolvedValueOnce(exportedBase64);
+  await click(root, 'backup.pick');
+  expect(findNative(root, 'backup.preview')).toHaveLength(1);
+  await click(root, 'backup.restore');
+  expect(findNative(root, 'backup.confirm')).toHaveLength(1);
+  await click(root, 'backup.confirm.proceed');
+  expect(findNative(root, 'backup.status')[0].props.children).toBe(
+    translate('backup.restoreSuccess'),
+  );
+
+  await click(root, 'backup.header.back');
+  await click(root, 'settings.header.back');
+
+  // Switch to Practice tab -> shows empty state when no materials exist.
+  await press(practiceTab);
+  expect(findNative(root, 'practice.screen.root')).toHaveLength(1);
+  expect(findNative(root, 'practice.empty')).toHaveLength(1);
+});

@@ -267,7 +267,7 @@ test('migration 4 rollback khi không tạo được bảng và giữ cấu hìn
       revision: workspace.settings.revision + 1,
     });
     expect((await database.execute('PRAGMA user_version')).rows).toEqual([
-      { user_version: 11 },
+      { user_version: 14 },
     ]);
     expect(
       (await database.execute('PRAGMA table_info(app_settings)')).rows,

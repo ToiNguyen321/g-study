@@ -24,6 +24,12 @@
 
 **T09 · PARTIAL** · Ghi và phát bản nháp local đã triển khai. Kiểm thử native và quyền mic thực tiếp tục hoãn.
 
+**T10 · PARTIAL** · Hai chế độ luyện nói local, bài nộp bất biến và đánh giá AI tùy chọn đã qua kiểm thử local. Chờ nghiệm thu native, shadowing đồng thời và Gemini thật.
+
+**T11 · PARTIAL** · Ôn tập SRS, lịch sử `review_logs`, Sổ lỗi sai và tích hợp lưu lỗi trên màn hình kết quả đã qua kiểm thử local. Màn S13 đã tối ưu phiên học với thẻ co theo vùng nhìn thấy, rating/footer cố định và phần đáp án dài cuộn bên trong thẻ. Chờ kiểm tra component và nghiệm thu native.
+
+**T12 · PARTIAL** · Đồng bộ 5 tab (`Today`, `Library`, `Vocabulary`, `Practice`, `Progress`), đẩy `Settings` (S17) + `BackupRestore` (S19) vào stack, cài đặt mục tiêu/ngôn ngữ/giọng đọc và export/restore `.zip` không chứa secret/`ai_cache` đã qua kiểm thử local. Chờ smoke native. T13 chưa triển khai.
+
 ## T00 — Phạm vi và nguồn đối chiếu
 
 - Đọc [AGENTS.md](../AGENTS.md), [mục lục MVP1](README.md), đặc tả [01–08](README.md) và [F01–F08](README.md#feature-specs). Đối chiếu với [project context](../base-docs/project-context.md), [kiến trúc base](../base-docs/standards/architecture.md), [quy ước RN](../base-docs/profiles/react-native/structure.md), [Custom UI First](../base-docs/profiles/react-native/custom-ui-policy.md) và [quy chuẩn kiểm thử](../base-docs/standards/testing.md).
@@ -152,9 +158,9 @@ Giữ audio, picker/share, secure storage và archive qua cổng độc lập. C
 | T07 | PARTIAL | Audio mẫu theo câu và kho file đã có. Kiểm tra local; chờ thiết bị và Gemini thật. |
 | T08 | PARTIAL | Luyện nghe, chép chính tả local, hiển thị kết quả và migration đã qua kiểm thử. Chờ native. |
 | T09 | PARTIAL | Kiểm tra local ghi/phát bản nháp, tránh mất bản cũ, quyền mic và migration. Chờ nghiệm thu native. |
-| T10 | chưa làm | - |
-| T11 | chưa làm | - |
-| T12 | chưa làm | - |
+| T10 | PARTIAL | Hai chế độ nói, lưu bài nói bất biến, đánh giá audio AI sau xác nhận và migration 12 đã qua kiểm thử local. Chờ native và Gemini thật. |
+| T11 | PARTIAL | Lịch SRS, `review_logs`, Sổ lỗi sai (S14/S15), màn Ôn từ (S13), lưu lỗi idempotent trên S12 và migration 13 đã qua kiểm thử local. Chờ smoke native. |
+| T12 | PARTIAL | 5 tab (`Home`/`Library`/`Vocabulary`/`Practice`/`Progress`), cài đặt học tập (S17), export/restore `.zip` (S19) và bridge SAF/UIDocumentPicker đã qua kiểm thử local. Chờ smoke native. |
 | T13 | chưa làm | - |
 
 ## Mẫu cập nhật mỗi task
@@ -416,3 +422,137 @@ Chủ dự án xác nhận hiện chưa có gateway. [Client HTTPS](../src/infra
 | F06-A3/A4/A5 ở các chế độ luyện nói và AI | N/A tại T09 | Thuộc T10. |
 
 **Mốc kế tiếp** · T10.
+
+## T10 — Chế độ luyện nói và nhận xét AI tùy chọn
+
+**Trạng thái** · PARTIAL. Luồng local, migration và AI giả lập đã qua kiểm thử. Shadowing đồng thời, nghiệm thu iOS/Android và Gemini thật chưa chạy trên thiết bị.
+
+- [Màn Luyện nói](../src/presentation/screens/recording/index.tsx) tái sử dụng route `Recording` cho S11 với ba lựa chọn chế độ: `readAloud` (mặc định), `listenRepeat` (hiển thị [trình phát mẫu](../src/presentation/components/sample-audio-player/index.tsx) và khóa thao tác ghi/nộp khi mẫu đang tạo hoặc phát) và `shadowing` (vô hiệu cùng giải thích chưa hỗ trợ phát/ghi đồng thời trên thiết bị). Bản nháp lưu kèm chế độ và khóa đổi chế độ khi đã có nháp.
+- [Use case](../src/domain/use-cases/speaking/speaking.ts) và [Repository](../src/data/repositories/speaking/sqlite-speaking.ts) nộp bài nguyên tử vào `practice_sessions` / `practice_attempts` (`type = 'speaking'`), xóa con trỏ `recording_drafts` và giữ lại file/metadata `audio_assets` làm lịch sử bất biến. Nộp lặp cùng `recording_asset_id` là idempotent; giữ `speaking.history` theo tài liệu.
+- [Kết quả luyện nói](../src/presentation/screens/practice-result/components/speaking-result/index.tsx) đọc snapshot theo `attemptId`, cho phát lại bản ghi và nghe lại audio mẫu cached (không phát chồng hai audio). Gửi AI (`assessSpeaking`) chỉ thực hiện sau xác nhận O03 (`discloseExternalProcessing` và `sendRecording`), hiển thị nhãn bất định transcript/ước lượng và lưu assessment append-only; lỗi AI giữ nguyên bài đã lưu để thử lại.
+- [Migration 12](../src/data/datasources/local/sqlite/migrations/012-speaking.ts) mở rộng bảng practice cho loại `speaking` và giữ toàn bộ bài dịch/chính tả/đánh giá từ schema 11. [Native media](../src/infrastructure/media/native-recording.ts) đọc file M4A từ sandbox (tối đa 2 MiB, kiểm tra byte length/checksum) và [Gemini provider](../src/infrastructure/ai/gemini-provider.ts) gửi `audio/m4a` tới `gemini-3.5-flash-lite` với prompt `speaking-1` và timeout 45 giây. [ADR-0012](../base-docs/decisions/ADR-0012-speaking-attempts.md).
+
+| Gate / tiêu chí | Kết quả | Bằng chứng hoặc lý do |
+|---|---|---|
+| F06-A1/A2/A3 (listen-repeat, read-aloud, shadowing) | PASS local | Kiểm tra quyền mic, gián đoạn nền, hủy giữ bản nháp cũ, khóa ghi khi mẫu đang phát và trạng thái vô hiệu của shadowing. |
+| F06-A4/A5 · consent, retry và snapshot | PASS local | Chặn gửi trước consent, lỗi offline/AI hoặc response sai giữ bài nộp, retry append assessment không trùng attempt, giữ snapshot sau sửa nguồn/mở lại DB. |
+| Migration 11 → 12 và rollback | PASS | Fixture giữ bài dịch, chính tả, cờ trợ giúp, đánh giá và nháp ghi âm (`readAloud`); rollback khi xung đột và sạch `PRAGMA foreign_key_check`. |
+| `node --experimental-sqlite ./node_modules/jest/bin/jest.js --runInBand --no-watchman` | PASS | 115 test trong 26 bộ (gồm `Speaking.test.ts`, `SpeakingMigration.test.ts` và `RecordingScreen.test.tsx`). |
+| `./node_modules/.bin/tsc --noEmit`, `./node_modules/.bin/eslint .`, `./node_modules/.bin/prettier --check`, `plutil -lint`, `git diff --check` | PASS | Kiểm tra tĩnh, format và cú pháp plist/pbxproj trên working tree. |
+| Build/smoke iOS/Android, shadowing đồng thời và Gemini thật | NOT RUN | Tiếp tục hoãn nghiệm thu native và chưa cấu hình key thật để kiểm tra codec M4A/timeout/upload trên thiết bị. |
+| Lưu lỗi từ kết quả nói vào Sổ lỗi sai | N/A cho T10 | Thuộc T11 theo backlog. |
+
+**Mốc kế tiếp** · T11.
+
+## T11 — Ôn tập SRS và Sổ lỗi sai
+
+**Trạng thái** · PARTIAL. Luồng local, migration 13 và giao diện S12–S15 đã qua kiểm thử trên Jest và SQLite Node. Build và smoke test trên thiết bị tiếp tục hoãn.
+
+- [Lịch SRS](../src/domain/use-cases/review/schedule.ts) và [Review use case](../src/domain/use-cases/review/review.ts) tính bốn mức `again` (+10 phút, `lapses + 1`), `hard`, `good`, `easy` giới hạn 365 ngày với clock inject. [SQLite Review Repository](../src/data/repositories/review/sqlite-review-repository.ts) lấy hàng thẻ hoạt động đến hạn theo `daily_review_goal`, cập nhật thẻ và ghi `review_logs` nguyên tử trong cùng transaction, chống bấm lặp bằng `action_id` duy nhất và giữ nguyên `vocabulary.status`.
+- [S13 Ôn từ](../src/presentation/screens/review/index.tsx) cố định hàng ôn trong phiên, không đưa đáp án vào cây giao diện trước khi bấm Hiện đáp án, chặn bấm lặp khi đang lưu và giữ thẻ hiện tại nếu lưu lỗi. Mở từ tab [Từ vựng](../src/presentation/screens/vocabulary/index.tsx).
+- [Mistake use case](../src/domain/use-cases/mistake/mistake.ts) và [SQLite Mistake Repository](../src/data/repositories/mistake/sqlite-mistake-repository.ts) lưu lỗi idempotent theo `(owner_id, assessment_id, error_index)` từ kết quả dịch, chính tả (`listening`) và luyện nói. Sửa hoặc lưu trữ tài liệu giữ nguyên bản chụp đề/lỗi để xem lại và mở kết quả gốc, đồng thời vô hiệu luyện lại trực tiếp.
+- Tích hợp C12 [FeedbackCard](../src/presentation/components/feedback-card/index.tsx) và [useAttemptMistakes](../src/presentation/hooks/use-attempt-mistakes.ts) vào ba chế độ của [S12 Kết quả luyện tập](../src/presentation/screens/practice-result/index.tsx). Thêm [S14 Sổ lỗi sai](../src/presentation/screens/mistakes/index.tsx) (lọc trạng thái `open`/`resolved`, loại lỗi, nguồn luyện) và [S15 Chi tiết lỗi](../src/presentation/screens/mistake-detail/index.tsx) (đánh dấu đã xử lý/mở lại, xem kết quả gốc, luyện lại khi nguồn còn hợp lệ).
+- [Migration 13](../src/data/datasources/local/sqlite/migrations/013-review-mistakes.ts) bổ sung `review_logs` và `mistakes` cùng khóa ngoại và rollback khi xung đột.
+
+| Gate / tiêu chí | Kết quả | Bằng chứng hoặc lý do |
+|---|---|---|
+| F07-A1 · thẻ mới, archive/restore | PASS local | Thẻ mới đến hạn ngay; archive rời hàng ôn; restore giữ lịch; `vocabulary.status` không đổi khi review. |
+| F07-A2/A3 · lịch SRS, double-tap và restart | PASS local | Fake clock test bốn mức, ranh giới đến hạn, trần 365 ngày, bấm hai lần cùng `actionId` chỉ một log, mở lại DB giữ dữ liệu. |
+| F07-A4/A5 · lỗi idempotent và snapshot | PASS local | Lưu lỗi dịch/chính tả hai lần chỉ một bản; resolve/reopen giữ qua restart; sửa nguồn giữ snapshot và tắt `canRetry`. |
+| Migration 12 → 13 và UI S12–S15 | PASS local | Kiểm tra nâng schema 12, rollback khi xung đột, ẩn đáp án trước reveal trên S13 và luồng lưu/xử lý lỗi S12→S14→S15. |
+| `node --experimental-sqlite ./node_modules/jest/bin/jest.js --runInBand --no-watchman` | PASS | 121 test trong 30 bộ (gồm `Review.test.ts`, `Mistake.test.ts`, `ReviewMistakesMigration.test.ts`, `ReviewMistakeScreen.test.tsx`). |
+| `./node_modules/.bin/tsc --noEmit`, `./node_modules/.bin/eslint .`, `./node_modules/.bin/prettier --check`, `git diff --check` | PASS | Kiểm tra kiểu, lint, format và whitespace trên toàn bộ source/test. |
+| Build/smoke iOS và Android · UI-A03/A04/A06/A09 | NOT RUN | Hoãn theo yêu cầu. Chưa xác minh font lớn, VoiceOver/TalkBack, safe area và điều hướng native trên thiết bị. |
+
+**Mốc kế tiếp** · T12.
+
+## T12 — Settings, Today/Progress và Sao lưu/Phục hồi di động
+
+**Trạng thái** · PARTIAL. Luồng local, tổng hợp số liệu thực, định dạng ZIP/SHA-256 nội bộ, validation gói sao lưu và màn hình S01/S08/S16/S17/S19 đã qua kiểm thử trên Jest và SQLite Node. Build và smoke test SAF/`UIDocumentPickerViewController` trên thiết bị tiếp tục hoãn.
+
+- [Dashboard use case](../src/domain/use-cases/dashboard/dashboard.ts) và [SQLite Dashboard Repository](../src/data/repositories/dashboard/sqlite-dashboard-repository.ts) tính số liệu thực cho [S01 Hôm nay](../src/presentation/screens/home/index.tsx) (`dueCardsCount`, `activeVocabularyCount`, `continueReading`, bài nộp gần đây) và [S16 Tiến độ](../src/presentation/screens/progress/index.tsx) (`activeVocabularyCount`, `reviewLogsCount`, `submittedAttemptsCount`, `activeLocalDaysCount` theo ranh giới ngày lịch local); zero-state trả `0`, không bịa streak hoặc thời lượng.
+- [Cổng điều hướng](../src/presentation/navigation/app-navigation.tsx) và [TabBar](../src/presentation/navigation/tab-bar/styles.ts) đồng bộ đúng 5 tab chính (`Home`, `Library`, `Vocabulary`, [Practice](../src/presentation/screens/practice/index.tsx), `Progress`); [Cài đặt S17](../src/presentation/screens/settings/index.tsx) chuyển vào stack mở từ biểu tượng Cài đặt ở header của Hôm nay và Tiến độ, bổ sung mục tiêu ôn tập (`1..100`), ngôn ngữ đọc (`en-US`/`en-GB`), giọng đọc qua `updateLearningPreferences` trên [SQLite Local Profile Repository](../src/data/repositories/local-profile/sqlite-local-profile-repository.ts) và lối vào `Sao lưu và phục hồi`.
+- [Backup use case](../src/domain/use-cases/backup/backup.ts), [Validation](../src/domain/use-cases/backup/validation.ts), [STORE ZIP](../src/domain/use-cases/backup/zip.ts), [SHA-256 thuần TS](../src/domain/use-cases/backup/sha256.ts) và [SQLite Backup Repository](../src/data/repositories/backup/sqlite-backup-repository.ts) tạo và kiểm tra gói `.zip` di động (`manifest.json` với `formatVersion: 1`, `schemaVersion: 13`, `checksums`; `data.json`; `media/...`), không cài thư viện ngoài. Export loại `ai_cache`, ép `ai_enabled = 0` và `provider_config_id = null`, cảnh báo thiếu media để xác nhận tiếp tục (`incompleteExport`).
+- [S19 Sao lưu và phục hồi](../src/presentation/screens/backup-restore/index.tsx), [Native Media Backup Port](../src/infrastructure/media/native-backup.ts), [GStudyMediaModule.kt](../android/app/src/main/java/com/gstudy/GStudyMediaModule.kt) và [GStudyMedia.mm](../ios/GStudy/GStudyMedia.mm) nối export/import file di động qua SAF và `UIDocumentPickerViewController`, xem trước gói, yêu cầu xác nhận O02 trước khi thay thế toàn bộ dữ liệu local, rollback khi lỗi DB/storage, dọn file audio cũ sau restore và gọi reload workspace + đồng bộ theme preference trong [LocalWorkspaceProvider](../src/app/local-workspace-provider.tsx) và [useThemePreference](../src/app/use-theme-preference.ts).
+
+| Gate / tiêu chí | Kết quả | Bằng chứng hoặc lý do |
+|---|---|---|
+| F08-A1 · Settings, Today/Progress & navigation | PASS local | Kiểm tra số liệu thực, zero-state `0`, ngày hoạt động theo ranh giới local, validate `dailyReviewGoal` `1..100`, 5 tab và lối vào Settings/Practice/Mistakes. |
+| F08-A2/A5 · Export/restore di động & loại secret/`ai_cache` | PASS local | Kiểm tra round-trip dữ liệu DB (gồm phiên bản cũ, từ vựng, `review_logs`, `mistakes`) + WAV/M4A trên 2 DB khác `ownerId`, loại `ai_cache` và secret AI. |
+| F08-A3/A4 · Từ chối gói lỗi, thiếu media & rollback | PASS local | Kiểm tra từ chối archive hỏng, sai version, path traversal, checksum sai; xác nhận thiếu audio khi export; rollback không đổi dữ liệu khi ghi storage lỗi; hủy picker không báo lỗi. |
+| `node --experimental-sqlite ./node_modules/jest/bin/jest.js --runInBand --no-watchman` | PASS | 125 test trong 33 bộ (gồm `Dashboard.test.ts`, `Backup.test.ts`, `DashboardBackupScreens.test.tsx`, `App.test.tsx`, `GeminiSettings.test.tsx`, `presentation.test.tsx`). |
+| `./node_modules/.bin/tsc --noEmit`, `./node_modules/.bin/eslint .`, `./node_modules/.bin/prettier --check`, `git diff --check` | PASS | Typecheck, ESLint (`0` error; 98 cảnh báo `no-bitwise` ở `sha256.ts`/`zip.ts`), Prettier và whitespace check đạt. |
+| `plutil -lint ios/GStudy/Info.plist ios/GStudy.xcodeproj/project.pbxproj` | PASS | Cú pháp cấu hình iOS hợp lệ. |
+| Build/smoke iOS/Android & SAF/UIDocumentPicker thật | NOT RUN | Hoãn theo yêu cầu. Chưa chạy picker tài liệu/cài đặt font/VoiceOver trên thiết bị thật. |
+
+**Mốc kế tiếp** · T13.
+
+## Rà soát T00–T12 · 02/12/2026
+
+**Trạng thái: PARTIAL.** Working tree có implementation đến T12. Hai vấn đề của T12 cần xử lý trước nghiệm thu phát hành.
+
+1. **P1 · Xuất và nhập audio mẫu tạo lại.** [Repository audio](../src/data/repositories/audio/sqlite-sample-audio.ts#L138) có thể giữ ID bản ghi cũ khi đổi đường dẫn sang file mới. [Export](../src/domain/use-cases/backup/backup.ts#L45) vẫn dùng ID bản ghi để đọc file và [validator](../src/domain/use-cases/backup/validation.ts#L143) yêu cầu đường dẫn khớp ID đó. Hệ quả là có thể báo thiếu audio dù phát được, hoặc từ chối gói đã xuất. Cần dùng định danh file từ đường dẫn đã kiểm tra và có ca round-trip sau khi tạo lại audio mẫu.
+2. **P1 · Khôi phục có thể đổi file live trước khi DB commit.** [Restore](../src/domain/use-cases/backup/backup.ts#L189) ghi media trước transaction thay thế DB. Nhánh lỗi chỉ dọn ID mới, nên file trùng ID nhưng khác nội dung có thể không được khôi phục nếu transaction thất bại. Cần stage/recovery và kiểm tra cả byte file gốc khi mô phỏng lỗi DB.
+
+| Gate | Kết quả | Bằng chứng |
+|---|---|---|
+| `yarn test --runInBand --no-watchman` | PASS | 125 test trong 33 bộ. Hai tình huống trên được phát hiện qua đọc code. |
+| `yarn typecheck`, `yarn format:check` | PASS | Exit 0. |
+| `yarn lint` | PASS | 0 lỗi, 98 cảnh báo `no-bitwise` trong SHA-256 và ZIP. |
+| `git diff --check`, `git diff --cached --check`, `plutil -lint`, Codegen iOS/Android | PASS | Whitespace, cú pháp cấu hình iOS và sinh chữ ký native. |
+| Build/smoke native, picker tài liệu thật, Gemini thật | NOT RUN | Kiểm tra thiết bị trong sandbox không kết nối được CoreSimulator/ADB. Chưa nghiệm thu E01–E08 trên thiết bị. |
+
+Ưu tiên UX sau khi sửa backup: thống nhất lối vào luyện tập từ Reader theo câu đang đọc, thêm trạng thái tải/lỗi riêng khi chọn tài liệu trong tab Luyện tập, và đo độ mượt của bộ chọn câu và backup lớn trên thiết bị. Giữ bộ theme hiện tại và kiểm tra chữ lớn, safe area, VoiceOver/TalkBack trong T13.
+
+## Cải thiện sau rà soát T00–T12
+
+**Trạng thái PARTIAL.** Đã xử lý hai lỗi sao lưu, cập nhật Reader, tab Luyện tập và cài đặt giọng cho trình phát. Không thêm migration hoặc dependency.
+
+- [Trình phát](../src/presentation/components/sample-audio-player/index.tsx) và Cài đặt dùng chung ba lựa chọn Kore, Puck, Aoede. Chọn trực tiếp trong trình phát lưu giọng mặc định, chỉ cập nhật trường giọng, tra lại cache và dừng phiên phát trước. Audio chưa có cache vẫn cần bấm Tạo audio. Giá trị giọng cũ được giữ đến khi người dùng đổi.
+- [Reader](../src/presentation/screens/reader/index.tsx) dùng nút Luyện tập cho câu đang đọc, mở ba lựa chọn Dịch, Nghe, Nói. Nghe mẫu vẫn ở cạnh nội dung câu. [Tab Luyện tập](../src/presentation/screens/practice/index.tsx) hiển thị trạng thái tải câu và thử lại khi lỗi.
+- [Sao lưu](../src/domain/use-cases/backup/backup.ts) phân biệt ID hàng SQLite và ID file WAV, bỏ lượt đọc kiểm tra trùng lặp trước export và chặn gói vượt giới hạn trước khi cấp phát bộ đệm ZIP. Restore ghi bản trùng tên vào đường dẫn khác và cập nhật liên kết trong giao dịch SQLite. File đang dùng được giữ đến sau khi commit. Ca kiểm thử xác nhận nội dung cũ vẫn nguyên nếu SQLite từ chối restore.
+
+| Gate | Kết quả |
+|---|---|
+| `yarn test --runInBand --no-watchman` | PASS, 125 test trong 33 bộ. Bao gồm đổi giọng/cache, WAV có ID file khác ID DB, rollback khi bản ghi trùng tên và luồng điều hướng mới. |
+| `yarn typecheck`, `yarn format:check`, `yarn lint --quiet`, `git diff --check` | PASS. ESLint đầy đủ ghi nhận 98 cảnh báo `no-bitwise` hiện có. |
+| Native, Gemini thật, đo bộ nhớ gói lớn | NOT RUN. Còn nghiệm thu T13 trên thiết bị. |
+
+## Kiểm tra iOS Release trên simulator · 02/12/2026
+
+**Trạng thái PARTIAL.** iPhone 17 Pro Simulator, iOS 26.5, Xcode 26.5. Build và kiểm tra trực tiếp trên simulator đạt ở các luồng bên dưới. Chưa nghiệm thu thiết bị vật lý hoặc Gemini thật.
+
+- Sửa hai lỗi build iOS. [GStudyMedia.mm](../ios/GStudy/GStudyMedia.mm) dùng đúng lời gọi NSURL khi tạo file tạm. [Target GStudy](../ios/GStudy.xcodeproj/project.pbxproj) liên kết AVFoundation để dùng recorder/player.
+- [Điểm vào JS](../index.js) nạp cấu hình Unistyles trước khi đăng ký app, xử lý crash bản Release do Metro trì hoãn import chỉ được sử dụng trong effect. Picker iOS trả `NSNull` khi hủy nhập để khớp hợp đồng JS và không báo lỗi nhầm.
+
+| Gate | Kết quả | Phạm vi |
+|---|---|---|
+| `xcodebuild` Release và cài trên simulator | PASS | Bundle Hermes, biên dịch/link native, cài và khởi động. |
+| XCTest trên bản Release | PASS | 5 ca gồm năm tab, tạo tài liệu và mở Reader, mở màn dịch, hiển thị ba giọng và giữ Aoede qua mở lại, nộp chính tả với câu trả lời trống, ghi âm/phát lại/nộp bài nói với quyền mic cấp trên simulator và chọn chỉ lưu local, thêm từ và ôn, hủy picker nhập và lưu ZIP trong Files. |
+| XCTest phục hồi ZIP | PASS | Chọn gói vừa xuất từ Files, xem trước, xác nhận và nhận thông báo phục hồi thành công. Gói kiểm tra này không có media. |
+| `yarn test --runInBand --no-watchman` | PASS | 125 test trong 33 bộ. |
+| `plutil -lint`, `git diff --check` | PASS | Info.plist, project Xcode và whitespace. |
+| Thiết bị vật lý, Gemini thật, playback TTS từ Gemini, kiểm thử toàn bộ E01–E08 | NOT RUN | Chưa xác minh gửi dữ liệu tới Gemini, nộp bản dịch qua bàn phím iOS, restore gói có media bằng Files, hoặc độ ổn định mic trên iPhone thật. Các ca Jest dùng provider/native giả ở ranh giới. |
+
+## Đọc tập trung, chế độ dịch và nghe cả bài
+
+**Trạng thái PARTIAL.** Đã triển khai và kiểm tra local. Chủ dự án yêu cầu bỏ qua build native trong lượt thiết lập này.
+
+- [Reader](../src/presentation/screens/reader/index.tsx) có Đọc tập trung và bốn chế độ hiển thị bản dịch. Chế độ theo ghi chú hiện bản dịch đã lưu của câu có ghi chú riêng. Bộ lọc và chế độ tập trung áp dụng trong phiên mở Reader.
+- [Nghe cả bài](../src/presentation/screens/reader/components/material-audio/index.tsx) phát tuần tự theo giọng đã chọn, có ba tốc độ, dùng audio local nếu có và chỉ gửi câu thiếu đến Gemini sau thao tác xác nhận. App dừng phiên phát khi rời Reader hoặc ứng dụng chuyển nền. Không thay đổi schema hay thêm dependency.
+
+| Gate | Lệnh hoặc kịch bản | Kết quả | Bằng chứng |
+|---|---|---|---|
+| Test | `yarn test --runInBand --no-watchman` | PASS | 133 test trong 34 bộ, gồm lọc bản dịch, ẩn/hiện thanh công cụ, thứ tự phát, cache, xác nhận tạo audio và dừng giữa bài. |
+| Kiểm tra tĩnh | `yarn typecheck`, `yarn lint --quiet`, `yarn format:check`, `git diff --check` | PASS | TypeScript, ESLint, định dạng và whitespace. |
+| Build và kiểm thử thực tế | iOS, Android và Gemini thật | NOT RUN | Bỏ qua build theo yêu cầu; test playback dùng player giả. |
+
+## Sửa chọn từ và cụm từ trong Reader (F02)
+
+**Trạng thái PARTIAL.** Lỗi được tái hiện bằng test khi nút lưu đang bật ngay lúc mở bảng chọn. [Bảng ghi chú](../src/presentation/screens/reader/components/annotation-sheet/index.tsx) mặc định chưa chọn chữ và có ba chế độ Một từ, Cụm từ và Chọn cả câu. Từ lặp được nhận diện theo vị trí trong câu. Cụm giữ nguyên văn bản gốc giữa hai đầu theo thứ tự đọc. Phản hồi giải nghĩa từ lựa chọn trước được bỏ qua sau khi đổi lựa chọn.
+
+| Gate | Lệnh hoặc kịch bản | Kết quả | Bằng chứng |
+|---|---|---|---|
+| Test | `yarn test --runInBand --no-watchman` | PASS | 134 test trong 34 bộ, gồm đổi giữa hai từ lặp, chọn cụm từ phải sang trái, lưu đúng offset trong SQLite và bỏ qua phản hồi AI cũ. |
+| Kiểm tra tĩnh | `yarn typecheck`, `yarn lint`, `yarn format:check`, `git diff --check` | PASS | ESLint có 0 lỗi và 98 cảnh báo `no-bitwise` có sẵn trong mã sao lưu. |
+| Build và kiểm thử thiết bị | iOS và Android | NOT RUN | Bỏ qua build theo yêu cầu. |

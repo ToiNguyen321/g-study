@@ -12,3 +12,4 @@ Mỗi quyết định dài hạn lưu `ADR-0001-<slug>.md` từ template ADR. Gh
 - [ADR-0009 — Gemini API key cá nhân](ADR-0009-personal-gemini-key.md) · Accepted cho T05.
 - [ADR-0010 — Audio mẫu theo câu](ADR-0010-reference-audio.md) · T07, chờ nghiệm thu native.
 - [ADR-0011 — Ghi và phát lại bản nháp local](ADR-0011-local-recording.md) · T09, chờ nghiệm thu native.
+- [ADR-0012 — Bài nói và nhận xét AI](ADR-0012-speaking-attempts.md) · T10, chờ nghiệm thu native/Gemini thật.

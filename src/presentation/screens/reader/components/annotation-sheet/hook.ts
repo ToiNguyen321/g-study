@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
+import { useLocalWorkspace } from '@/app/local-workspace-provider';
+import type { AiOutputs } from '@/domain/entities/ai/ai';
+import { defaultHighlightColor } from '@/domain/entities/reader/reader';
 import type {
   Annotation,
+  HighlightColor,
   ReaderLocation,
   ReaderSegment,
   ReaderSelection,
@@ -10,8 +14,13 @@ import type {
   ReaderError,
   ReaderResult,
 } from '@/domain/repositories/reader-repository';
+import type { VocabularyError } from '@/domain/repositories/vocabulary-repository';
 import type { ReaderService } from '@/domain/use-cases/reader/reader';
 import { readerWords } from '@/domain/use-cases/reader/selection';
+import { useLearningSuggestion } from '@/presentation/hooks/use-learning-suggestion';
+import { useVocabulary } from '@/presentation/hooks/use-vocabulary';
+
+type SelectionMode = 'word' | 'phrase' | 'whole';
 
 export type AnnotationSheetProps = {
   location: ReaderLocation;
@@ -21,6 +30,7 @@ export type AnnotationSheetProps = {
   dismiss: () => void;
   registerClose: (close: () => void) => void;
   onSaveVocabulary: (selection: ReaderSelection) => void;
+  onVocabularySaved?: () => void;
   onMutation: (result: ReaderResult<Annotation | null>) => void;
 };
 
@@ -33,13 +43,30 @@ export function useAnnotationSheet({
   registerClose,
   onMutation,
   onSaveVocabulary,
+  onVocabularySaved,
 }: AnnotationSheetProps) {
-  const whole = { start: 0, end: segment.text.length, text: segment.text };
-  const [selection, setSelection] = useState<ReaderSelection>(
-    original ?? whole,
+  const { languageProfile } = useLocalWorkspace();
+  const vocabulary = useVocabulary();
+  const ai = useLearningSuggestion();
+  const [mode, setMode] = useState<SelectionMode>('word');
+  const [selection, setSelection] = useState<ReaderSelection | null>(
+    original ?? null,
   );
-  const [anchor, setAnchor] = useState<ReaderSelection | null>(null);
+  const [selectedWords, setSelectedWords] = useState<Set<number>>(
+    new Set(original ? [original.start] : []),
+  );
   const [note, setNote] = useState(original?.note ?? '');
+  const [color, setColor] = useState<HighlightColor>(
+    original?.color ?? defaultHighlightColor,
+  );
+  const [keywordMeaning, setKeywordMeaning] = useState<
+    AiOutputs['explainVocabulary'] | null
+  >(null);
+  const [savingKeyword, setSavingKeyword] = useState(false);
+  const [keywordSaved, setKeywordSaved] = useState(false);
+  const [keywordError, setKeywordError] = useState<VocabularyError | null>(
+    null,
+  );
   const [confirm, setConfirm] = useState<
     'delete' | 'discard' | 'vocabulary' | null
   >(null);
@@ -56,29 +83,127 @@ export function useAnnotationSheet({
       if (pending.current) {
         return;
       }
-      if (note === (original?.note ?? '')) {
+      if (
+        note === (original?.note ?? '') &&
+        color === (original?.color ?? defaultHighlightColor)
+      ) {
         dismiss();
       } else {
         setConfirm('discard');
       }
     });
-  }, [dismiss, note, original, registerClose]);
+  }, [color, dismiss, note, original, registerClose]);
+
+  function clearKeywordState() {
+    setKeywordMeaning(null);
+    setKeywordSaved(false);
+    setKeywordError(null);
+    ai.cancel();
+  }
+
+  function changeMode(next: SelectionMode) {
+    if (pending.current || mode === next) return;
+    setMode(next);
+    setSelectedWords(new Set());
+    setSelection(
+      next === 'whole'
+        ? { start: 0, end: segment.text.length, text: segment.text }
+        : null,
+    );
+    setError(null);
+    clearKeywordState();
+  }
 
   function chooseWord(word: ReaderSelection) {
+    if (pending.current || mode === 'whole') return;
     setError(null);
-    if (anchor === null || anchor.start === word.start) {
-      setAnchor(word);
+    clearKeywordState();
+    if (mode === 'word') {
       setSelection(word);
-    } else {
-      const start = Math.min(anchor.start, word.start);
-      const end = Math.max(anchor.end, word.end);
-      setSelection({ start, end, text: segment.text.slice(start, end) });
-      setAnchor(null);
+      setSelectedWords(new Set([word.start]));
+    } else if (mode === 'phrase') {
+      setSelectedWords(previous => {
+        const next = new Set(previous);
+        if (next.has(word.start)) next.delete(word.start);
+        else next.add(word.start);
+        const selected = words.filter(item => next.has(item.start));
+        if (selected.length === 0) {
+          setSelection(null);
+        } else {
+          const start = selected[0].start;
+          const end = selected[selected.length - 1].end;
+          setSelection({ start, end, text: segment.text.slice(start, end) });
+        }
+        return next;
+      });
+    }
+  }
+
+  function explainKeyword() {
+    if (!selection || pending.current || ai.loading) return;
+    clearKeywordState();
+    return ai.generate(
+      {
+        task: 'explainVocabulary',
+        input: {
+          term: selection.text,
+          context: segment.text,
+          sourceLanguage: languageProfile.targetLanguage,
+          explanationLanguage: languageProfile.explanationLanguage,
+        },
+      },
+      result => setKeywordMeaning(result.output),
+    );
+  }
+
+  async function quickSaveKeyword() {
+    if (!selection || !keywordMeaning || pending.current || keywordSaved) {
+      return;
+    }
+    const wordType = readerWords(selection.text).length > 1 ? 'phrase' : 'word';
+    pending.current = true;
+    setSavingKeyword(true);
+    setKeywordError(null);
+    try {
+      const existing = await vocabulary.find(selection.text, wordType);
+      if (existing.kind === 'left') {
+        setKeywordError(existing.error);
+        return;
+      }
+      const saved = await vocabulary.save({
+        word: {
+          surfaceForm: selection.text,
+          type: wordType,
+          personalNote: '',
+          phonetic: keywordMeaning.phonetic,
+          partOfSpeech: keywordMeaning.partOfSpeech,
+        },
+        existingId: existing.value?.id,
+        source: { ...location, ...selection },
+        sense: {
+          kind: 'new',
+          draft: {
+            meaning: keywordMeaning.meaning,
+            definition: '',
+            example: keywordMeaning.example ?? '',
+            exampleTranslation: keywordMeaning.exampleTranslation ?? '',
+          },
+        },
+      });
+      if (saved.kind === 'left') {
+        setKeywordError(saved.error);
+        return;
+      }
+      setKeywordSaved(true);
+      onVocabularySaved?.();
+    } finally {
+      pending.current = false;
+      setSavingKeyword(false);
     }
   }
 
   async function mutate(action: 'note' | 'highlight' | 'delete') {
-    if (pending.current) {
+    if (!selection || pending.current) {
       return;
     }
     pending.current = true;
@@ -91,7 +216,11 @@ export function useAnnotationSheet({
         result =
           deleted.kind === 'left' ? deleted : { kind: 'right', value: null };
       } else if (original) {
-        result = await reader.updateAnnotation(original, note);
+        result = await reader.updateAnnotation(
+          original,
+          action === 'highlight' ? null : note,
+          color,
+        );
       } else {
         const kind = action === 'highlight' ? 'highlight' : 'note';
         result = await reader.addAnnotation({
@@ -99,6 +228,7 @@ export function useAnnotationSheet({
           ...selection,
           kind,
           note,
+          color,
         });
       }
       onMutation(result);
@@ -118,16 +248,24 @@ export function useAnnotationSheet({
     words,
     note,
     setNote,
+    color,
+    setColor,
+    mode,
+    changeMode,
+    selectedWords,
     selection,
     chooseWord,
-    resetSelection() {
-      setSelection(whole);
-      setAnchor(null);
-      setError(null);
-    },
+    ai,
+    keywordMeaning,
+    explainKeyword,
+    quickSaveKeyword,
+    savingKeyword,
+    keywordSaved,
+    keywordError,
     confirm,
     setConfirm,
     openVocabulary() {
+      if (!selection || pending.current) return;
       if (note.trim().length > 0) {
         setConfirm('vocabulary');
       } else {
@@ -135,7 +273,7 @@ export function useAnnotationSheet({
       }
     },
     discardAndOpenVocabulary() {
-      onSaveVocabulary(selection);
+      if (selection && !pending.current) onSaveVocabulary(selection);
     },
     saving,
     error,

@@ -1,3 +1,4 @@
+import { useNavigation } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import type {
   BottomTabBarProps,
@@ -10,10 +11,17 @@ import type { StaticParamList } from '@react-navigation/native';
 import { translate } from '@/locales/i18n';
 import type { TranslationKey } from '@/locales/i18n';
 import { Header } from '@/presentation/components/header';
+import { IconButton } from '@/presentation/components/icon-button';
+import { BackupRestoreScreen } from '@/presentation/screens/backup-restore';
 import { HomeScreen } from '@/presentation/screens/home';
 import { ListeningScreen } from '@/presentation/screens/listening';
 import { LibraryScreen } from '@/presentation/screens/library';
+import { MistakeDetailScreen } from '@/presentation/screens/mistake-detail';
+import { MistakesScreen } from '@/presentation/screens/mistakes';
+import { PracticeScreen } from '@/presentation/screens/practice';
 import { PracticeResultScreen } from '@/presentation/screens/practice-result';
+import { ProgressScreen } from '@/presentation/screens/progress';
+import { ReviewScreen } from '@/presentation/screens/review';
 import { TranslationScreen } from '@/presentation/screens/translation';
 import { RecordingScreen } from '@/presentation/screens/recording';
 import { ReaderScreen } from '@/presentation/screens/reader';
@@ -23,13 +31,35 @@ import { WordDetailScreen } from '@/presentation/screens/word-detail';
 
 import { TabBar } from './tab-bar';
 
+function SettingsHeaderAction({ testID }: { testID: string }) {
+  const navigation = useNavigation();
+  return (
+    <IconButton
+      icon="settings"
+      labelKey="settings.title"
+      onPress={() => navigation.navigate('Settings')}
+      testID={testID}
+    />
+  );
+}
+
 function tabOptions(
   titleKey: TranslationKey,
   testID: string,
+  settingsTestID?: string,
 ): BottomTabNavigationOptions {
   return {
     title: translate(titleKey),
-    header: () => <Header titleKey={titleKey} />,
+    header: () => (
+      <Header
+        titleKey={titleKey}
+        rightAction={
+          settingsTestID ? (
+            <SettingsHeaderAction testID={settingsTestID} />
+          ) : undefined
+        }
+      />
+    ),
     tabBarButtonTestID: testID,
   };
 }
@@ -44,7 +74,7 @@ const AppTabs = createBottomTabNavigator({
   screens: {
     Home: {
       screen: HomeScreen,
-      options: tabOptions('home.title', 'navigation.tab.home'),
+      options: tabOptions('home.title', 'navigation.tab.home', 'home.settings'),
     },
     Library: {
       screen: LibraryScreen,
@@ -54,9 +84,17 @@ const AppTabs = createBottomTabNavigator({
       screen: VocabularyScreen,
       options: tabOptions('vocabulary.title', 'navigation.tab.vocabulary'),
     },
-    Settings: {
-      screen: SettingsScreen,
-      options: tabOptions('settings.title', 'settings-tab'),
+    Practice: {
+      screen: PracticeScreen,
+      options: tabOptions('practice.title', 'navigation.tab.practice'),
+    },
+    Progress: {
+      screen: ProgressScreen,
+      options: tabOptions(
+        'progress.title',
+        'navigation.tab.progress',
+        'progress.settings',
+      ),
     },
   },
 });
@@ -65,12 +103,17 @@ const AppStack = createNativeStackNavigator({
   screenOptions: { headerShown: false },
   screens: {
     Tabs: AppTabs,
+    Settings: SettingsScreen,
+    BackupRestore: BackupRestoreScreen,
     Reader: ReaderScreen,
     Translation: TranslationScreen,
     Listening: ListeningScreen,
     Recording: RecordingScreen,
     PracticeResult: PracticeResultScreen,
     WordDetail: WordDetailScreen,
+    Review: ReviewScreen,
+    Mistakes: MistakesScreen,
+    MistakeDetail: MistakeDetailScreen,
   },
 });
 

@@ -1,6 +1,7 @@
 import type { CustomError, ResultState } from '@/core/result-state';
 import type {
   Annotation,
+  HighlightColor,
   NewAnnotation,
   ReaderDocument,
   ReaderLocation,
@@ -31,7 +32,8 @@ export interface ReaderRepository {
   addAnnotation(annotation: NewAnnotation): Promise<ReaderResult<Annotation>>;
   updateAnnotation(
     original: Annotation,
-    note: string,
+    note: string | null,
+    color?: HighlightColor,
   ): Promise<ReaderResult<Annotation>>;
   deleteAnnotation(original: Annotation): Promise<ReaderResult<void>>;
 }

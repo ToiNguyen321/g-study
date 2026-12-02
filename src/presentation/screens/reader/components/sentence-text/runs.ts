@@ -1,4 +1,7 @@
-import type { Annotation } from '@/domain/entities/reader/reader';
+import type {
+  Annotation,
+  HighlightColor,
+} from '@/domain/entities/reader/reader';
 import type { VocabularyMark } from '@/domain/use-cases/vocabulary/reader-marks';
 
 export function textRuns(
@@ -6,25 +9,20 @@ export function textRuns(
   annotations: readonly Annotation[],
   vocabulary: readonly VocabularyMark[],
 ) {
-  const events = new Map<number, number>([
-    [0, 0],
-    [text.length, 0],
-  ]);
+  const boundaries = new Set<number>([0, text.length]);
   for (const item of annotations) {
-    events.set(item.start, (events.get(item.start) ?? 0) + 1);
-    events.set(item.end, (events.get(item.end) ?? 0) - 1);
+    boundaries.add(item.start);
+    boundaries.add(item.end);
   }
-  const offsets = [
-    ...new Set([
-      ...events.keys(),
-      ...vocabulary.flatMap(mark => [mark.start, mark.end]),
-    ]),
-  ].sort((a, b) => a - b);
-  let active = 0;
+  for (const mark of vocabulary) {
+    boundaries.add(mark.start);
+    boundaries.add(mark.end);
+  }
+  const offsets = [...boundaries].sort((a, b) => a - b);
   let markIndex = 0;
+
   return offsets.slice(0, -1).map((start, index) => {
     const end = offsets[index + 1];
-    active += events.get(start) ?? 0;
     while (
       markIndex < vocabulary.length &&
       vocabulary[markIndex].end <= start
@@ -32,11 +30,23 @@ export function textRuns(
       markIndex++;
     }
     const mark = vocabulary[markIndex];
+    let highlightColor: HighlightColor | undefined;
+    let hasNote = false;
+    for (const item of annotations) {
+      if (item.start <= start && item.end >= end) {
+        highlightColor = item.color;
+        if (item.note) {
+          hasNote = true;
+        }
+      }
+    }
     return {
       start,
       end,
       text: text.slice(start, end),
-      annotated: active > 0,
+      annotated: highlightColor !== undefined,
+      highlightColor,
+      hasNote,
       status: mark && mark.start <= start ? mark.status : undefined,
     };
   });

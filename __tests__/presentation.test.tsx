@@ -54,6 +54,13 @@ test('applies dark theme tokens and keeps decorative primitives out of accessibi
   expect(StyleSheet.flatten(title.props.style).color).toBe(
     themes.dark.colors.text.primary,
   );
+  const headerTitle = root
+    .findAllByProps({ accessibilityRole: 'header' })
+    .find(node => node.props.children === translate('settings.title'));
+  expect(headerTitle?.props.numberOfLines).toBe(1);
+  expect(StyleSheet.flatten(headerTitle?.props.style).fontSize).toBe(
+    themes.dark.typography.headerTitle.fontSize,
+  );
   const [card] = findNative(root, 'test.card');
   expect(StyleSheet.flatten(card.props.style).backgroundColor).toBe(
     themes.dark.colors.bg.surface,

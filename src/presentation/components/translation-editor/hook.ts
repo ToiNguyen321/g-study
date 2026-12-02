@@ -49,7 +49,10 @@ export function useTranslationEditor(
     });
   }, [dirty, dismiss, registerClose]);
 
-  async function save() {
+  async function saveText(
+    nextText: string,
+    nextProvenance: TranslationProvenance,
+  ) {
     if (pending.current || discard || ai.loading) return;
     pending.current = true;
     setSaving(true);
@@ -57,8 +60,8 @@ export function useTranslationEditor(
     try {
       const result = await translation.save({
         ...location,
-        ...provenance,
-        text,
+        ...nextProvenance,
+        text: nextText,
         original,
       });
       if (result.kind === 'left') {
@@ -71,6 +74,10 @@ export function useTranslationEditor(
       setSaving(false);
       pending.current = false;
     }
+  }
+
+  function save() {
+    return saveText(text, provenance);
   }
 
   function suggest() {
@@ -116,6 +123,19 @@ export function useTranslationEditor(
       setDirty(true);
       setError(null);
       setSuggestion(null);
+    },
+    async applyAndSave() {
+      if (!suggestion) return;
+      const nextText = suggestion.output.translatedText;
+      const nextProvenance: TranslationProvenance = {
+        origin: 'ai',
+        provider: suggestion.metadata.provider,
+        model: suggestion.metadata.model,
+      };
+      setText(nextText);
+      setProvenance(nextProvenance);
+      setSuggestion(null);
+      await saveText(nextText, nextProvenance);
     },
   };
 }

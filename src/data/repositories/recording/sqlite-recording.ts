@@ -62,7 +62,7 @@ export function createSqliteRecording(
     const {
       rows: [row],
     } = await db.execute(
-      `SELECT a.id, a.relative_path, a.checksum, a.byte_length, a.duration_ms
+      `SELECT a.id, a.relative_path, a.checksum, a.byte_length, a.duration_ms, d.speaking_mode
        FROM recording_drafts d JOIN audio_assets a ON a.owner_id = d.owner_id AND a.id = d.audio_asset_id
        WHERE d.owner_id = ? AND d.material_id = ? AND d.content_version = ? AND d.segment_id = ?
          AND a.kind = 'recording' AND a.deleted_at IS NULL`,
@@ -80,6 +80,10 @@ export function createSqliteRecording(
           kind: 'right',
           value: row
             ? {
+                mode:
+                  row.speaking_mode === 'listenRepeat'
+                    ? ('listenRepeat' as const)
+                    : ('readAloud' as const),
                 fileId: fileId(row),
                 checksum: readerText(row, 'checksum'),
                 durationMs: readerInteger(row, 'duration_ms'),
@@ -89,7 +93,7 @@ export function createSqliteRecording(
         };
       });
     },
-    replace(location, expectedId, asset) {
+    replace(location, expectedId, asset, mode) {
       return transaction(async db => {
         if (!(await current(db, location))) return recordingFailure('stale');
         const previous = await draft(db, location);
@@ -112,10 +116,10 @@ export function createSqliteRecording(
           ],
         );
         await db.execute(
-          `INSERT INTO recording_drafts (owner_id, material_id, content_version, segment_id, audio_asset_id)
-           VALUES (?, ?, ?, ?, ?)
-           ON CONFLICT (owner_id, material_id, content_version, segment_id) DO UPDATE SET audio_asset_id = excluded.audio_asset_id`,
-          [...key(location), asset.fileId],
+          `INSERT INTO recording_drafts (owner_id, material_id, content_version, segment_id, audio_asset_id, speaking_mode)
+           VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT (owner_id, material_id, content_version, segment_id) DO UPDATE SET audio_asset_id = excluded.audio_asset_id, speaking_mode = excluded.speaking_mode`,
+          [...key(location), asset.fileId, mode],
         );
         if (previousId) {
           await db.execute(

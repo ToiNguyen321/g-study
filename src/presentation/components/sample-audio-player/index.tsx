@@ -1,5 +1,8 @@
+import { useEffect, useState } from 'react';
+
 import { View } from 'react-native';
 
+import { sampleAudioVoices } from '@/domain/entities/audio/sample-audio';
 import type {
   AudioFailure,
   SampleAudioSource,
@@ -33,12 +36,30 @@ function clock(milliseconds: number) {
 export function SampleAudioPlayer({
   source,
   cacheOnly = false,
+  onActivityChange,
 }: {
   source: SampleAudioSource;
   cacheOnly?: boolean;
+  onActivityChange?: (active: boolean) => void;
 }) {
-  const { asset, state, generating, error, generate, control, reload } =
-    useSampleAudioPlayer(source, cacheOnly);
+  const {
+    asset,
+    state,
+    generating,
+    error,
+    generate,
+    control,
+    reload,
+    voice,
+    selectVoice,
+    savingVoice,
+    voiceError,
+  } = useSampleAudioPlayer(source, cacheOnly);
+  const [showVoices, setShowVoices] = useState(false);
+  useEffect(() => {
+    onActivityChange?.(generating || state?.playing === true);
+    return () => onActivityChange?.(false);
+  }, [generating, state?.playing, onActivityChange]);
   const position = state?.positionMs ?? 0;
   const duration = state?.durationMs ?? asset?.durationMs;
   const progress = duration
@@ -48,6 +69,35 @@ export function SampleAudioPlayer({
   return (
     <Card testID="sampleAudio.root">
       <Block gap="sm">
+        <Button
+          t18n="sampleAudio.voice"
+          variant="ghost"
+          selected={showVoices}
+          onPress={() => setShowVoices(value => !value)}
+          testID="sampleAudio.voice.options"
+        />
+        {showVoices && (
+          <View style={styles.options}>
+            {sampleAudioVoices.map(option => (
+              <Button
+                key={option}
+                t18n={`sampleAudio.voice.${option}`}
+                variant={voice === option ? 'secondary' : 'outline'}
+                selected={voice === option}
+                disabled={generating || savingVoice}
+                onPress={() => selectVoice(option)}
+                testID={`sampleAudio.voice.${option}`}
+              />
+            ))}
+          </View>
+        )}
+        {voiceError && (
+          <Text
+            t18n="sampleAudio.voice.error"
+            tone="error"
+            accessibilityRole="alert"
+          />
+        )}
         {asset === undefined && !error && <Loading />}
         {asset === undefined && error && (
           <Button t18n="common.retry" variant="outline" onPress={reload} />
@@ -66,6 +116,7 @@ export function SampleAudioPlayer({
                   t18n="sampleAudio.generate"
                   onPress={generate}
                   loading={generating}
+                  disabled={savingVoice}
                   testID="sampleAudio.generate"
                 />
               </>
@@ -89,6 +140,7 @@ export function SampleAudioPlayer({
               <Button
                 t18n={state?.playing ? 'sampleAudio.pause' : 'sampleAudio.play'}
                 onPress={() => control(state?.playing ? 'pause' : 'play')}
+                disabled={savingVoice}
                 testID="sampleAudio.playPause"
               />
               <Button

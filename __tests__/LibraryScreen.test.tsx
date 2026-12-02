@@ -136,4 +136,31 @@ test('từ Thư viện mở editor, lưu xem trước, tìm lại và xác nhậ
   }
   await press(restore);
   expect(hasText(root, 'Tài liệu thử')).toBe(false);
+
+  await press(findNative(root, 'library.button.filter')[0]);
+  const deleteButton = findByRole(root, 'button').find(
+    node => node.props.accessibilityLabel === translate('library.delete'),
+  );
+  if (!deleteButton) throw new Error('Expected a delete action.');
+  await press(deleteButton);
+  await press(findNative(root, 'library.delete.cancel')[0]);
+  expect(hasText(root, 'Tài liệu thử')).toBe(true);
+
+  await press(deleteButton);
+  await press(findNative(root, 'library.delete.confirm')[0]);
+  expect(hasText(root, 'Tài liệu thử')).toBe(false);
+  await press(findNative(root, 'library.button.filter')[0]);
+  expect(hasText(root, 'Tài liệu thử')).toBe(false);
+  const {
+    rows: [material],
+  } = await mockConnection.database.execute(
+    'SELECT id, deleted_at FROM materials WHERE title = ?',
+    ['Tài liệu thử'],
+  );
+  expect(typeof material.deleted_at).toBe('string');
+  const { rows: segments } = await mockConnection.database.execute(
+    'SELECT id FROM segments WHERE material_id = ?',
+    [String(material.id)],
+  );
+  expect(segments).toHaveLength(2);
 });

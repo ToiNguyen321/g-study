@@ -160,6 +160,7 @@ test('lưu bản nháp và mở lại, rollback giữ bản cũ, chỉ dọn t�
     expect(value(await next.recording.read(location))).toEqual({
       asset: fixture(1),
       available: true,
+      mode: 'readAloud',
     });
 
     capture.take(2);
@@ -209,6 +210,7 @@ test('lưu bản nháp và mở lại, rollback giữ bản cũ, chỉ dọn t�
     expect(value(await next.recording.read(location))).toEqual({
       asset: fixture(2),
       available: false,
+      mode: 'readAloud',
     });
   } finally {
     connection.close();
@@ -294,7 +296,7 @@ test('migration 11 giữ metadata audio mẫu của schema 10 và rollback khi x
     await database.execute('DROP TABLE recording_drafts');
     await migrateLocalDatabase(database);
     expect((await database.execute('PRAGMA user_version')).rows).toEqual([
-      { user_version: 11 },
+      { user_version: 14 },
     ]);
     expect((await database.execute('SELECT * FROM audio_assets')).rows).toEqual(
       before,

@@ -90,6 +90,7 @@ async function openReader(root: ReactTestInstance) {
 test('Reader chỉ thay bản dịch khi lưu và phản ánh song ngữ', async () => {
   const root = await render(<App />);
   await openReader(root);
+  await click(root, 'reader.controls.toggle');
   await click(root, 'reader.mode.bilingual');
   expect(message(root, 'reader.translationMissing').length).toBeGreaterThan(0);
   await click(root, 'reader.translation.edit');
@@ -119,9 +120,95 @@ test('Reader chỉ thay bản dịch khi lưu và phản ánh song ngữ', async
   );
 });
 
+test('Reader lọc bản dịch theo câu, ghi chú và giữ bộ lọc khi đọc tập trung', async () => {
+  const root = await render(<App />);
+  await openReader(root);
+  await click(root, 'reader.controls.toggle');
+  await click(root, 'reader.translation.edit');
+  await enter(root, 'translation.editor.input', 'Bản dịch thứ nhất.');
+  await click(root, 'translation.editor.save');
+  await click(root, 'reader.select');
+  await click(root, 'reader.annotation.word.0');
+  await enter(root, 'reader.annotation.note', 'Ghi chú riêng');
+  await click(root, 'reader.annotation.save');
+  await click(root, 'reader.next');
+  await click(root, 'reader.translation.edit');
+  await enter(root, 'translation.editor.input', 'Bản dịch thứ hai.');
+  await click(root, 'translation.editor.save');
+
+  function hasText(text: string) {
+    return (
+      root.findAll(
+        node => typeof node.type === 'string' && node.props.children === text,
+      ).length > 0
+    );
+  }
+
+  await click(root, 'reader.mode.current');
+  expect(hasText('Bản dịch thứ nhất.')).toBe(false);
+  expect(hasText('Bản dịch thứ hai.')).toBe(true);
+  await click(root, 'reader.mode.notes');
+  expect(hasText('Bản dịch thứ nhất.')).toBe(true);
+  expect(hasText('Bản dịch thứ hai.')).toBe(false);
+  await click(root, 'reader.mode.bilingual');
+  expect(hasText('Bản dịch thứ nhất.')).toBe(true);
+  expect(hasText('Bản dịch thứ hai.')).toBe(true);
+  await click(root, 'reader.mode.original');
+  expect(hasText('Bản dịch thứ nhất.')).toBe(false);
+  expect(hasText('Bản dịch thứ hai.')).toBe(false);
+
+  await click(root, 'reader.mode.notes');
+  await click(root, 'reader.font');
+  await click(root, 'reader.focus.enter');
+  expect(findNative(root, 'reader.mode.notes')).toHaveLength(0);
+  expect(findNative(root, 'reader.translation.edit')).toHaveLength(0);
+  expect(findNative(root, 'reader.next')).toHaveLength(0);
+  expect(hasText('Bản dịch thứ nhất.')).toBe(true);
+  await click(root, 'reader.focus.exit');
+  expect(
+    findNative(root, 'reader.mode.notes')[0].props.accessibilityState,
+  ).toMatchObject({ selected: true });
+  await click(root, 'reader.audio.material.open');
+  expect(findNative(root, 'reader.audio.material.cached')).toHaveLength(1);
+  expect(findNative(root, 'reader.audio.material.generate')).toHaveLength(1);
+  expect(mockRequest).not.toHaveBeenCalled();
+});
+
+test('đổi từ đang chọn bỏ qua phản hồi giải nghĩa từ lựa chọn cũ', async () => {
+  const root = await render(<App />);
+  await openReader(root);
+  await click(root, 'reader.controls.toggle');
+  await click(root, 'reader.select');
+  await click(root, 'reader.annotation.word.2');
+  let finishPrevious!: (response: string) => void;
+  mockRequest.mockImplementationOnce(
+    () =>
+      new Promise(resolve => {
+        finishPrevious = resolve;
+      }),
+  );
+  await click(root, 'reader.annotation.explainKeyword');
+  expect(mockRequest).toHaveBeenCalledTimes(1);
+  await click(root, 'reader.annotation.word.8');
+  await act(async () =>
+    finishPrevious(wire({ normalizedForm: 'habit', meaning: 'thói quen' })),
+  );
+  expect(findNative(root, 'reader.annotation.keywordPreview')).toHaveLength(0);
+
+  mockRequest.mockResolvedValueOnce(
+    wire({ normalizedForm: 'takes', meaning: 'cần' }),
+  );
+  await click(root, 'reader.annotation.explainKeyword');
+  expect(
+    findNative(root, 'reader.annotation.keywordMeaning')[0].props.children,
+  ).toBe('cần');
+});
+
 test('luyện Việt → Anh từ bản dịch đã lưu, giữ bài nộp khi Gemini lỗi và thử lại cùng bài', async () => {
   const root = await render(<App />);
   await openReader(root);
+  await click(root, 'reader.controls.toggle');
+  await click(root, 'reader.practice.open');
   await click(root, 'reader.practice.translation');
   expect(findNative(root, 'translation.prompt')[0].props.children).toBe(
     'A habit takes time.',
@@ -240,4 +327,62 @@ test('gợi ý nghĩa Gemini trong form từ giữ bản nhập khi lỗi, chỉ
       )
     ).rows,
   ).toEqual([{ meaning: 'Thói quen hằng ngày' }]);
+});
+
+test('dịch nhanh 1 chạm bằng Gemini, ẩn/hiện bản dịch và chỉ chọn dịch từng keyword để lưu', async () => {
+  const root = await render(<App />);
+  const library = findByRole(root, 'tab').find(
+    tab => tab.props.accessibilityLabel === translate('library.title'),
+  )!;
+  await press(library);
+  await click(root, 'library.button.add');
+  await enter(root, 'library.editor.input.title', 'Dịch nhanh');
+  await enter(
+    root,
+    'library.editor.input.source',
+    'Consistency builds skill. Practice daily.',
+  );
+  await click(root, 'library.editor.save');
+  await click(root, 'library.preview.read');
+
+  // In Original mode, translation starts hidden; 1-tap quick AI translate saves & reveals only that sentence.
+  mockRequest.mockResolvedValueOnce(
+    wire({ translatedText: 'Sự kiên trì tạo nên kỹ năng.' }),
+  );
+  await click(root, 'reader.translation.quick');
+  expect(findNative(root, 'reader.translation.current')[0].props.children).toBe(
+    'Sự kiên trì tạo nên kỹ năng.',
+  );
+
+  // Toggle hide / show translation immediately.
+  await click(root, 'reader.translation.toggle');
+  expect(findNative(root, 'reader.translation.current')).toHaveLength(0);
+  await click(root, 'reader.translation.toggle');
+  expect(findNative(root, 'reader.translation.current')[0].props.children).toBe(
+    'Sự kiên trì tạo nên kỹ năng.',
+  );
+
+  // Translate only a single keyword ("Consistency") and save to Vocabulary in 1 tap.
+  await click(root, 'reader.select');
+  await click(root, 'reader.annotation.word.0');
+  mockRequest.mockResolvedValueOnce(
+    wire({
+      normalizedForm: 'consistency',
+      meaning: 'sự kiên trì',
+      phonetic: '/kənˈsɪs.tən.si/',
+      partOfSpeech: 'noun',
+    }),
+  );
+  await click(root, 'reader.annotation.explainKeyword');
+  expect(
+    findNative(root, 'reader.annotation.keywordMeaning')[0].props.children,
+  ).toBe('sự kiên trì');
+  await click(root, 'reader.annotation.quickSaveKeyword');
+  expect(
+    (
+      await mockConnection.database.execute(
+        "SELECT meaning FROM vocabulary_senses WHERE meaning = 'sự kiên trì'",
+      )
+    ).rows,
+  ).toEqual([{ meaning: 'sự kiên trì' }]);
 });

@@ -1,7 +1,9 @@
 package com.gstudy
 
 import android.Manifest
+import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
@@ -15,9 +17,11 @@ import android.os.HandlerThread
 import android.os.SystemClock
 import android.util.AtomicFile
 import android.util.Base64
+import com.facebook.react.bridge.ActivityEventListener
 import com.facebook.react.bridge.LifecycleEventListener
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.security.MessageDigest
 import java.util.UUID
@@ -25,7 +29,7 @@ import java.util.concurrent.Executors
 import org.json.JSONObject
 
 class GStudyMediaModule(private val context: ReactApplicationContext) :
-  NativeGStudyMediaSpec(context), LifecycleEventListener {
+  NativeGStudyMediaSpec(context), LifecycleEventListener, ActivityEventListener {
   private val directory = File(context.noBackupFilesDir, "reference-audio")
   private val recordingDirectory = File(context.noBackupFilesDir, "recordings")
   private val io = Executors.newSingleThreadExecutor()
@@ -49,6 +53,8 @@ class GStudyMediaModule(private val context: ReactApplicationContext) :
     val startedAt: Long, var recorder: MediaRecorder?,
   )
   private var capture: Capture? = null
+  private var pendingExport: Pair<Promise, ByteArray>? = null
+  private var pendingImport: Promise? = null
   private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
     if (change < 0) playback.post {
       cancelCapture()
@@ -66,13 +72,18 @@ class GStudyMediaModule(private val context: ReactApplicationContext) :
 
   init {
     context.addLifecycleEventListener(this)
+    context.addActivityEventListener(this)
   }
 
   private companion object {
     const val MAX_BYTES = 3 * 1024 * 1024
     const val RECORDING_MAX_BYTES = 2 * 1024 * 1024
+    const val BACKUP_MAX_BYTES = 100 * 1024 * 1024
     const val RECORDING_LIMIT = 60_000
+    const val EXPORT_BACKUP_REQUEST = 4101
+    const val PICK_BACKUP_REQUEST = 4102
     val filePattern = Regex("[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}")
+    val backupFilenamePattern = Regex("[a-zA-Z0-9._-]{1,120}\\.zip")
   }
 
   private fun file(id: String): File {
@@ -430,6 +441,35 @@ class GStudyMediaModule(private val context: ReactApplicationContext) :
     }
   }
 
+  override fun readRecording(fileId: String, length: Double, expectedChecksum: String, promise: Promise) {
+    io.execute {
+      try {
+        val stored = recordingFile(fileId)
+        if (!stored.isFile) {
+          promise.reject("missing", "Recording file is missing")
+          return@execute
+        }
+        check(length in 1.0..RECORDING_MAX_BYTES.toDouble() && stored.length().toDouble() == length)
+        // Read at most the declared cap even if a file changes during the read.
+        val bytes = stored.inputStream().use { input ->
+          val output = ByteArrayOutputStream()
+          val buffer = ByteArray(8192)
+          while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            check(count <= RECORDING_MAX_BYTES - output.size())
+            output.write(buffer, 0, count)
+          }
+          output.toByteArray()
+        }
+        check(bytes.size.toDouble() == length && checksum(bytes) == expectedChecksum)
+        promise.resolve(Base64.encodeToString(bytes, Base64.NO_WRAP))
+      } catch (_: Exception) {
+        promise.reject("storage", "Recording file could not be read")
+      }
+    }
+  }
+
   override fun removeRecording(fileId: String, promise: Promise) {
     io.execute {
       try {
@@ -442,12 +482,185 @@ class GStudyMediaModule(private val context: ReactApplicationContext) :
     }
   }
 
+  override fun readAudio(
+    kind: String, fileId: String, length: Double, expectedChecksum: String, promise: Promise,
+  ) {
+    io.execute {
+      try {
+        val recorded = when (kind) {
+          "recording" -> true
+          "reference" -> false
+          else -> throw IllegalArgumentException("Unsupported audio kind")
+        }
+        val cap = if (recorded) RECORDING_MAX_BYTES else MAX_BYTES
+        val min = if (recorded) 1 else 44
+        val stored = if (recorded) recordingFile(fileId) else file(fileId)
+        if (!stored.isFile) {
+          promise.reject("missing", "Audio file is missing")
+          return@execute
+        }
+        check(length in min.toDouble()..cap.toDouble() && stored.length().toDouble() == length)
+        val bytes = stored.inputStream().use { input ->
+          val output = ByteArrayOutputStream()
+          val buffer = ByteArray(8192)
+          while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            check(count <= cap - output.size())
+            output.write(buffer, 0, count)
+          }
+          output.toByteArray()
+        }
+        check(bytes.size.toDouble() == length && checksum(bytes) == expectedChecksum)
+        promise.resolve(Base64.encodeToString(bytes, Base64.NO_WRAP))
+      } catch (_: Exception) {
+        promise.reject("storage", "Audio file could not be read")
+      }
+    }
+  }
+
+  override fun writeAudio(kind: String, fileId: String, base64: String, promise: Promise) {
+    io.execute {
+      try {
+        val recorded = when (kind) {
+          "recording" -> true
+          "reference" -> false
+          else -> throw IllegalArgumentException("Unsupported audio kind")
+        }
+        val cap = if (recorded) RECORDING_MAX_BYTES else MAX_BYTES
+        val min = if (recorded) 1 else 44
+        val targetDir = if (recorded) recordingDirectory else directory
+        val targetFile = if (recorded) recordingFile(fileId) else file(fileId)
+        require(base64.length <= ((cap + 2) / 3) * 4 + 4)
+        val bytes = Base64.decode(base64, Base64.DEFAULT)
+        require(bytes.size in min..cap)
+        check(targetDir.isDirectory || targetDir.mkdirs())
+        val stored = AtomicFile(targetFile)
+        val stream = stored.startWrite()
+        try {
+          stream.write(bytes)
+          stored.finishWrite(stream)
+        } catch (error: Exception) {
+          stored.failWrite(stream)
+          throw error
+        }
+        check(stored.baseFile.length() == bytes.size.toLong())
+        promise.resolve(null)
+      } catch (_: Exception) {
+        promise.reject("storage", "Audio file could not be written")
+      }
+    }
+  }
+
+  override fun exportBackupFile(filename: String, base64: String, promise: Promise) {
+    if (!backupFilenamePattern.matches(filename) || pendingExport != null || pendingImport != null) {
+      promise.reject("unavailable", "Backup export is unavailable")
+      return
+    }
+    val activity = context.currentActivity
+    if (activity == null) {
+      promise.reject("unavailable", "Activity is unavailable")
+      return
+    }
+    try {
+      val bytes = Base64.decode(base64, Base64.DEFAULT)
+      require(bytes.size in 1..BACKUP_MAX_BYTES)
+      pendingExport = promise to bytes
+      val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+        addCategory(Intent.CATEGORY_OPENABLE)
+        type = "application/zip"
+        putExtra(Intent.EXTRA_TITLE, filename)
+      }
+      activity.startActivityForResult(intent, EXPORT_BACKUP_REQUEST)
+    } catch (_: Exception) {
+      pendingExport = null
+      promise.reject("storage", "Backup archive could not be prepared")
+    }
+  }
+
+  override fun pickBackupFile(promise: Promise) {
+    if (pendingExport != null || pendingImport != null) {
+      promise.reject("unavailable", "Backup import is unavailable")
+      return
+    }
+    val activity = context.currentActivity
+    if (activity == null) {
+      promise.reject("unavailable", "Activity is unavailable")
+      return
+    }
+    try {
+      pendingImport = promise
+      val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+        addCategory(Intent.CATEGORY_OPENABLE)
+        type = "application/zip"
+        putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/zip", "application/octet-stream"))
+      }
+      activity.startActivityForResult(intent, PICK_BACKUP_REQUEST)
+    } catch (_: Exception) {
+      pendingImport = null
+      promise.reject("unavailable", "Backup picker could not be opened")
+    }
+  }
+
+  override fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int, data: Intent?) {
+    if (requestCode == EXPORT_BACKUP_REQUEST) {
+      val active = pendingExport ?: return
+      pendingExport = null
+      val (promise, bytes) = active
+      val uri = data?.data
+      if (resultCode != Activity.RESULT_OK || uri == null) {
+        promise.resolve(false)
+        return
+      }
+      io.execute {
+        try {
+          context.contentResolver.openOutputStream(uri)?.use { stream ->
+            stream.write(bytes)
+            stream.flush()
+          } ?: throw IllegalStateException("Output stream unavailable")
+          promise.resolve(true)
+        } catch (_: Exception) {
+          promise.reject("storage", "Backup archive could not be saved")
+        }
+      }
+    } else if (requestCode == PICK_BACKUP_REQUEST) {
+      val promise = pendingImport ?: return
+      pendingImport = null
+      val uri = data?.data
+      if (resultCode != Activity.RESULT_OK || uri == null) {
+        promise.resolve(null)
+        return
+      }
+      io.execute {
+        try {
+          val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+            val output = ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            while (true) {
+              val count = input.read(buffer)
+              if (count < 0) break
+              check(count <= BACKUP_MAX_BYTES - output.size())
+              output.write(buffer, 0, count)
+            }
+            output.toByteArray()
+          } ?: throw IllegalStateException("Input stream unavailable")
+          promise.resolve(Base64.encodeToString(bytes, Base64.NO_WRAP))
+        } catch (_: Exception) {
+          promise.reject("storage", "Backup archive could not be read")
+        }
+      }
+    }
+  }
+
+  override fun onNewIntent(intent: Intent) = Unit
+
   override fun onHostResume() { playback.post { foreground = true } }
   override fun onHostPause() { playback.post { foreground = false; cancelCapture(); releasePlayer() } }
   override fun onHostDestroy() { onHostPause() }
 
   override fun invalidate() {
     context.removeLifecycleEventListener(this)
+    context.removeActivityEventListener(this)
     playback.post { cancelCapture(); releasePlayer(); thread.quitSafely() }
     io.shutdown()
     super.invalidate()

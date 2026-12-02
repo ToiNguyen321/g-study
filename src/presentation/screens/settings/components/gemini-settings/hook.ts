@@ -20,7 +20,8 @@ type Operation = 'save' | 'test' | 'remove';
 
 export function useGeminiSettingsViewModel() {
   const { profile } = useLocalWorkspace();
-  const [key, setKey] = useState('');
+  const [key, setKeyState] = useState('');
+  const [showKey, setShowKey] = useState(false);
   const [configured, setConfigured] = useState<boolean>();
   const [busy, setBusy] = useState<Operation>();
   const [error, setError] = useState<TranslationKey>();
@@ -61,7 +62,7 @@ export function useGeminiSettingsViewModel() {
       return () => {
         focused = false;
         running.current?.controller.abort();
-        setKey('');
+        setKeyState('');
       };
     }, []),
   );
@@ -111,7 +112,7 @@ export function useGeminiSettingsViewModel() {
           errors[result.error.code] ?? 'settings.gemini.error.unavailable',
         );
       } else {
-        setKey('');
+        setKeyState('');
         setConfigured(operation === 'save');
       }
     }
@@ -131,5 +132,20 @@ export function useGeminiSettingsViewModel() {
     running.current = { controller, done };
   }
 
-  return { busy, configured, error, key, run, setKey, translation };
+  function setKey(next: string) {
+    setKeyState(next);
+    setError(undefined);
+  }
+
+  return {
+    busy,
+    configured,
+    error,
+    key,
+    run,
+    setKey,
+    showKey,
+    toggleShowKey: () => setShowKey(value => !value),
+    translation,
+  };
 }

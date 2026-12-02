@@ -11,4 +11,7 @@ export const styles = StyleSheet.create(({ colors, typography }) => ({
   action: { color: colors.action.primary },
   success: { color: colors.status.success },
   error: { color: colors.status.error },
+  alignLeft: { textAlign: 'left' },
+  alignCenter: { textAlign: 'center' },
+  alignRight: { textAlign: 'right' },
 }));

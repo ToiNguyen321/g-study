@@ -12,3 +12,11 @@ Nhu cầu: đọc, chọn chữ, lưu nghĩa/ghi chú không rời ngữ cảnh.
 - F02-A3: lưu từ mở F03 kèm từ, context, range; hủy không tạo bản ghi.
 - F02-A4: song ngữ hiện bản dịch hiện tại đã lưu; offline/thiếu AI có phương án thủ công.
 - F02-A5: version cũ chặn mutation và refresh reader; xử lý item archive/thiếu.
+
+## Chọn chữ để ghi chú
+
+Khi mở bảng chọn chữ, chưa có chữ nào được chọn. Ở chế độ Một từ, chạm một từ để chọn hoặc thay thế từ đang chọn. Ở chế độ Cụm từ, chạm hai đầu của cụm theo thứ tự bất kỳ. App lấy cả phần văn bản ở giữa từ câu gốc. Chọn cả câu là một thao tác riêng. Bảng chỉ cho lưu ghi chú, tô màu, giải nghĩa hoặc thêm từ vựng khi đã chọn xong.
+
+## Chế độ đọc
+
+Reader mặc định chỉ hiện bản gốc. Có thể hiện bản dịch đã lưu cho câu đang đọc, cho câu có ghi chú cá nhân hoặc cho tất cả câu trong phiên bản hiện tại. Nút hiện/ẩn bản dịch cho phép điều chỉnh riêng câu đang đọc. Mở tùy chọn đọc để bật Đọc tập trung, ẩn thanh công cụ và nút chuyển câu trong khi giữ bản dịch, chú thích và thao tác chạm vào câu. Nút hình mắt trên tiêu đề khôi phục công cụ. Chế độ hiện bản dịch và Đọc tập trung áp dụng trong phiên mở Reader.

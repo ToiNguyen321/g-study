@@ -83,8 +83,17 @@ export function TranslationEditor({
                   {model.suggestion.output.translatedText}
                 </Text>
                 <Button
+                  t18n="translation.applyAndSave"
+                  onPress={model.applyAndSave}
+                  loading={model.saving}
+                  disabled={model.ai.loading}
+                  testID="translation.editor.applyAndSave"
+                />
+                <Button
                   t18n="studyAi.apply"
+                  variant="outline"
                   onPress={model.apply}
+                  disabled={model.saving}
                   testID="translation.editor.apply"
                 />
                 <Button

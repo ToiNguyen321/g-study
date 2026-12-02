@@ -7,7 +7,7 @@ import type { Spec } from '@/specs/NativeGStudyGemini';
 
 import App from '../App';
 import { openTestDatabase } from '../test-utils/open-test-database';
-import { findByRole, findNative, press, render } from '../test-utils/render';
+import { findNative, press, render } from '../test-utils/render';
 
 const mockConnection = openTestDatabase();
 
@@ -72,8 +72,7 @@ afterAll(() => mockConnection.close());
 
 test('chủ động kiểm tra và lưu key, dịch câu mẫu bằng key đã lưu, thay rồi xóa key', async () => {
   const root = await render(<App />);
-  const [home, , , settings] = findByRole(root, 'tab');
-  await press(settings);
+  await press(findNative(root, 'home.settings')[0]);
   const input = () =>
     root
       .findAllByType(TextInput)
@@ -124,8 +123,8 @@ test('chủ động kiểm tra và lưu key, dịch câu mẫu bằng key đã l
         node.props.children === translate('settings.gemini.error.unauthorized'),
     ),
   ).toHaveLength(1);
-  await press(home);
-  await press(settings);
+  await press(findNative(root, 'settings.header.back')[0]);
+  await press(findNative(root, 'home.settings')[0]);
   expect(input().props.value).toBe('');
 
   mockSaveKey.mockImplementationOnce(async () => {
@@ -195,4 +194,43 @@ test('service giữ yêu cầu xác nhận trước khi gửi dữ liệu thật
     }),
   ).toMatchObject({ error: { code: 'consentRequired' } });
   expect(mockRequest).not.toHaveBeenCalled();
+});
+
+test('làm sạch key dán vào, chấp nhận key AQ. chứa dấu chấm, xử lý part thought và fallback model khi 404', async () => {
+  const signal = new AbortController().signal;
+  mockRequest.mockResolvedValueOnce(wire(404)).mockResolvedValueOnce(
+    JSON.stringify({
+      status: 200,
+      body: JSON.stringify({
+        candidates: [
+          {
+            finishReason: 'STOP',
+            content: {
+              parts: [
+                { thought: true, text: 'thinking' },
+                { text: '```json\n{"translatedText":"Xin chào."}\n```' },
+              ],
+            },
+          },
+        ],
+      }),
+    }),
+  );
+
+  const pasted = ' " \u200Bsynthetic_key_example\n " ';
+  expect(await personalGemini.save(pasted, signal)).toEqual({
+    kind: 'right',
+    value: undefined,
+  });
+  expect(mockSaveKey).toHaveBeenCalledWith(candidateKey);
+  expect(mockRequest.mock.calls[0][1]).toBe('gemini-3.5-flash-lite');
+  expect(mockRequest.mock.calls[1][1]).toBe('gemini-2.5-flash-lite');
+
+  const aqKey = 'AQ.synthetic_dot_key_example_123456';
+  mockRequest.mockResolvedValueOnce(wire(200, { translatedText: 'Chào.' }));
+  expect(await personalGemini.save(aqKey, signal)).toEqual({
+    kind: 'right',
+    value: undefined,
+  });
+  expect(mockSaveKey).toHaveBeenCalledWith(aqKey);
 });

@@ -8,11 +8,16 @@ import type {
 export interface RecordingStore {
   read(
     location: ReaderLocation,
-  ): Promise<RecordingResult<RecordingAsset | null>>;
+  ): Promise<
+    RecordingResult<
+      (RecordingAsset & { mode: 'listenRepeat' | 'readAloud' }) | null
+    >
+  >;
   replace(
     location: ReaderLocation,
     expectedId: string | null,
     asset: RecordingAsset,
+    mode: 'listenRepeat' | 'readAloud',
   ): Promise<RecordingResult<string | null>>;
 }
 

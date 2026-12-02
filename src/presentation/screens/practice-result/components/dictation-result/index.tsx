@@ -1,15 +1,20 @@
+import { useNavigation } from '@react-navigation/native';
+
 import type { DictationEdit } from '@/domain/entities/dictation/dictation';
 import type { TranslationKey } from '@/locales/i18n';
 import { Block } from '@/presentation/components/block';
 import { Button } from '@/presentation/components/button';
 import { Card } from '@/presentation/components/card';
 import { ErrorState } from '@/presentation/components/error-state';
+import { FeedbackCard } from '@/presentation/components/feedback-card';
 import { Header } from '@/presentation/components/header';
 import { Loading } from '@/presentation/components/loading';
 import { SampleAudioPlayer } from '@/presentation/components/sample-audio-player';
 import { ScreenWrapper } from '@/presentation/components/screen-wrapper';
 import { Text } from '@/presentation/components/text';
+import { useAttemptMistakes } from '@/presentation/hooks/use-attempt-mistakes';
 import { dictationErrorKeys } from '@/presentation/utils/dictation-error';
+import { mistakeErrorKey } from '@/presentation/utils/mistake-error';
 
 import { useDictationResult } from './hook';
 
@@ -19,14 +24,10 @@ const editLabels = {
   replacement: 'listening.edit.replacement',
 } satisfies Record<DictationEdit['kind'], TranslationKey>;
 
-function editText(edit: DictationEdit) {
-  if (edit.kind === 'missing') return edit.expected;
-  if (edit.kind === 'extra') return edit.actual;
-  return `${edit.actual} → ${edit.expected}`;
-}
-
 export function DictationResultContent({ attemptId }: { attemptId: string }) {
   const model = useDictationResult(attemptId);
+  const mistakes = useAttemptMistakes(attemptId);
+  const navigation = useNavigation();
   const snapshot = model.snapshot;
   return (
     <>
@@ -82,17 +83,59 @@ export function DictationResultContent({ attemptId }: { attemptId: string }) {
               </Block>
             </Card>
             <Text t18n="listening.differences" variant="sectionTitle" />
+            {mistakes.saveError && (
+              <Text
+                t18n={mistakeErrorKey(mistakes.saveError)}
+                tone="error"
+                accessibilityRole="alert"
+              />
+            )}
             {snapshot.value.assessment.edits.length === 0 ? (
               <Text t18n="listening.exactMatch" tone="secondary" />
             ) : (
-              model.edits.map((edit, index) => (
-                <Card key={index} testID={`listening.result.edit.${edit.kind}`}>
-                  <Block gap="xs">
-                    <Text t18n={editLabels[edit.kind]} variant="label" />
-                    <Text>{editText(edit)}</Text>
-                  </Block>
-                </Card>
-              ))
+              <>
+                {model.edits.map((edit, index) => {
+                  const errorIndex = model.editOffset + index;
+                  const assessmentId = snapshot.value.assessment.id;
+                  return (
+                    <Card
+                      key={errorIndex}
+                      testID={`listening.result.edit.${edit.kind}`}
+                    >
+                      <FeedbackCard
+                        errorTypeKey={editLabels[edit.kind]}
+                        original={
+                          edit.kind === 'missing' ? undefined : edit.actual
+                        }
+                        originalLabelKey={
+                          edit.kind === 'missing'
+                            ? undefined
+                            : 'mistakes.original'
+                        }
+                        correction={
+                          edit.kind === 'extra' ? undefined : edit.expected
+                        }
+                        correctionLabelKey={
+                          edit.kind === 'extra'
+                            ? undefined
+                            : 'mistakes.correction'
+                        }
+                        saved={mistakes.isSaved(assessmentId, errorIndex)}
+                        saving={mistakes.isSaving(assessmentId, errorIndex)}
+                        disabled={mistakes.saving}
+                        onSave={() => mistakes.save(assessmentId, errorIndex)}
+                        saveTestID={`listening.edit.save.${errorIndex}`}
+                      />
+                    </Card>
+                  );
+                })}
+                <Button
+                  t18n="mistakes.open"
+                  variant="ghost"
+                  onPress={() => navigation.navigate('Mistakes')}
+                  testID="practice.mistakes.open"
+                />
+              </>
             )}
             {(model.canPreviousEdits || model.canNextEdits) && (
               <Block gap="xs">

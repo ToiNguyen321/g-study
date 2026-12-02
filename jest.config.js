@@ -5,6 +5,6 @@ module.exports = {
     '^@/(.*)$': '<rootDir>/src/$1',
   },
   transformIgnorePatterns: [
-    'node_modules/(?!((jest-)?react-native|@react-native(?:-community)?|@react-navigation|react-native-safe-area-context|react-native-screens)/)',
+    'node_modules/(?!((jest-)?react-native|@react-native(?:-community)?|@react-navigation|react-native-safe-area-context|react-native-screens|react-native-svg|@fortawesome)/)',
   ],
 };

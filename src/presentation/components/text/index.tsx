@@ -19,27 +19,48 @@ type Tone =
   | 'success'
   | 'error';
 
+type TextAlign = 'left' | 'center' | 'right';
+
 type TextProps = Pick<
   NativeTextProps,
-  'accessibilityRole' | 'accessibilityLiveRegion' | 'testID'
+  | 'accessibilityRole'
+  | 'accessibilityLiveRegion'
+  | 'ellipsizeMode'
+  | 'numberOfLines'
+  | 'testID'
 > & {
   variant?: Typography;
   tone?: Tone;
+  align?: TextAlign;
 } & (
     | { t18n: TranslationKey; children?: never }
     | { children: ReactNode; t18n?: never }
   );
 
+const alignStyles = {
+  left: styles.alignLeft,
+  center: styles.alignCenter,
+  right: styles.alignRight,
+} as const;
+
 /** Renders a translated key or dynamic children, using body and primary tokens by default. */
 export function Text({
   variant = 'body',
   tone = 'primary',
+  align,
   t18n,
   children,
   ...nativeProps
 }: TextProps) {
   return (
-    <NativeText {...nativeProps} style={[styles[variant], styles[tone]]}>
+    <NativeText
+      {...nativeProps}
+      style={[
+        styles[variant],
+        styles[tone],
+        align ? alignStyles[align] : undefined,
+      ]}
+    >
       {t18n === undefined ? children : translate(t18n)}
     </NativeText>
   );

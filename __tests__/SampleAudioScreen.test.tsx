@@ -16,7 +16,7 @@ import { wavFixture } from '../test-utils/wav-fixture';
 const mockConnection = openTestDatabase();
 const mockRequest = jest.fn();
 const mockStop = jest.fn(async (_session: string) => {});
-const mockFileId = '00000000-0000-4000-8000-000000000007';
+let mockNextFile = 7;
 let mockPlayer: PlayerSnapshot;
 
 jest.mock('@/infrastructure/storage/open-local-database', () => ({
@@ -32,7 +32,10 @@ jest.mock('@/specs/NativeGStudyGemini', () => ({
 jest.mock('@/specs/NativeGStudyMedia', () => ({
   put: async (base64: string) =>
     JSON.stringify({
-      fileId: mockFileId,
+      fileId: `00000000-0000-4000-8000-${String(mockNextFile++).padStart(
+        12,
+        '0',
+      )}`,
       checksum: mockCreateHash('sha256')
         .update(Buffer.from(base64, 'base64'))
         .digest('hex'),
@@ -78,7 +81,7 @@ async function enter(root: ReactTestInstance, id: string, value: string) {
 }
 
 test('Reader chỉ tạo audio khi yêu cầu, phát cache và dừng khi đổi câu', async () => {
-  mockRequest.mockResolvedValueOnce(
+  mockRequest.mockResolvedValue(
     JSON.stringify({
       status: 200,
       body: JSON.stringify({
@@ -132,6 +135,7 @@ test('Reader chỉ tạo audio khi yêu cầu, phát cache và dừng khi đổi
   expect(mockStop).toHaveBeenCalledTimes(1);
   await click(root, 'reader.previous');
   expect(findNative(root, 'sampleAudio.playPause')).toHaveLength(1);
+  await click(root, 'reader.practice.open');
   await click(root, 'reader.practice.listening');
   const listening = findNative(root, 'listening.screen.root')[0];
   await click(listening, 'sampleAudio.playPause');
@@ -140,4 +144,26 @@ test('Reader chỉ tạo audio khi yêu cầu, phát cache và dừng khi đổi
   expect(findNative(listening, 'sampleAudio.generate')).toHaveLength(1);
   expect(mockStop).toHaveBeenCalledTimes(3);
   expect(mockRequest).toHaveBeenCalledTimes(1);
+  await click(listening, 'listening.previous');
+  await click(listening, 'sampleAudio.voice.options');
+  expect(findNative(listening, 'sampleAudio.voice.Aoede')).toHaveLength(1);
+  await click(listening, 'sampleAudio.voice.Puck');
+  expect(findNative(listening, 'sampleAudio.generate')).toHaveLength(1);
+  expect(mockRequest).toHaveBeenCalledTimes(1);
+  expect(
+    (
+      await mockConnection.database.execute(
+        'SELECT preferred_voice FROM language_profiles',
+      )
+    ).rows,
+  ).toEqual([{ preferred_voice: 'Puck' }]);
+  await click(listening, 'sampleAudio.generate');
+  expect(mockRequest).toHaveBeenCalledTimes(2);
+  expect(
+    JSON.parse(mockRequest.mock.calls[1][2]).generationConfig.speechConfig
+      .voiceConfig.prebuiltVoiceConfig.voiceName,
+  ).toBe('Puck');
+  await click(listening, 'sampleAudio.voice.Kore');
+  expect(findNative(listening, 'sampleAudio.playPause')).toHaveLength(1);
+  expect(mockRequest).toHaveBeenCalledTimes(2);
 });

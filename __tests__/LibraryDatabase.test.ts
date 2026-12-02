@@ -76,7 +76,7 @@ test('nâng schema từ T01, giữ hồ sơ và tìm được dữ liệu Unicod
         },
       });
       expect((await database.execute('PRAGMA user_version')).rows).toEqual([
-        { user_version: 11 },
+        { user_version: 14 },
       ]);
       expect(value(await library.list({ archived: false, query: '' }))).toEqual(
         [],
@@ -301,6 +301,49 @@ test('lưu trữ và khôi phục qua bộ lọc, giữ lịch sử và sắp x�
     value(await library.setArchived(archived, false));
     expect(await list(false)).toEqual([first.id, second.id]);
     expect(await list(true)).toEqual([]);
+  } finally {
+    close();
+  }
+});
+
+test('xóa tài liệu đã lưu trữ giữ bài luyện đã nộp và chặn ghi từ bản cũ', async () => {
+  const { database, close } = openTestDatabase();
+  try {
+    const { app, scope, library } = await start(database);
+    const material = value(await library.save(draft, null));
+    const segment = value(await app.reader(scope).read(material.id))
+      .segments[0];
+    const dictation = app.dictation(scope, 'en');
+    const attempt = value(
+      await dictation.open({
+        materialId: material.id,
+        segmentId: segment.id,
+        contentVersion: material.contentVersion,
+      }),
+    );
+    const submitted = value(
+      await dictation.submit(attempt, 'Dr. Smith paid 3.14.', false),
+    );
+    const archived = value(await library.setArchived(material, true));
+
+    expect(await library.remove(material)).toMatchObject({
+      kind: 'left',
+      error: { code: 'conflict' },
+    });
+    value(await library.remove(archived));
+    expect(value(await library.list({ archived: true, query: '' }))).toEqual(
+      [],
+    );
+    expect(await app.reader(scope).read(material.id)).toMatchObject({
+      kind: 'left',
+      error: { code: 'notFound' },
+    });
+    expect(
+      value(await dictation.readResult(submitted.id)).attempt.referenceText,
+    ).toBe(segment.text);
+    expect((await database.execute('PRAGMA foreign_key_check')).rows).toEqual(
+      [],
+    );
   } finally {
     close();
   }

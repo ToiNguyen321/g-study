@@ -1,4 +1,8 @@
 import type { SqliteRow } from '@/data/datasources/local/sqlite/database';
+import {
+  defaultHighlightColor,
+  isHighlightColor,
+} from '@/domain/entities/reader/reader';
 import type {
   Annotation,
   ReaderSegment,
@@ -40,5 +44,6 @@ export function mapAnnotation(row: SqliteRow): Annotation {
     revision: readerInteger(row, 'revision'),
     kind,
     note: row.note === null ? null : readerText(row, 'note'),
+    color: isHighlightColor(row.color) ? row.color : defaultHighlightColor,
   };
 }

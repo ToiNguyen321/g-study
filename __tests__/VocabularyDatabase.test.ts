@@ -426,17 +426,11 @@ test('migration 5 giữ dữ liệu Reader và rollback nếu schema bị xung �
     if (typeof legacySegment?.id !== 'string')
       throw new Error('Missing legacy segment.');
 
-    const annotation = value(
-      await reader.addAnnotation({
-        materialId: material.id,
-        contentVersion: 1,
-        segmentId: legacySegment.id,
-        start: 0,
-        end: 4,
-        text: 'Keep',
-        kind: 'note',
-        note: 'Preserve this annotation',
-      }),
+    await database.execute(
+      `INSERT INTO annotations
+       (owner_id, material_id, content_version, segment_id, start_offset, end_offset, selected_text, kind, note, created_at, updated_at)
+       VALUES (?, ?, 1, ?, 0, 4, 'Keep', 'note', 'Preserve this annotation', ?, ?)`,
+      [scope.ownerId, material.id, legacySegment.id, timestamp, timestamp],
     );
     await database.execute('CREATE TABLE review_cards (legacy TEXT)');
     await database.execute('INSERT INTO review_cards VALUES (?)', ['keep']);
@@ -464,10 +458,20 @@ test('migration 5 giữ dữ liệu Reader và rollback nếu schema bị xung �
     await database.execute('DROP TABLE review_cards');
     await migrateLocalDatabase(database);
     expect((await database.execute('PRAGMA user_version')).rows).toEqual([
-      { user_version: 11 },
+      { user_version: 14 },
     ]);
-    expect(value(await reader.read(material.id)).annotations).toEqual([
-      annotation,
+    expect(value(await reader.read(material.id)).annotations).toMatchObject([
+      {
+        materialId: material.id,
+        contentVersion: 1,
+        segmentId: legacySegment.id,
+        start: 0,
+        end: 4,
+        text: 'Keep',
+        kind: 'note',
+        note: 'Preserve this annotation',
+        color: 'yellow',
+      },
     ]);
   } finally {
     close();
