@@ -58,7 +58,13 @@ export function useLibraryViewModel() {
   }
 
   function editMaterial(original: Material | null) {
-    showEditor({ library, original, onSaved: refresh, onRead: openReader });
+    showEditor({
+      library,
+      original,
+      onSaved: refresh,
+      onRead: openReader,
+      onStudy: materialId => navigation.navigate('Review', { materialId }),
+    });
   }
 
   async function run(action: () => Promise<void>) {

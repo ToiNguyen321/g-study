@@ -26,6 +26,41 @@ async function enter(root: ReactTestInstance, id: string, text: string) {
   await act(async () => input.props.onChangeText(text));
 }
 
+test('tô màu một từ bằng một thao tác và lưu đúng ngữ cảnh của bài', async () => {
+  const root = await render(<App />);
+  const library = findByRole(root, 'tab').find(
+    tab => tab.props.accessibilityLabel === translate('library.title'),
+  );
+  if (!library) throw new Error('Expected Library tab.');
+  await press(library);
+  await press(findNative(root, 'library.button.add')[0]);
+  await enter(root, 'library.editor.input.title', 'Highlight autosave');
+  await enter(root, 'library.editor.input.source', 'Harbor harbor.');
+  await press(findNative(root, 'library.editor.save')[0]);
+  await press(findNative(root, 'library.preview.read')[0]);
+  await press(findNative(root, 'reader.select')[0]);
+  await press(findNative(root, 'reader.annotation.word.7')[0]);
+  const [highlight] = findNative(root, 'reader.annotation.highlight');
+  expect(highlight.props.accessibilityLabel).toBe(
+    translate('reader.annotation.highlightAndSave'),
+  );
+  await press(highlight);
+  expect(findNative(root, 'reader.annotation.sheet')).toHaveLength(0);
+  expect(
+    (
+      await mockConnection.database.execute(
+        `SELECT occurrence.selected_text, occurrence.start_offset, material.title
+       FROM vocabulary_occurrences occurrence
+       JOIN materials material ON material.id = occurrence.material_id
+       WHERE material.title = ?`,
+        ['Highlight autosave'],
+      )
+    ).rows,
+  ).toEqual([
+    { selected_text: 'harbor', start_offset: 7, title: 'Highlight autosave' },
+  ]);
+});
+
 test('mở Reader từ preview, chọn từ thứ hai và giữ tiến độ khi quay lại', async () => {
   const root = await render(<App />);
   const library = findByRole(root, 'tab').find(
@@ -46,7 +81,7 @@ test('mở Reader từ preview, chọn từ thứ hai và giữ tiến độ khi
     `${translate('reader.sentence')} 1/2`,
   );
   expect(
-    findNative(root, 'reader.next')[0].props.accessibilityState.disabled,
+    findNative(root, 'reader.previous')[0].props.accessibilityState.disabled,
   ).toBe(true);
   const scrollToIndexSpy = jest.spyOn(FlatList.prototype, 'scrollToIndex');
   const scrollToOffsetSpy = jest.spyOn(FlatList.prototype, 'scrollToOffset');
@@ -70,7 +105,6 @@ test('mở Reader từ preview, chọn từ thứ hai và giữ tiến độ khi
   await press(findNative(root, 'reader.next')[0]);
   scrollToIndexSpy.mockRestore();
   scrollToOffsetSpy.mockRestore();
-  await press(findNative(root, 'reader.controls.toggle')[0]);
   expect(
     findNative(root, 'reader.next')[0].props.accessibilityState.disabled,
   ).toBe(true);
@@ -96,11 +130,12 @@ test('mở Reader từ preview, chọn từ thứ hai và giữ tiến độ khi
   expect(
     (
       await mockConnection.database.execute(
-        'SELECT start_offset, end_offset, selected_text FROM annotations',
+        "SELECT start_offset, end_offset, selected_text FROM annotations WHERE note = 'second token'",
       )
     ).rows,
   ).toEqual([{ start_offset: 6, end_offset: 8, selected_text: 'go' }]);
 
+  await press(findNative(root, 'reader.sentenceTools.open')[0]);
   await press(findNative(root, 'reader.annotation.open')[0]);
   await enter(root, 'reader.annotation.note', 'draft');
   await act(async () => root.findByType(Modal).props.onRequestClose());
@@ -119,6 +154,7 @@ test('mở Reader từ preview, chọn từ thứ hai và giữ tiến độ khi
   expect(findNative(root, 'reader.progress')[0].props.children).toBe(
     `${translate('reader.sentence')} 2/2`,
   );
+  await press(findNative(root, 'reader.sentenceTools.open')[0]);
   expect(
     findNative(root, 'reader.annotation.open')[0].props.accessibilityLabel,
   ).toContain('second token');
@@ -126,6 +162,7 @@ test('mở Reader từ preview, chọn từ thứ hai và giữ tiến độ khi
   await press(findNative(root, 'reader.annotation.open')[0]);
   await press(findNative(root, 'reader.annotation.delete')[0]);
   await press(findNative(root, 'reader.annotation.confirm')[0]);
+  await press(findNative(root, 'reader.sentenceTools.open')[0]);
   expect(findNative(root, 'reader.annotation.open')).toHaveLength(0);
 });
 
@@ -165,6 +202,7 @@ test('chọn cụm, đổi cỡ chữ và cập nhật Reader khi sửa văn b�
     findNative(root, 'reader.annotation.word.6')[0].props.accessibilityState
       .selected,
   ).toBe(true);
+  await press(findNative(root, 'reader.annotation.word.11')[0]);
   await press(findNative(root, 'reader.annotation.word.0')[0]);
   expect(
     findNative(root, 'reader.annotation.word.0')[0].props.accessibilityState
@@ -177,45 +215,34 @@ test('chọn cụm, đổi cỡ chữ và cập nhật Reader khi sửa văn b�
   expect(
     findNative(root, 'reader.annotation.selectedText')[0].props.children,
   ).toBe('beta gamma');
-  await press(findNative(root, 'reader.annotation.word.6')[0]);
+  await press(findNative(root, 'reader.annotation.word.11')[0]);
   expect(
     findNative(root, 'reader.annotation.selectedText')[0].props.children,
   ).toBe('beta');
-  await press(findNative(root, 'reader.annotation.word.11')[0]);
-  expect(
-    findNative(root, 'reader.annotation.selectedText')[0].props.children,
-  ).toBe('gamma');
   await press(findNative(root, 'reader.annotation.word.6')[0]);
-  await press(findNative(root, 'reader.annotation.word.11')[0]);
-  expect(
-    findNative(root, 'reader.annotation.selectedText')[0].props.children,
-  ).toBe('beta gamma');
+  expect(findNative(root, 'reader.annotation.selectedText')).toHaveLength(0);
   expect(
     findNative(root, 'reader.annotation.highlight')[0].props.accessibilityState
       .disabled,
   ).toBe(true);
-  await press(findNative(root, 'reader.annotation.word.6')[0]);
-  expect(
-    findNative(root, 'reader.annotation.selectedText')[0].props.children,
-  ).toBe('beta gamma');
   await press(findNative(root, 'reader.annotation.word.0')[0]);
-  await press(findNative(root, 'reader.annotation.word.0')[0]);
-  expect(
-    findNative(root, 'reader.annotation.save')[0].props.accessibilityState
-      .disabled,
-  ).toBe(true);
   await press(findNative(root, 'reader.annotation.word.6')[0]);
   expect(
     findNative(root, 'reader.annotation.selectedText')[0].props.children,
   ).toBe('Alpha beta');
   await press(findNative(root, 'reader.annotation.color.pink')[0]);
   await press(findNative(root, 'reader.annotation.highlight')[0]);
+  await press(findNative(root, 'reader.sentenceTools.open')[0]);
   expect(findNative(root, 'reader.annotation.open')).toHaveLength(1);
   await press(findNative(root, 'reader.quickHighlight.green')[0]);
   expect(
     (
       await mockConnection.database.execute(
-        "SELECT selected_text, color FROM annotations WHERE kind = 'highlight' ORDER BY start_offset, end_offset",
+        `SELECT selected_text, color FROM annotations
+         WHERE kind = 'highlight' AND material_id = (
+           SELECT id FROM materials WHERE title IN ('Version test', 'Version updated')
+         )
+         ORDER BY start_offset, end_offset`,
       )
     ).rows,
   ).toEqual([
@@ -261,6 +288,7 @@ test('chọn cụm, đổi cỡ chữ và cập nhật Reader khi sửa văn b�
     ).rows,
   ).toEqual([{ reading_line_spacing: 'wide' }]);
 
+  await press(findNative(root, 'reader.controls.toggle')[0]);
   await press(findNative(root, 'reader.edit')[0]);
   await enter(root, 'library.editor.input.title', 'Version updated');
   await enter(
@@ -274,11 +302,16 @@ test('chọn cụm, đổi cỡ chữ và cập nhật Reader khi sửa văn b�
   expect(findNative(root, 'reader.progress')[0].props.children).toBe(
     `${translate('reader.sentence')} 1/2`,
   );
+  await press(findNative(root, 'reader.sentenceTools.open')[0]);
   expect(findNative(root, 'reader.annotation.open')).toHaveLength(0);
   expect(
     (
       await mockConnection.database.execute(
-        "SELECT selected_text, color FROM annotations WHERE kind = 'highlight' ORDER BY start_offset, end_offset",
+        `SELECT selected_text, color FROM annotations
+         WHERE kind = 'highlight' AND material_id = (
+           SELECT id FROM materials WHERE title IN ('Version test', 'Version updated')
+         )
+         ORDER BY start_offset, end_offset`,
       )
     ).rows,
   ).toEqual([

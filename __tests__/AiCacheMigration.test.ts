@@ -10,6 +10,7 @@ import { englishLanguageProcessor } from '@/domain/services/english-language-pro
 import { createVocabulary } from '@/domain/use-cases/vocabulary/vocabulary';
 
 import { openTestDatabase } from '../test-utils/open-test-database';
+import { seedLegacyWorkspace } from '../test-utils/seed-legacy-workspace';
 
 test('nâng schema 5 giữ dữ liệu học và cấu hình AI mặc định tắt', async () => {
   const { database, close } = openTestDatabase();
@@ -30,13 +31,10 @@ test('nâng schema 5 giữ dữ liệu học và cấu hình AI mặc định t�
     });
 
     const local = createSqliteLocalProfileRepository(database, now);
-    const workspace = await local.initialize();
-    if (workspace.kind === 'left') {
-      throw workspace.error.cause;
-    }
+    const workspace = await seedLegacyWorkspace(database, now);
     const scope = {
-      ownerId: workspace.value.profile.id,
-      languageProfileId: workspace.value.languageProfile.id,
+      ownerId: workspace.profile.id,
+      languageProfileId: workspace.languageProfile.id,
     };
     const vocabulary = createVocabulary(
       createSqliteVocabularyRepository(database, scope, 'vi', now),
@@ -69,7 +67,7 @@ test('nâng schema 5 giữ dữ liệu học và cấu hình AI mặc định t�
     await database.execute('DROP TABLE ai_cache');
     await migrateLocalDatabase(database);
     expect((await database.execute('PRAGMA user_version')).rows).toEqual([
-      { user_version: 14 },
+      { user_version: 17 },
     ]);
     expect(
       (await database.execute('SELECT cache_key FROM ai_cache')).rows,
@@ -77,10 +75,17 @@ test('nâng schema 5 giữ dữ liệu học và cấu hình AI mặc định t�
     expect(
       (await database.execute('SELECT id FROM active_review_cards')).rows,
     ).toHaveLength(1);
-    expect(await local.initialize()).toEqual(workspace);
-    expect(workspace.value.settings).toMatchObject({
-      providerConfigId: null,
-      aiEnabled: false,
+    expect(await local.initialize()).toMatchObject({
+      kind: 'right',
+      value: {
+        ...workspace,
+        settings: {
+          ...workspace.settings,
+          providerConfigId: null,
+          aiEnabled: false,
+          autoSaveHighlightedVocabulary: true,
+        },
+      },
     });
   } finally {
     close();

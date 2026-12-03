@@ -1,19 +1,24 @@
+import { useState } from 'react';
+import { useNavigation, usePreventRemove } from '@react-navigation/native';
 import type { StaticScreenProps } from '@react-navigation/native';
-import { Pressable, ScrollView, View } from 'react-native';
-
 import {
-  reviewRatings,
-  type ReviewCard,
-  type ReviewRating,
-} from '@/domain/entities/review/review';
-import { translate, type TranslationKey } from '@/locales/i18n';
+  Animated,
+  FlatList,
+  Pressable,
+  ScrollView,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+
+import { reviewRatings } from '@/domain/entities/review/review';
+import type { ReviewRating } from '@/domain/entities/review/review';
+import { studyFilters } from '@/domain/entities/review/study';
+import { translate } from '@/locales/i18n';
+import type { TranslationKey } from '@/locales/i18n';
 import { Block } from '@/presentation/components/block';
 import { Button } from '@/presentation/components/button';
 import { Card } from '@/presentation/components/card';
-import { EmptyState } from '@/presentation/components/empty-state';
-import { ErrorState } from '@/presentation/components/error-state';
 import { Header } from '@/presentation/components/header';
-import { Icon } from '@/presentation/components/icon';
 import { IconButton } from '@/presentation/components/icon-button';
 import { Loading } from '@/presentation/components/loading';
 import { useOverlays } from '@/presentation/components/overlay-host/hook';
@@ -21,103 +26,67 @@ import { ScreenWrapper } from '@/presentation/components/screen-wrapper';
 import { Text } from '@/presentation/components/text';
 import { reviewErrorKey } from '@/presentation/utils/review-error';
 
-import {
-  DeckPickerPopup,
-  type DeckPickerTab,
-} from './components/deck-picker-popup';
+import { DeckPickerPopup } from './components/deck-picker-popup';
 import { ReviewStatsPanel } from './components/review-stats-panel';
-import { useReviewViewModel } from './hook';
+import { reviewMotion, useReviewViewModel } from './hook';
 import { styles } from './styles';
 
 type ReviewRoute = StaticScreenProps<
-  { materialId?: string; tag?: string } | undefined
+  | {
+      materialId?: string;
+      tag?: string;
+      vocabularyId?: string;
+      senseId?: string;
+    }
+  | undefined
 >;
 
-const ratingLabels: Record<ReviewRating, TranslationKey> = {
+const ratingLabels = {
   again: 'review.rating.again',
   hard: 'review.rating.hard',
   good: 'review.rating.good',
   easy: 'review.rating.easy',
+} satisfies Record<ReviewRating, TranslationKey>;
+
+const ratingStyles = {
+  again: styles.ratingButtonAgain,
+  hard: styles.ratingButtonHard,
+  good: styles.ratingButtonGood,
+  easy: styles.ratingButtonEasy,
 };
-
-const cardTypeLabels: Record<ReviewCard['type'], TranslationKey> = {
-  word: 'vocabulary.type.word',
-  phrase: 'vocabulary.type.phrase',
-  idiom: 'vocabulary.type.idiom',
-};
-
-function formatIntervalPreview(interval: {
-  unit: 'minutes' | 'days';
-  count: number;
-}) {
-  const unitLabel = translate(
-    interval.unit === 'minutes'
-      ? 'review.interval.minutes'
-      : 'review.interval.days',
-  );
-  return `${interval.count} ${unitLabel}`;
-}
-
-function ratingButtonVariantStyle(rating: ReviewRating) {
-  switch (rating) {
-    case 'again':
-      return styles.ratingButtonAgain;
-    case 'hard':
-      return styles.ratingButtonHard;
-    case 'good':
-      return styles.ratingButtonGood;
-    case 'easy':
-      return styles.ratingButtonEasy;
-  }
-}
-
-function ratingTone(rating: ReviewRating) {
-  switch (rating) {
-    case 'again':
-      return 'error' as const;
-    case 'hard':
-      return 'primary' as const;
-    case 'good':
-      return 'onSelected' as const;
-    case 'easy':
-      return 'success' as const;
-  }
-}
 
 export function ReviewScreen({ route }: ReviewRoute) {
-  const model = useReviewViewModel(route.params?.materialId, route.params?.tag);
+  const { materialId, tag, vocabularyId, senseId } = route.params ?? {};
+  const model = useReviewViewModel(materialId, tag, vocabularyId, senseId);
+  const navigation = useNavigation();
   const { showPopup } = useOverlays();
-  const deckTitle = model.selectedDeckLabel ?? translate('review.deck.all');
-  const progressPercent =
-    model.total > 0
-      ? Math.round((model.completedCount / model.total) * 100)
-      : 0;
+  const { width } = useWindowDimensions();
+  const [showOptions, setShowOptions] = useState(false);
+  const { state, attempt, config, preview, saving } = model;
+  const inSession = state !== null && state.session.status !== 'ended';
+  const card = attempt?.card;
+  const title =
+    model.title ??
+    translate(vocabularyId ? 'review.study.singleWord' : 'review.deck.all');
 
-  function openDeckPicker(initialTab?: DeckPickerTab) {
-    const defaultTab: DeckPickerTab =
-      initialTab ??
-      (model.deckScope.kind === 'material'
-        ? 'material'
-        : model.deckScope.kind === 'topic'
-        ? 'topic'
-        : 'all');
+  function openDecks() {
     showPopup(
       ({ dismiss }) => (
         <DeckPickerPopup
           decks={model.decks}
           currentScope={model.deckScope}
-          initialTab={defaultTab}
+          initialTab={model.deckScope.kind}
           onSelectAll={() => {
+            model.selectScope({ kind: 'all' });
             dismiss();
-            model.selectAllDecks();
           }}
-          onSelectMaterial={materialId => {
+          onSelectMaterial={id => {
+            model.selectScope({ kind: 'material', materialId: id });
             dismiss();
-            model.selectMaterial(materialId);
           }}
-          onSelectTopic={tag => {
+          onSelectTopic={value => {
+            model.selectScope({ kind: 'topic', tag: value });
             dismiss();
-            model.selectTopic(tag);
           }}
         />
       ),
@@ -125,663 +94,780 @@ export function ReviewScreen({ route }: ReviewRoute) {
     );
   }
 
-  const deckHeaderAction = (
-    <IconButton
-      icon="bookOpen"
-      labelKey="review.deck.choose"
-      onPress={() => openDeckPicker()}
-      testID="review.deck.open"
+  function confirmLeave(exit: () => void) {
+    if (!inSession || !state) {
+      exit();
+      return;
+    }
+    if (saving) return;
+    showPopup(
+      ({ dismiss }) => (
+        <Block gap="sm">
+          <Button t18n="review.study.continue" onPress={dismiss} />
+          <Button
+            t18n="review.study.pause"
+            variant="outline"
+            onPress={() => {
+              dismiss();
+              model.pauseAndExit(exit);
+            }}
+          />
+          <Button
+            t18n="review.finishEarly"
+            variant="ghost"
+            onPress={() => {
+              dismiss();
+              model.end(state.session.id);
+            }}
+          />
+        </Block>
+      ),
+      { titleKey: 'review.study.leave' },
+    );
+  }
+
+  usePreventRemove(inSession, ({ data }) => {
+    confirmLeave(() => navigation.dispatch(data.action));
+  });
+
+  function confirmEnd(id: string) {
+    showPopup(
+      ({ dismiss }) => (
+        <Block gap="sm">
+          <Text t18n="review.study.endConfirm" />
+          <Button
+            t18n="review.finishEarly"
+            variant="destructive"
+            onPress={() => {
+              dismiss();
+              model.end(id, false);
+            }}
+          />
+        </Block>
+      ),
+      { titleKey: 'review.finishEarly' },
+    );
+  }
+
+  function openWordList() {
+    if (!preview?.entries.length) return;
+    showPopup(
+      ({ dismiss }) => (
+        <FlatList
+          style={styles.deckPopupList}
+          data={preview.entries}
+          keyExtractor={item => item.id}
+          renderItem={({ item }) => (
+            <Pressable
+              accessibilityRole="button"
+              style={styles.deckItemButton}
+              onPress={() => {
+                dismiss();
+                navigation.navigate('WordDetail', {
+                  vocabularyId: item.vocabularyId,
+                });
+              }}
+            >
+              <View style={styles.deckItemTitleWrap}>
+                <Text variant="label">{item.term}</Text>
+                {item.meaning ? (
+                  <Text tone="secondary">{item.meaning}</Text>
+                ) : (
+                  <Text t18n="vocabulary.noMeaning" tone="secondary" />
+                )}
+              </View>
+            </Pressable>
+          )}
+        />
+      ),
+      { titleKey: 'review.study.viewWords' },
+    );
+  }
+
+  const header = (
+    <Header
+      title={title}
+      onBack={model.goBack}
+      testID="review.header"
+      rightAction={
+        inSession ? (
+          <IconButton
+            icon="more"
+            labelKey="review.study.leave"
+            onPress={model.goBack}
+            disabled={saving}
+          />
+        ) : (
+          <View style={styles.headerActions}>
+            <IconButton
+              icon="progress"
+              labelKey="review.mode.stats"
+              onPress={() => model.setStatsVisible(!model.statsVisible)}
+            />
+            {!materialId && !vocabularyId && !state && (
+              <IconButton
+                icon="bookOpen"
+                labelKey="review.deck.choose"
+                onPress={openDecks}
+                testID="review.deck.open"
+              />
+            )}
+          </View>
+        )
+      }
     />
   );
-  const studyHeaderActions = (
-    <View style={styles.headerActions}>
-      <IconButton
-        icon="progress"
-        labelKey="review.mode.stats"
-        onPress={() => model.setScreenMode('stats')}
-        testID="review.mode.stats"
+  const error = model.error && (
+    <View>
+      <Text
+        t18n={reviewErrorKey(model.error)}
+        accessibilityRole="alert"
+        tone="error"
+        testID="review.rateError"
       />
-      {deckHeaderAction}
+      {state &&
+        inSession &&
+        (model.error.code === 'conflict' ||
+          model.error.code === 'notFound') && (
+          <Button
+            t18n="common.retry"
+            variant="ghost"
+            disabled={saving}
+            onPress={() => model.resume(state.session.id)}
+          />
+        )}
+      {!card && (
+        <Button t18n="common.retry" variant="ghost" onPress={model.retry} />
+      )}
     </View>
   );
+  const available = preview?.eligible ?? 0;
+  const mode = state?.session.mode ?? config.mode;
 
-  const modeAndScopeBar = (
-    <View style={styles.subHeaderWrap}>
-      <View style={styles.modeSegmented}>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => model.setScreenMode('study')}
-          style={[
-            styles.modeTab,
-            model.screenMode === 'study' && styles.modeTabActive,
-          ]}
-          testID="review.mode.study"
-        >
-          <Icon
-            name="flashcard"
-            size="xs"
-            tone={model.screenMode === 'study' ? 'action' : 'secondary'}
-          />
-          <Text
-            t18n="review.mode.study"
-            variant="label"
-            tone={model.screenMode === 'study' ? 'action' : 'secondary'}
-          />
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => model.setScreenMode('stats')}
-          style={[
-            styles.modeTab,
-            model.screenMode === 'stats' && styles.modeTabActive,
-          ]}
-          testID="review.mode.stats"
-        >
-          <Icon
-            name="progress"
-            size="xs"
-            tone={model.screenMode === 'stats' ? 'action' : 'secondary'}
-          />
-          <Text
-            t18n="review.mode.stats"
-            variant="label"
-            tone={model.screenMode === 'stats' ? 'action' : 'secondary'}
-          />
-        </Pressable>
-      </View>
-
-      <View style={styles.scopeChipsRow}>
-        <Pressable
-          accessibilityRole="button"
-          onPress={model.selectAllDecks}
-          style={[
-            styles.scopeChip,
-            model.deckScope.kind === 'all' && styles.scopeChipActive,
-          ]}
-          testID="review.scope.all"
-        >
-          <Text
-            t18n="review.deck.allTab"
-            variant="caption"
-            tone={model.deckScope.kind === 'all' ? 'onSelected' : 'secondary'}
-          />
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => openDeckPicker('material')}
-          style={[
-            styles.scopeChip,
-            model.deckScope.kind === 'material' && styles.scopeChipActive,
-          ]}
-          testID="review.scope.material"
-        >
-          <Text
-            t18n="review.deck.byMaterial"
-            variant="caption"
-            tone={
-              model.deckScope.kind === 'material' ? 'onSelected' : 'secondary'
-            }
-          />
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => openDeckPicker('topic')}
-          style={[
-            styles.scopeChip,
-            model.deckScope.kind === 'topic' && styles.scopeChipActive,
-          ]}
-          testID="review.scope.topic"
-        >
-          <Text
-            t18n="review.deck.byTopic"
-            variant="caption"
-            tone={model.deckScope.kind === 'topic' ? 'onSelected' : 'secondary'}
-          />
-        </Pressable>
-      </View>
-    </View>
-  );
-
-  const statsStrip = (
-    <View style={styles.statsStrip}>
-      <View style={styles.statColumn} testID="review.stats.learning">
-        <View style={styles.statLabelRow}>
-          <View style={[styles.statDot, styles.statDotLearning]} />
-          <Text
-            t18n="review.stats.learning"
-            variant="caption"
-            tone="secondary"
-          />
-        </View>
-        <Text variant="sectionTitle">{String(model.stats.learningCount)}</Text>
-      </View>
-      <View style={styles.statDivider} />
-      <View style={styles.statColumn} testID="review.stats.due">
-        <View style={styles.statLabelRow}>
-          <View style={[styles.statDot, styles.statDotDue]} />
-          <Text t18n="review.stats.due" variant="caption" tone="secondary" />
-        </View>
-        <Text variant="sectionTitle">{String(model.stats.dueCount)}</Text>
-      </View>
-      <View style={styles.statDivider} />
-      <View style={styles.statColumn} testID="review.stats.mastered">
-        <View style={styles.statLabelRow}>
-          <View style={[styles.statDot, styles.statDotMastered]} />
-          <Text
-            t18n="review.stats.mastered"
-            variant="caption"
-            tone="secondary"
-          />
-        </View>
-        <Text variant="sectionTitle">{String(model.stats.masteredCount)}</Text>
-      </View>
-    </View>
-  );
-
-  if (model.loading) {
+  if (model.statsVisible && model.stats) {
     return (
-      <View style={styles.screen}>
-        <Header
-          title={deckTitle}
-          onBack={model.goBack}
-          rightAction={deckHeaderAction}
-          testID="review.header"
-        />
-        {modeAndScopeBar}
-        <ScreenWrapper safeAreaEdges={['bottom', 'left', 'right']}>
-          <Loading testID="review.loading" />
-        </ScreenWrapper>
-      </View>
-    );
-  }
-
-  if (model.loadError) {
-    return (
-      <View style={styles.screen}>
-        <Header
-          title={deckTitle}
-          onBack={model.goBack}
-          rightAction={deckHeaderAction}
-          testID="review.header"
-        />
-        {modeAndScopeBar}
-        <ScreenWrapper safeAreaEdges={['bottom', 'left', 'right']}>
-          <ErrorState
-            titleKey={reviewErrorKey(model.loadError)}
-            onRetry={model.retry}
-            retryTestID="review.retry"
-            testID="review.loadError"
-          />
-        </ScreenWrapper>
-      </View>
-    );
-  }
-
-  if (model.screenMode === 'stats') {
-    return (
-      <View style={styles.screen}>
-        <Header
-          title={deckTitle}
-          onBack={model.goBack}
-          rightAction={deckHeaderAction}
-          testID="review.header"
-        />
-        {modeAndScopeBar}
-        <ScreenWrapper safeAreaEdges={['bottom', 'left', 'right']} scroll>
+      <>
+        {header}
+        <ScreenWrapper scroll safeAreaEdges={['bottom', 'left', 'right']}>
           <ReviewStatsPanel
             stats={model.stats}
             curvePoints={model.curvePoints}
-            onStartStudy={() => model.setScreenMode('study')}
+            onStartStudy={() => model.setStatsVisible(false)}
           />
         </ScreenWrapper>
-      </View>
+      </>
     );
   }
 
-  if (model.total === 0) {
+  if (!state) {
     return (
-      <View style={styles.screen}>
-        <Header
-          title={deckTitle}
-          onBack={model.goBack}
-          rightAction={deckHeaderAction}
-          testID="review.header"
-        />
-        {modeAndScopeBar}
-        <ScreenWrapper safeAreaEdges={['bottom', 'left', 'right']} scroll>
-          <Block gap="lg">
-            {statsStrip}
-            <EmptyState
-              titleKey="review.empty"
-              descriptionKey="review.emptyDescription"
-              action={{
-                labelKey:
-                  model.deckScope.kind === 'all'
-                    ? 'review.backToVocabulary'
-                    : 'review.deck.all',
-                onPress:
-                  model.deckScope.kind === 'all'
-                    ? model.goBack
-                    : model.selectAllDecks,
-                testID:
-                  model.deckScope.kind === 'all'
-                    ? 'review.empty.back'
-                    : 'review.empty.allDecks',
-              }}
-              testID="review.empty"
-            />
-          </Block>
-        </ScreenWrapper>
-      </View>
-    );
-  }
-
-  if (model.completed || !model.currentCard) {
-    return (
-      <View style={styles.screen}>
-        <Header
-          title={deckTitle}
-          onBack={model.goBack}
-          rightAction={deckHeaderAction}
-          testID="review.header"
-        />
-        {modeAndScopeBar}
-        <ScreenWrapper safeAreaEdges={['bottom', 'left', 'right']} scroll>
-          <Block gap="lg">
-            {statsStrip}
-            <Card testID="review.complete">
-              <Block gap="md">
-                <Text
-                  t18n="review.completeTitle"
-                  variant="heading"
-                  accessibilityRole="header"
-                />
-                <View style={styles.statsMetricsGrid}>
-                  <View style={styles.statsMetricTile}>
-                    <Text
-                      t18n="review.completeCount"
-                      variant="caption"
-                      tone="secondary"
+      <>
+        {header}
+        <ScreenWrapper scroll safeAreaEdges={['bottom', 'left', 'right']}>
+          <Block gap="md">
+            {error}
+            {model.loading && <Loading testID="review.loading" />}
+            {model.unfinished && (
+              <Card>
+                <Block gap="xs">
+                  <Text t18n="review.study.unfinished" variant="cardTitle" />
+                  <Text>
+                    {model.unfinished.reviewed +
+                      '/' +
+                      model.unfinished.totals +
+                      ' ' +
+                      translate('review.cardCount')}
+                  </Text>
+                  {((!materialId && !vocabularyId) ||
+                    (materialId &&
+                      model.unfinished.session.materialId === materialId) ||
+                    (vocabularyId &&
+                      model.unfinished.session.vocabularyId === vocabularyId &&
+                      model.unfinished.session.senseId === senseId)) && (
+                    <Button
+                      t18n="review.study.continue"
+                      onPress={() => model.resume(model.unfinished!.session.id)}
+                      loading={saving}
+                      testID="review.resume"
                     />
-                    <Text variant="display" testID="review.complete.count">
-                      {String(model.completedCount)}
-                    </Text>
-                  </View>
-                  <View style={styles.statsMetricTile}>
-                    <Text
-                      t18n="review.sessionAccuracy"
-                      variant="caption"
-                      tone="secondary"
-                    />
-                    <Text variant="display" tone="success">
-                      {`${model.sessionAccuracyPercent}%`}
-                    </Text>
-                  </View>
-                </View>
-
-                <View style={styles.historyRow}>
-                  {reviewRatings.map(rating => (
-                    <View key={rating} style={styles.historyPill}>
-                      <Text
-                        t18n={ratingLabels[rating]}
-                        variant="caption"
-                        tone={ratingTone(rating)}
-                      />
-                      <Text variant="label">
-                        {String(model.sessionRatings[rating])}
-                      </Text>
-                    </View>
-                  ))}
-                </View>
-
-                <Block gap="sm">
+                  )}
                   <Button
-                    t18n="review.mode.stats"
-                    variant="outline"
-                    icon={<Icon name="progress" size="sm" tone="action" />}
-                    onPress={() => model.setScreenMode('stats')}
-                    testID="review.complete.viewStats"
-                  />
-                  <Button
-                    t18n="review.finish"
-                    onPress={model.finish}
-                    testID="review.finish"
+                    t18n="review.finishEarly"
+                    variant="ghost"
+                    disabled={saving}
+                    onPress={() => confirmEnd(model.unfinished!.session.id)}
                   />
                 </Block>
+              </Card>
+            )}
+            <Card>
+              <Block gap="sm">
+                <Text t18n="review.study.setup" variant="sectionTitle" />
+                <Text
+                  tone="secondary"
+                  t18n={
+                    config.mode === 'practice'
+                      ? 'review.study.practice'
+                      : 'review.study.scheduled'
+                  }
+                />
+                <Button
+                  t18n="review.study.start"
+                  loading={saving}
+                  disabled={!available || !!model.unfinished || model.loading}
+                  onPress={model.start}
+                  testID="review.start"
+                />
+                <Button
+                  t18n="review.study.options"
+                  variant="ghost"
+                  selected={showOptions}
+                  onPress={() => setShowOptions(value => !value)}
+                  testID="review.setup.options"
+                />
+                {showOptions && (
+                  <>
+                    <View style={styles.setupOptions}>
+                      {(['scheduled', 'practice'] as const).map(option => (
+                        <Button
+                          key={option}
+                          t18n={('review.study.' + option) as TranslationKey}
+                          selected={config.mode === option}
+                          variant={
+                            config.mode === option ? 'secondary' : 'outline'
+                          }
+                          onPress={() =>
+                            model.changeConfig({
+                              ...config,
+                              mode: option,
+                              filter:
+                                option === 'practice' ? 'all' : 'due_and_new',
+                            })
+                          }
+                          testID={'review.mode.' + option}
+                        />
+                      ))}
+                    </View>
+                    {config.mode === 'scheduled' && (
+                      <Text
+                        t18n="review.study.legacy"
+                        variant="caption"
+                        tone="secondary"
+                      />
+                    )}
+                    <View style={styles.setupOptions}>
+                      {(
+                        ['targetToExplanation', 'explanationToTarget'] as const
+                      ).map(direction => (
+                        <Button
+                          key={direction}
+                          t18n={
+                            direction === 'targetToExplanation'
+                              ? 'review.study.recognition'
+                              : 'review.study.production'
+                          }
+                          selected={config.direction === direction}
+                          variant={
+                            config.direction === direction
+                              ? 'secondary'
+                              : 'outline'
+                          }
+                          onPress={() =>
+                            model.changeConfig({ ...config, direction })
+                          }
+                          testID={'review.direction.' + direction}
+                        />
+                      ))}
+                      {(['quick', 'verified'] as const).map(reveal => (
+                        <Button
+                          key={reveal}
+                          t18n={('review.study.' + reveal) as TranslationKey}
+                          selected={config.reveal === reveal}
+                          variant={
+                            config.reveal === reveal ? 'secondary' : 'outline'
+                          }
+                          onPress={() =>
+                            model.changeConfig({ ...config, reveal })
+                          }
+                          testID={'review.revealPolicy.' + reveal}
+                        />
+                      ))}
+                    </View>
+                    <Text t18n="review.study.filter" variant="label" />
+                    <View style={styles.setupOptions}>
+                      {studyFilters
+                        .filter(
+                          filter =>
+                            config.mode === 'practice' || filter !== 'all',
+                        )
+                        .map(filter => (
+                          <Button
+                            key={filter}
+                            t18n={
+                              ('review.study.filter.' +
+                                filter) as TranslationKey
+                            }
+                            selected={config.filter === filter}
+                            variant={
+                              config.filter === filter ? 'secondary' : 'outline'
+                            }
+                            onPress={() =>
+                              model.changeConfig({ ...config, filter })
+                            }
+                          />
+                        ))}
+                    </View>
+                    {config.mode === 'practice' && (
+                      <Button
+                        t18n="review.study.shuffle"
+                        variant={config.shuffle ? 'secondary' : 'outline'}
+                        selected={config.shuffle}
+                        onPress={() =>
+                          model.changeConfig({
+                            ...config,
+                            shuffle: !config.shuffle,
+                          })
+                        }
+                      />
+                    )}
+                    <Text t18n="review.study.limit" variant="label" />
+                    <View style={styles.setupOptions}>
+                      {[5, 10, 20, null].map(limit => (
+                        <Button
+                          key={limit ?? 'all'}
+                          text={
+                            limit === null
+                              ? translate('review.study.unlimited')
+                              : String(limit)
+                          }
+                          selected={config.limit === limit}
+                          variant={
+                            config.limit === limit ? 'secondary' : 'outline'
+                          }
+                          onPress={() =>
+                            model.changeConfig({ ...config, limit })
+                          }
+                        />
+                      ))}
+                    </View>
+                  </>
+                )}
+                {!showOptions && config.mode === 'scheduled' && (
+                  <Text
+                    t18n="review.study.legacy"
+                    variant="caption"
+                    tone="secondary"
+                  />
+                )}
+                {preview && (
+                  <Block gap="xs">
+                    <Text
+                      accessibilityLiveRegion="polite"
+                      testID="review.eligible"
+                    >
+                      {available + ' ' + translate('review.study.eligible')}
+                    </Text>
+                    {config.materialId && (
+                      <Text tone="secondary">
+                        {preview.words +
+                          ' ' +
+                          translate('review.study.words') +
+                          ' · ' +
+                          preview.senses +
+                          ' ' +
+                          translate('review.study.senses')}
+                      </Text>
+                    )}
+                    {preview.entries.length > 0 && (
+                      <Button
+                        t18n="review.study.viewWords"
+                        variant="ghost"
+                        onPress={openWordList}
+                        testID="review.reader.words"
+                      />
+                    )}
+                    {preview.missing > 0 && (
+                      <>
+                        <Text tone="secondary">
+                          {preview.missing +
+                            ' ' +
+                            translate('review.study.missing')}
+                        </Text>
+                        <Button
+                          t18n="review.backToVocabulary"
+                          variant="ghost"
+                          onPress={() =>
+                            navigation.navigate('Tabs', {
+                              screen: 'Vocabulary',
+                            })
+                          }
+                        />
+                      </>
+                    )}
+                    {config.mode === 'scheduled' && (
+                      <Text variant="caption" tone="secondary">
+                        {translate('review.study.budget') +
+                          ' ' +
+                          preview.budget}
+                      </Text>
+                    )}
+                  </Block>
+                )}
               </Block>
             </Card>
           </Block>
         </ScreenWrapper>
-      </View>
+      </>
     );
   }
 
-  const card = model.currentCard;
-  const frontVisible = !model.revealed || model.showingFront;
-  const metaParts = [card.phonetic, card.partOfSpeech].filter(Boolean);
-  const cardMemoryBadge =
-    card.repetitions === 0 && !card.lastReviewedAt
-      ? translate('review.card.new')
-      : `${translate('review.card.retention')} ~${
-          model.currentCardRetentionPercent
-        }%`;
+  if (state.session.status === 'ended' || !card) {
+    const attempts = Object.values(state.ratings).reduce(
+      (sum, count) => sum + count,
+      0,
+    );
+    return (
+      <>
+        {header}
+        <ScreenWrapper scroll safeAreaEdges={['bottom', 'left', 'right']}>
+          <Block gap="md">
+            {error}
+            <Card testID="review.complete">
+              <Block gap="md">
+                <Text
+                  t18n={
+                    state.session.status === 'ended'
+                      ? 'review.study.result'
+                      : state.waitingUntil
+                      ? 'review.study.waiting'
+                      : 'review.study.wrapUp'
+                  }
+                  variant="sectionTitle"
+                  accessibilityRole="header"
+                />
+                <Text
+                  t18n={
+                    mode === 'practice'
+                      ? 'review.study.practice'
+                      : 'review.study.scheduled'
+                  }
+                  tone="secondary"
+                />
+                <Text testID="review.complete.count">
+                  {state.reviewed +
+                    '/' +
+                    state.totals +
+                    ' ' +
+                    translate('review.cardCount')}
+                </Text>
+                <Text>
+                  {attempts +
+                    ' ' +
+                    translate('review.study.attempts') +
+                    ' · ' +
+                    state.skipped +
+                    ' ' +
+                    translate('review.study.skipped')}
+                </Text>
+                {state.waitingUntil && (
+                  <Text>
+                    {state.waitingCount +
+                      ' · ' +
+                      new Date(state.waitingUntil).toLocaleTimeString()}
+                  </Text>
+                )}
+                <View style={styles.historyRow}>
+                  {reviewRatings.map(rating => (
+                    <View key={rating} style={styles.historyPill}>
+                      <Text t18n={ratingLabels[rating]} variant="caption" />
+                      <Text>{state.ratings[rating]}</Text>
+                    </View>
+                  ))}
+                </View>
+                {inSession ? (
+                  <>
+                    <Button
+                      t18n="review.study.result"
+                      onPress={() => model.end(state.session.id)}
+                      loading={saving}
+                      testID="review.showResult"
+                    />
+                    <Button
+                      t18n="review.study.undo"
+                      variant="outline"
+                      disabled={saving || !state.undoAvailable}
+                      onPress={() => model.undo(width)}
+                      testID="review.undo"
+                    />
+                    {state.waitingUntil && (
+                      <Button
+                        t18n="review.study.pause"
+                        variant="ghost"
+                        disabled={saving}
+                        onPress={model.goBack}
+                      />
+                    )}
+                  </>
+                ) : (
+                  <>
+                    {state.forgotten > 0 && (
+                      <Button
+                        t18n="review.study.forgotten"
+                        variant="outline"
+                        loading={saving}
+                        onPress={model.practiceForgotten}
+                      />
+                    )}
+                    <Button
+                      t18n="review.finish"
+                      onPress={model.goBack}
+                      testID="review.finish"
+                    />
+                  </>
+                )}
+              </Block>
+            </Card>
+          </Block>
+        </ScreenWrapper>
+      </>
+    );
+  }
+
+  const production = card.direction === 'explanationToTarget';
+  const prompt = production ? card.meaning : card.surfaceForm;
+  const answer = production ? card.surfaceForm : card.meaning;
+  const canRate =
+    !saving && (state.session.reveal === 'quick' || model.revealed);
+  const progressWidth = model.progress.interpolate({
+    inputRange: [0, 100],
+    outputRange: ['0%', '100%'],
+    extrapolate: 'clamp',
+  });
+  const rotateY = model.angle.interpolate({
+    inputRange: [-90, 0, 90],
+    outputRange: ['-90deg', '0deg', '90deg'],
+  });
+  const rotateZ = model.slide.interpolate({
+    inputRange: [-width, 0, width],
+    outputRange: [
+      '-' + reviewMotion.tilt + 'deg',
+      '0deg',
+      reviewMotion.tilt + 'deg',
+    ],
+    extrapolate: 'clamp',
+  });
 
   return (
-    <View style={styles.screen}>
-      <Header
-        title={deckTitle}
-        onBack={model.goBack}
-        rightAction={studyHeaderActions}
-        testID="review.header"
-      />
+    <>
+      {header}
       <ScreenWrapper safeAreaEdges={['bottom', 'left', 'right']}>
         <View style={styles.studyContent}>
-          <View style={styles.deckSummary}>
-            <View style={styles.deckBar} testID="review.progress">
-              <Text variant="caption" tone="secondary">
-                {`${model.completedCount}/${model.total} ${translate(
-                  'review.cardCount',
-                )}`}
-              </Text>
-              <View style={styles.progressTrack}>
-                <View style={styles.progressFill(progressPercent)} />
-              </View>
-              <Text variant="caption" tone="action">
-                {`${model.stats.avgRetentionPercent}%`}
-              </Text>
+          {error}
+          <Text
+            t18n={
+              mode === 'practice'
+                ? 'review.study.practice'
+                : 'review.study.scheduled'
+            }
+            variant="label"
+          />
+          <View style={styles.deckBar} testID="review.progress">
+            <Text variant="caption" accessibilityLiveRegion="polite">
+              {state.reviewed +
+                '/' +
+                state.totals +
+                ' ' +
+                translate('review.cardCount')}
+            </Text>
+            <View style={styles.progressTrack}>
+              <Animated.View
+                style={[styles.progressFill(100), { width: progressWidth }]}
+              />
             </View>
-            {statsStrip}
+            {state.waitingCount > 0 && (
+              <Text variant="caption">
+                {state.waitingCount + ' ' + translate('review.study.waiting')}
+              </Text>
+            )}
           </View>
-
           <View style={styles.deckStack}>
-            {model.index + 1 < model.cards.length && (
+            {state.reviewed + state.skipped + 1 < state.totals && (
               <View style={styles.deckLayer} />
             )}
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ disabled: !frontVisible }}
-              accessibilityLabel={translate(
-                frontVisible ? 'review.flip' : 'review.flipBack',
-              )}
-              disabled={!frontVisible}
-              onPress={model.flipCard}
-              style={styles.cardPressable}
-              testID="review.card"
+            <Animated.View
+              style={[
+                styles.motionCard,
+                {
+                  opacity: model.fade,
+                  transform: [
+                    { perspective: reviewMotion.perspective },
+                    { translateX: model.slide },
+                    { scale: model.scale },
+                    { rotateY },
+                    { rotateZ },
+                  ],
+                },
+              ]}
             >
-              {frontVisible ? (
-                <View style={styles.cardFront}>
-                  <View style={styles.cardFrontTop}>
-                    <View style={styles.frontChipGroup}>
-                      <View style={styles.frontChip}>
-                        <Text
-                          t18n={cardTypeLabels[card.type]}
-                          variant="caption"
-                          tone="onPrimary"
-                        />
-                      </View>
-                      <View style={styles.frontChip}>
-                        <Text variant="caption" tone="onPrimary">
-                          {cardMemoryBadge}
-                        </Text>
-                      </View>
-                    </View>
-                    {model.isCurrentRequeued && (
-                      <View style={styles.frontChip}>
-                        <Text
-                          t18n="review.card.requeue"
-                          variant="caption"
-                          tone="onPrimary"
-                        />
-                      </View>
-                    )}
-                  </View>
-
-                  <View style={styles.cardFrontCenter}>
-                    <Text
-                      variant="display"
-                      tone="onPrimary"
-                      align="center"
-                      testID="review.card.term"
-                    >
-                      {card.surfaceForm}
-                    </Text>
-                    {metaParts.length > 0 && (
-                      <Text variant="body" tone="onPrimary" align="center">
-                        {metaParts.join(' · ')}
-                      </Text>
-                    )}
-                    {model.hintVisible && (
-                      <View style={styles.hintBox} testID="review.hint.box">
-                        <Text
-                          t18n="review.card.hint"
-                          variant="caption"
-                          tone="action"
-                          align="center"
-                        />
-                        <Text variant="bodySmall" tone="primary" align="center">
-                          {model.currentHint || translate('review.card.noHint')}
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-
-                  <View style={styles.cardFrontBottom}>
-                    <View style={styles.frontPrompt}>
-                      <Text
-                        t18n="review.prompt"
-                        variant="caption"
-                        tone="onPrimary"
-                      />
-                    </View>
-                    <View style={styles.frontActionCircle}>
-                      <Icon name="rotate" size="sm" tone="onPrimary" />
-                    </View>
-                  </View>
-                </View>
-              ) : (
-                <View style={styles.cardBack}>
-                  <View style={styles.cardBackHeader}>
-                    <View style={styles.cardBackHeaderRow}>
-                      <View style={styles.cardBackHeaderText}>
-                        <Text
-                          variant="screenTitle"
-                          tone="onPrimary"
-                          testID="review.card.term"
-                        >
-                          {card.surfaceForm}
-                        </Text>
-                        {metaParts.length > 0 && (
-                          <Text variant="bodySmall" tone="onPrimary">
-                            {metaParts.join(' · ')}
-                          </Text>
-                        )}
-                      </View>
-                      <View style={styles.frontActionCircle}>
-                        <Icon name="rotate" size="sm" tone="onPrimary" />
-                      </View>
-                    </View>
-                  </View>
-
+              <Pressable
+                accessible={model.showingFront}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  model.showingFront
+                    ? prompt + ' · ' + translate('review.flip')
+                    : undefined
+                }
+                accessibilityState={{ disabled: saving }}
+                disabled={saving}
+                onPress={model.flip}
+                style={styles.cardPressable}
+                testID="review.card"
+              >
+                {model.showingFront ? (
                   <ScrollView
-                    style={styles.cardBackScroll}
-                    contentContainerStyle={styles.cardBackBody}
-                    nestedScrollEnabled
-                    showsVerticalScrollIndicator
+                    contentContainerStyle={styles.cardFront}
+                    keyboardShouldPersistTaps="handled"
                   >
-                    <View style={styles.backSection}>
-                      <Text
-                        t18n="review.meaning"
-                        variant="caption"
-                        tone="secondary"
-                      />
-                      <Text variant="sectionTitle" testID="review.meaning">
-                        {card.meaning}
-                      </Text>
-                    </View>
-
-                    {card.definition ? (
-                      <View style={styles.backSection}>
-                        <Text
-                          t18n="review.definition"
-                          variant="caption"
-                          tone="secondary"
-                        />
-                        <Text variant="body">{card.definition}</Text>
-                      </View>
-                    ) : null}
-
-                    {card.example ? (
-                      <View style={styles.backSection}>
-                        <Text
-                          t18n="review.example"
-                          variant="caption"
-                          tone="secondary"
-                        />
-                        <Text variant="body">{card.example}</Text>
-                        {card.exampleTranslation ? (
-                          <Text variant="bodySmall" tone="secondary">
-                            {card.exampleTranslation}
-                          </Text>
-                        ) : null}
-                      </View>
-                    ) : null}
-
-                    {card.personalNote ? (
-                      <View style={styles.backSection}>
-                        <Text
-                          t18n="review.note"
-                          variant="caption"
-                          tone="secondary"
-                        />
-                        <Text variant="bodySmall">{card.personalNote}</Text>
-                      </View>
-                    ) : null}
-
-                    <View style={styles.ebbinghausBadge}>
-                      <Text
-                        t18n="review.ebbinghaus"
-                        variant="caption"
-                        tone="secondary"
-                      />
-                      <Text variant="caption" tone="secondary">
-                        {`${card.repetitions} ${translate(
-                          'review.interval.reps',
-                        )} · ${translate('review.interval.stability')} ${
-                          model.currentCardStabilityDays
-                        } ${translate('review.interval.days')}`}
-                      </Text>
-                    </View>
-                  </ScrollView>
-                </View>
-              )}
-            </Pressable>
-          </View>
-
-          <View style={styles.dockSection}>
-            {model.rateError && (
-              <ErrorState
-                titleKey={reviewErrorKey(model.rateError)}
-                testID="review.rateError"
-              />
-            )}
-
-            <Block gap="sm">
-              {!model.revealed ? (
-                <View style={styles.dockRow}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={translate('review.card.hint')}
-                    onPress={model.toggleHint}
-                    style={[
-                      styles.dockSecondaryButton,
-                      model.hintVisible && styles.dockSecondaryButtonActive,
-                    ]}
-                    testID="review.hint.toggle"
-                  >
-                    <Icon name="sparkles" size="md" tone="action" />
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={translate('review.reveal')}
-                    onPress={model.reveal}
-                    style={styles.dockRevealButton}
-                    testID="review.reveal"
-                  >
-                    <Icon name="eye" size="md" tone="onPrimary" />
                     <Text
-                      t18n="review.reveal"
-                      variant="label"
+                      t18n={
+                        production
+                          ? 'review.study.production'
+                          : 'review.study.recognition'
+                      }
                       tone="onPrimary"
+                      variant="caption"
                     />
-                  </Pressable>
-                </View>
-              ) : (
-                <View style={styles.backControlsBar}>
-                  <Button
-                    t18n={
-                      model.showingFront ? 'review.flip' : 'review.flipBack'
-                    }
-                    variant="outline"
-                    icon={<Icon name="rotate" size="sm" tone="action" />}
-                    onPress={model.flipCard}
-                    testID="review.flip"
-                  />
-                  {model.hasRequeuedCards && (
-                    <Button
-                      t18n="review.finishEarly"
-                      variant="ghost"
-                      onPress={model.endSessionEarly}
-                      testID="review.finishEarly"
-                    />
-                  )}
-                </View>
-              )}
-              <View style={styles.ratingGrid}>
-                {reviewRatings.map(rating => {
-                  const preview = model.intervalPreviews?.[rating];
-                  const intervalText = preview
-                    ? formatIntervalPreview(preview)
-                    : '';
-                  const tone = ratingTone(rating);
-                  return (
-                    <Pressable
-                      key={rating}
-                      accessibilityRole="button"
-                      accessibilityLabel={`${translate(
-                        ratingLabels[rating],
-                      )} ${intervalText}`.trim()}
-                      accessibilityState={{
-                        disabled: model.saving || !model.revealed,
-                        busy: model.saving,
-                      }}
-                      disabled={model.saving || !model.revealed}
-                      onPress={() => model.rate(rating)}
-                      style={[
-                        styles.ratingButton,
-                        ratingButtonVariantStyle(rating),
-                        (model.saving || !model.revealed) &&
-                          styles.ratingButtonDisabled,
-                      ]}
-                      testID={`review.rating.${rating}`}
-                    >
+                    <View style={styles.cardFrontCenter}>
                       <Text
-                        t18n={ratingLabels[rating]}
-                        variant="label"
-                        tone={tone}
-                      />
-                      {intervalText ? (
-                        <Text variant="caption" tone={tone}>
-                          {intervalText}
-                        </Text>
+                        variant="display"
+                        tone="onPrimary"
+                        align="center"
+                        testID="review.card.term"
+                      >
+                        {prompt}
+                      </Text>
+                      {!production && card.phonetic && (
+                        <Text tone="onPrimary">{card.phonetic}</Text>
+                      )}
+                      {model.hint && (
+                        <View style={styles.hintBox}>
+                          <Text align="center">{model.currentHint}</Text>
+                        </View>
+                      )}
+                    </View>
+                    <Text
+                      t18n="review.flip"
+                      tone="onPrimary"
+                      variant="caption"
+                    />
+                  </ScrollView>
+                ) : (
+                  <View style={styles.cardBack}>
+                    <ScrollView
+                      contentContainerStyle={styles.cardBackBody}
+                      keyboardShouldPersistTaps="handled"
+                    >
+                      <Text variant="caption" tone="secondary">
+                        {prompt}
+                      </Text>
+                      <Text variant="sectionTitle" testID="review.meaning">
+                        {answer}
+                      </Text>
+                      {card.phonetic && (
+                        <Text tone="secondary">{card.phonetic}</Text>
+                      )}
+                      {attempt?.context ?? card.example ? (
+                        <Block gap="xs">
+                          <Text variant="label" t18n="review.example" />
+                          <Text>{attempt?.context ?? card.example}</Text>
+                          {!attempt?.context && card.exampleTranslation && (
+                            <Text tone="secondary">
+                              {card.exampleTranslation}
+                            </Text>
+                          )}
+                        </Block>
                       ) : null}
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </Block>
+                      {card.definition && <Text>{card.definition}</Text>}
+                      {card.personalNote && (
+                        <Text tone="secondary">{card.personalNote}</Text>
+                      )}
+                    </ScrollView>
+                  </View>
+                )}
+              </Pressable>
+            </Animated.View>
           </View>
+          <Block gap="xs">
+            <View style={styles.ratingGrid}>
+              {reviewRatings.map(rating => {
+                const interval = model.intervalPreviews?.[rating];
+                const time = interval
+                  ? String(interval.count) +
+                    ' ' +
+                    translate(
+                      interval.unit === 'minutes'
+                        ? 'review.interval.minutes'
+                        : 'review.interval.days',
+                    )
+                  : '';
+                return (
+                  <Pressable
+                    key={rating}
+                    accessibilityRole="button"
+                    accessibilityLabel={(
+                      translate(ratingLabels[rating]) +
+                      ' ' +
+                      time
+                    ).trim()}
+                    accessibilityState={{ disabled: !canRate, busy: saving }}
+                    disabled={!canRate}
+                    onPress={() => model.rate(rating, width)}
+                    style={({ pressed }) => [
+                      styles.ratingButton,
+                      ratingStyles[rating],
+                      !canRate && styles.ratingButtonDisabled,
+                      pressed && styles.ratingPressed,
+                    ]}
+                    testID={'review.rating.' + rating}
+                  >
+                    <Text t18n={ratingLabels[rating]} variant="label" />
+                    {!!time && (
+                      <Text variant="caption" tone="secondary">
+                        {time}
+                      </Text>
+                    )}
+                  </Pressable>
+                );
+              })}
+            </View>
+            <View style={styles.setupOptions}>
+              <Button
+                t18n="review.study.undo"
+                variant="ghost"
+                disabled={saving || !state.undoAvailable}
+                onPress={() => model.undo(width)}
+                testID="review.undo"
+              />
+              {model.showingFront && (
+                <Button
+                  t18n="review.card.hint"
+                  variant="ghost"
+                  disabled={saving}
+                  onPress={() => model.setHint(!model.hint)}
+                  testID="review.hint.toggle"
+                />
+              )}
+              <Button
+                t18n={model.showingFront ? 'review.reveal' : 'review.flipBack'}
+                variant="outline"
+                disabled={saving}
+                onPress={model.flip}
+                testID={model.showingFront ? 'review.reveal' : 'review.flip'}
+              />
+            </View>
+          </Block>
         </View>
       </ScreenWrapper>
-    </View>
+    </>
   );
 }

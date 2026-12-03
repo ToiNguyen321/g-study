@@ -1,15 +1,20 @@
 import type { StaticScreenProps } from '@react-navigation/native';
 import { View } from 'react-native';
 
+import type { WordReviewSchedule } from '@/domain/entities/review/study';
 import { vocabularyStatuses } from '@/domain/entities/vocabulary/vocabulary';
 import { Block } from '@/presentation/components/block';
 import { Button } from '@/presentation/components/button';
 import { Card } from '@/presentation/components/card';
 import { ErrorState } from '@/presentation/components/error-state';
 import { Header } from '@/presentation/components/header';
+import { Icon } from '@/presentation/components/icon';
 import { Loading } from '@/presentation/components/loading';
 import { ScreenWrapper } from '@/presentation/components/screen-wrapper';
 import { Text } from '@/presentation/components/text';
+import { useOfflineClip } from '@/presentation/hooks/use-offline-clip';
+import { offlineTtsErrorKey } from '@/presentation/utils/offline-tts-error';
+import { reviewErrorKey } from '@/presentation/utils/review-error';
 import {
   vocabularyErrorKey,
   vocabularyStatusLabels,
@@ -28,6 +33,7 @@ export function WordDetailScreen({
 
 function WordDetail({ id }: { id: string }) {
   const model = useWordDetailViewModel(id);
+  const speech = useOfflineClip();
   const { result, word } = model;
 
   function showStatuses() {
@@ -81,6 +87,28 @@ function WordDetail({ id }: { id: string }) {
     );
   }
 
+  function confirmReviewSuspension(schedule: WordReviewSchedule) {
+    if (!schedule.active) {
+      model.toggleReviewSuspension(schedule.direction);
+      return;
+    }
+    model.showPopup(
+      ({ dismiss }) => (
+        <Block gap="sm">
+          <Text t18n="review.study.suspendConfirm" />
+          <Button
+            t18n="review.study.suspendWord"
+            onPress={() => {
+              dismiss();
+              model.toggleReviewSuspension(schedule.direction);
+            }}
+          />
+        </Block>
+      ),
+      { titleKey: 'review.study.suspendWord' },
+    );
+  }
+
   return (
     <>
       <Header
@@ -120,6 +148,44 @@ function WordDetail({ id }: { id: string }) {
                     )}
                     {word.lemma && <Text>{word.lemma}</Text>}
                     {word.phonetic && <Text>{word.phonetic}</Text>}
+                    <Button
+                      t18n={
+                        speech.playback?.key === `vocabulary:${word.id}` &&
+                        speech.playback.status === 'playing'
+                          ? 'offlineTts.stop'
+                          : 'offlineTts.playWord'
+                      }
+                      loading={
+                        speech.playback?.key === `vocabulary:${word.id}` &&
+                        speech.playback.status === 'preparing'
+                      }
+                      variant="outline"
+                      icon={<Icon name="volume" size="sm" tone="action" />}
+                      onPress={() =>
+                        speech.play({
+                          kind: 'vocabulary',
+                          ref: word.id,
+                          text: word.surfaceForm,
+                        })
+                      }
+                      testID="vocabulary.detail.offlineAudio"
+                    />
+                    {speech.error && (
+                      <Block gap="xs">
+                        <Text
+                          t18n={offlineTtsErrorKey(speech.error)}
+                          tone="error"
+                          accessibilityRole="alert"
+                        />
+                        {speech.error.code === 'offlineModelMissing' && (
+                          <Button
+                            t18n="offlineTts.manageModels"
+                            variant="ghost"
+                            onPress={model.openOfflineModels}
+                          />
+                        )}
+                      </Block>
+                    )}
                     {word.partOfSpeech && <Text>{word.partOfSpeech}</Text>}
                     {word.personalNote && <Text>{word.personalNote}</Text>}
                   </Block>
@@ -163,6 +229,66 @@ function WordDetail({ id }: { id: string }) {
                   </View>
                 </Block>
               </Card>
+              {model.reviewError && (
+                <Text
+                  t18n={reviewErrorKey(model.reviewError)}
+                  tone="error"
+                  accessibilityRole="alert"
+                />
+              )}
+              {word.senses.length > 0 && (
+                <Card>
+                  <Block gap="sm">
+                    <Text
+                      t18n="review.study.wordSchedule"
+                      variant="cardTitle"
+                    />
+                    {model.reviewSchedule.map(schedule => (
+                      <Block key={schedule.direction} gap="xs">
+                        <Text
+                          t18n={
+                            schedule.direction === 'targetToExplanation'
+                              ? 'review.study.recognition'
+                              : 'review.study.production'
+                          }
+                          variant="label"
+                        />
+                        {schedule.nextDue ? (
+                          <Text tone="secondary">
+                            {new Date(schedule.nextDue).toLocaleString()}
+                          </Text>
+                        ) : (
+                          <Text
+                            t18n={
+                              schedule.suspended
+                                ? 'review.study.suspended'
+                                : 'review.study.filter.new'
+                            }
+                            tone="secondary"
+                          />
+                        )}
+                        {!word.archived &&
+                          (schedule.active > 0 || schedule.suspended > 0) && (
+                            <Button
+                              t18n={
+                                schedule.active > 0
+                                  ? 'review.study.suspendWord'
+                                  : 'review.study.resumeWord'
+                              }
+                              variant="outline"
+                              disabled={model.saving}
+                              onPress={() => confirmReviewSuspension(schedule)}
+                              testID={
+                                'vocabulary.detail.reviewSuspension.' +
+                                schedule.direction
+                              }
+                            />
+                          )}
+                      </Block>
+                    ))}
+                  </Block>
+                </Card>
+              )}
               <Block gap="md">
                 <Text
                   t18n="vocabulary.meaning"
@@ -178,8 +304,40 @@ function WordDetail({ id }: { id: string }) {
                       <Text variant="cardTitle">{sense.meaning}</Text>
                       {sense.definition && <Text>{sense.definition}</Text>}
                       {sense.example && <Text>{sense.example}</Text>}
+                      {sense.example && (
+                        <Button
+                          t18n={
+                            speech.playback?.key === `example:${sense.id}` &&
+                            speech.playback.status === 'playing'
+                              ? 'offlineTts.stop'
+                              : 'offlineTts.playExample'
+                          }
+                          loading={
+                            speech.playback?.key === `example:${sense.id}` &&
+                            speech.playback.status === 'preparing'
+                          }
+                          variant="ghost"
+                          icon={<Icon name="volume" size="sm" tone="action" />}
+                          onPress={() =>
+                            speech.play({
+                              kind: 'example',
+                              ref: sense.id,
+                              text: sense.example,
+                            })
+                          }
+                          testID="vocabulary.detail.exampleAudio"
+                        />
+                      )}
                       {sense.exampleTranslation && (
                         <Text tone="secondary">{sense.exampleTranslation}</Text>
+                      )}
+                      {!word.archived && (
+                        <Button
+                          t18n="review.study.singleWord"
+                          variant="outline"
+                          onPress={() => model.reviewSense(sense.id)}
+                          testID="vocabulary.detail.study"
+                        />
                       )}
                       {!word.archived && (
                         <Button

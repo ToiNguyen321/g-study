@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentRef } from 'react';
 import { AccessibilityInfo, FlatList, Pressable, View } from 'react-native';
-import type { ViewStyle } from 'react-native';
 import type { StaticScreenProps } from '@react-navigation/native';
 import { useNavigation } from '@react-navigation/native';
 import { useUnistyles } from 'react-native-unistyles';
+import type { SampleAudioProvider } from '@/domain/entities/audio/sample-audio';
 
 import {
   highlightColors,
@@ -30,7 +30,8 @@ import { ScreenWrapper } from '@/presentation/components/screen-wrapper';
 import { Text } from '@/presentation/components/text';
 import { vocabularyStatusLabels } from '@/presentation/components/vocabulary-editor/labels';
 
-import { MaterialAudio } from './components/material-audio';
+import { ReaderAudioOptions } from './components/audio-options';
+import { ReaderArticleAudio } from './components/article-audio';
 import { SentenceText } from './components/sentence-text';
 import { readerErrorKey } from './error-key';
 import { useReaderViewModel } from './hook';
@@ -83,6 +84,12 @@ export function ReaderScreen({ route }: ReaderRoute) {
         navigation.navigate('Translation', { materialId, segmentId })
       }
       openReview={() => navigation.navigate('Review', { materialId })}
+      openOfflineAudio={() =>
+        navigation.navigate('OfflineLessonAudio', { materialId })
+      }
+      openOfflineModels={() =>
+        navigation.navigate('OfflineVoice', { section: 'models' })
+      }
     />
   );
 }
@@ -95,6 +102,8 @@ function ReaderContent({
   openListening,
   openRecording,
   openReview,
+  openOfflineAudio,
+  openOfflineModels,
 }: {
   materialId: string;
   source?: ReaderSource;
@@ -103,6 +112,8 @@ function ReaderContent({
   openListening: (segmentId: string) => void;
   openRecording: (segmentId: string) => void;
   openReview: () => void;
+  openOfflineAudio: () => void;
+  openOfflineModels: () => void;
 }) {
   const model = useReaderViewModel(materialId, source);
   const { document, result } = model;
@@ -113,8 +124,10 @@ function ReaderContent({
   const lineSpacing = document?.readingLineSpacing ?? 'standard';
   const [focusMode, setFocusMode] = useState(false);
   const [materialAudio, setMaterialAudio] = useState(false);
-  const [controlsExpanded, setControlsExpanded] = useState(false);
+  const [playingSegmentId, setPlayingSegmentId] = useState<string | null>(null);
   const [audioSegmentId, setAudioSegmentId] = useState<string | null>(null);
+  const [audioProvider, setAudioProvider] =
+    useState<SampleAudioProvider>('gemini');
   const list = useRef<FlatList<ReaderSegment>>(null);
   const scrollRetry = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scrollFrame = useRef<number | null>(null);
@@ -151,7 +164,7 @@ function ReaderContent({
   }
   const currentIndex =
     document?.segments.findIndex(
-      item => item.id === document.currentSegmentId,
+      item => item.id === (playingSegmentId ?? document.currentSegmentId),
     ) ?? -1;
   const version = document?.contentVersion;
   const annotations = useMemo(() => {
@@ -167,6 +180,7 @@ function ReaderContent({
     return grouped;
   }, [document?.annotations]);
 
+  // Schedule after layout so the list uses the current font, spacing and row heights.
   function scrollToSentence(index: number) {
     if (scrollFrame.current !== null) {
       cancelAnimationFrame(scrollFrame.current);
@@ -324,12 +338,232 @@ function ReaderContent({
         }`
       : undefined;
 
-  const progressStyle: ViewStyle = {
-    width:
-      document && currentIndex >= 0
-        ? `${((currentIndex + 1) / document.segments.length) * 100}%`
-        : '0%',
-  };
+  const progressRatio =
+    document && currentIndex >= 0
+      ? (currentIndex + 1) / document.segments.length
+      : 0;
+  const currentSegment = document?.segments[currentIndex];
+
+  function showArticleTools() {
+    showPopup(
+      ({ dismiss }) => (
+        <Block gap="md">
+          <Block gap="xs">
+            <Text t18n="reader.translationMode" variant="label" />
+            <View style={styles.modeOptions}>
+              {readingModes.map(({ mode, label, id }) => (
+                <Button
+                  key={mode}
+                  t18n={label}
+                  variant={
+                    model.translationMode === mode ? 'secondary' : 'outline'
+                  }
+                  selected={model.translationMode === mode}
+                  onPress={() => {
+                    model.setTranslationMode(mode);
+                    dismiss();
+                  }}
+                  testID={`reader.mode.${id}`}
+                />
+              ))}
+            </View>
+          </Block>
+          <Button
+            t18n={
+              hasUntranslatedSegments
+                ? 'reader.translateAll'
+                : 'reader.retranslateAll'
+            }
+            variant="outline"
+            icon={<Icon name="sparkles" size="sm" tone="action" />}
+            disabled={controlsDisabled || !model.translations}
+            onPress={() => {
+              dismiss();
+              model.translateAll(!hasUntranslatedSegments);
+            }}
+            testID={
+              hasUntranslatedSegments
+                ? 'reader.translation.translateAll'
+                : 'reader.translation.retranslateAll'
+            }
+          />
+          <Button
+            t18n="offlineTts.lesson"
+            variant="outline"
+            icon={<Icon name="download" size="sm" tone="action" />}
+            onPress={() => {
+              dismiss();
+              openOfflineAudio();
+            }}
+            testID="reader.audio.offline"
+          />
+          <Button
+            t18n="review.study.reader"
+            variant="outline"
+            icon={<Icon name="flashcard" size="sm" tone="action" />}
+            onPress={() => {
+              dismiss();
+              openReview();
+            }}
+            testID="reader.study.flashcards"
+          />
+          <Button
+            t18n="library.edit"
+            variant="outline"
+            icon={<Icon name="edit" size="sm" tone="action" />}
+            disabled={controlsDisabled}
+            onPress={() => {
+              dismiss();
+              model.editMaterial();
+            }}
+            testID="reader.edit"
+          />
+        </Block>
+      ),
+      { titleKey: 'reader.articleTools', scroll: true },
+    );
+  }
+
+  function showAudioOptions(segment: ReaderSegment) {
+    showPopup(
+      ({ dismiss }) => (
+        <ReaderAudioOptions
+          initialProvider={audioProvider}
+          onSentence={provider => {
+            dismiss();
+            setAudioProvider(provider);
+            setMaterialAudio(false);
+            setPlayingSegmentId(null);
+            setAudioSegmentId(segment.id);
+          }}
+          onArticle={provider => {
+            dismiss();
+            setAudioProvider(provider);
+            setAudioSegmentId(null);
+            setMaterialAudio(true);
+          }}
+        />
+      ),
+      { titleKey: 'reader.audio.options', scroll: true },
+    );
+  }
+
+  function selectReadingSegment(segmentId: string) {
+    setPlayingSegmentId(null);
+    void model.selectSegment(segmentId);
+  }
+
+  function showSentenceTools(segment: ReaderSegment) {
+    const items = annotations.get(segment.id) ?? [];
+    const fullHighlight = items.find(
+      entry =>
+        entry.kind === 'highlight' &&
+        entry.start === 0 &&
+        entry.end === segment.text.length,
+    );
+    const savedTranslation = model.translations?.get(segment.id);
+    const hasNote = items.some(annotation => Boolean(annotation.note?.trim()));
+    const translationVisible = model.isTranslationVisible(segment.id, hasNote);
+    showPopup(
+      ({ dismiss }) => {
+        // The overlay host has a single active surface. Release the tools before opening an editor.
+        const choose = (action: () => void) => () => {
+          dismiss();
+          action();
+        };
+        return (
+          <Block gap="sm">
+            <Button
+              t18n="reader.quickTranslate"
+              variant="outline"
+              icon={<Icon name="sparkles" size="sm" tone="action" />}
+              disabled={
+                !model.translations || model.translatingSegmentId !== null
+              }
+              onPress={choose(() => model.quickTranslate(segment))}
+              testID="reader.translation.quick"
+            />
+            {savedTranslation && (
+              <Button
+                t18n={
+                  translationVisible
+                    ? 'reader.hideTranslation'
+                    : 'reader.showTranslation'
+                }
+                variant="outline"
+                icon={<Icon name="eye" size="sm" tone="action" />}
+                onPress={choose(() =>
+                  model.toggleTranslationVisibility(segment.id, hasNote),
+                )}
+                testID="reader.translation.toggle"
+              />
+            )}
+            <Button
+              t18n={
+                savedTranslation
+                  ? 'reader.editTranslation'
+                  : 'reader.addTranslation'
+              }
+              variant="outline"
+              icon={<Icon name="translate" size="sm" tone="action" />}
+              disabled={!model.translations}
+              onPress={choose(() => model.editTranslation(segment))}
+              testID="reader.translation.edit"
+            />
+            <Text t18n="reader.annotation.quickHighlight" variant="label" />
+            <View style={styles.modeOptions}>
+              {highlightColors.map(color => {
+                const active = fullHighlight?.color === color;
+                return (
+                  <Pressable
+                    key={color}
+                    accessibilityRole="button"
+                    accessibilityLabel={translate(highlightColorKeys[color])}
+                    accessibilityState={{ selected: active }}
+                    onPress={choose(() => model.quickHighlight(segment, color))}
+                    style={styles.paletteOption}
+                    testID={`reader.quickHighlight.${color}`}
+                  >
+                    <View style={styles.swatch(color, active)}>
+                      {active && <Icon name="check" size="xs" />}
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+            {items.map(annotation => {
+              const label = `${translate(
+                annotation.kind === 'note'
+                  ? 'reader.annotation.note'
+                  : 'reader.annotation.highlightLabel',
+              )} · ${annotation.note ?? annotation.text}`;
+              return (
+                <Pressable
+                  key={annotation.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={label}
+                  onPress={choose(() =>
+                    model.showAnnotation(segment, returnFocus, annotation),
+                  )}
+                  style={styles.annotationChip}
+                  testID="reader.annotation.open"
+                >
+                  <View style={styles.annotationDot(annotation.color)} />
+                  <View style={styles.list}>
+                    <Text variant="bodySmall" numberOfLines={2}>
+                      {label}
+                    </Text>
+                  </View>
+                  <Icon name="chevronRight" size="xs" tone="muted" />
+                </Pressable>
+              );
+            })}
+          </Block>
+        );
+      },
+      { titleKey: 'reader.sentenceTools', scroll: true },
+    );
+  }
 
   return (
     <>
@@ -347,12 +581,22 @@ function ReaderContent({
               testID="reader.focus.exit"
             />
           ) : (
-            <IconButton
-              icon="textSize"
-              labelKey="reader.readingOptions"
-              onPress={showFontOptions}
-              testID="reader.font"
-            />
+            <View style={styles.headerActions}>
+              <IconButton
+                icon="textSize"
+                labelKey="reader.readingOptions"
+                onPress={showFontOptions}
+                testID="reader.font"
+              />
+              {currentSegment && (
+                <IconButton
+                  icon="more"
+                  labelKey="reader.articleTools"
+                  onPress={showArticleTools}
+                  testID="reader.controls.toggle"
+                />
+              )}
+            </View>
           ))
         }
       />
@@ -376,159 +620,65 @@ function ReaderContent({
           document && (
             <>
               {materialAudio && (
-                <MaterialAudio
-                  key={`audio-${document.id}-${document.contentVersion}`}
+                <ReaderArticleAudio
+                  key={`audio-${document.id}-${document.contentVersion}-${audioProvider}`}
                   document={document}
+                  provider={audioProvider}
+                  selectedSegmentId={currentSegment?.id}
+                  onPlaybackSegment={segmentId => {
+                    setPlayingSegmentId(segmentId);
+                    void model.selectSegment(segmentId);
+                  }}
+                  onPrepareOffline={openOfflineAudio}
                   onClose={() => setMaterialAudio(false)}
                 />
               )}
               {!focusMode && (
-                <View style={styles.readerControls}>
-                  <View style={styles.compactToolbar}>
-                    <Text
-                      variant="caption"
-                      accessibilityLiveRegion="polite"
-                      testID="reader.progress"
-                    >
-                      {progress}
-                    </Text>
-                    <View style={styles.compactActions}>
-                      <Button
-                        t18n={
-                          model.translationMode === 'all'
-                            ? 'reader.mode.original'
-                            : 'reader.mode.all'
-                        }
-                        variant="ghost"
-                        onPress={() =>
-                          model.setTranslationMode(
-                            model.translationMode === 'all' ? 'manual' : 'all',
-                          )
-                        }
-                        testID="reader.mode.toggle"
-                      />
-                      <IconButton
-                        icon="textSize"
-                        labelKey="reader.readingOptions"
-                        onPress={showFontOptions}
-                        testID="reader.font"
-                      />
-                      <IconButton
-                        icon="edit"
-                        labelKey="library.edit"
-                        onPress={model.editMaterial}
-                        disabled={controlsDisabled}
-                        testID="reader.edit"
-                      />
-                      <IconButton
-                        icon="more"
-                        labelKey={
-                          controlsExpanded
-                            ? 'reader.controls.less'
-                            : 'reader.controls.more'
-                        }
-                        onPress={() => setControlsExpanded(value => !value)}
-                        testID="reader.controls.toggle"
-                      />
-                    </View>
-                  </View>
+                <View style={styles.readingProgress}>
+                  <Text
+                    variant="caption"
+                    tone="secondary"
+                    accessibilityLiveRegion="polite"
+                    testID="reader.progress"
+                  >
+                    {progress}
+                  </Text>
                   <View
-                    style={styles.compactProgressTrack}
+                    style={styles.progressTrack}
                     importantForAccessibility="no"
                   >
-                    <View style={[styles.progressFill, progressStyle]} />
+                    <View style={styles.progressFill(progressRatio)} />
                   </View>
-                  {(model.translatingAll || hasUntranslatedSegments) && (
-                    <View style={styles.translateAllBar}>
-                      {model.translatingAll && model.translateProgress ? (
-                        <>
-                          <Text variant="caption" tone="action">
-                            {`${translate('reader.translatingAll')} ${
-                              model.translateProgress.done
-                            }/${model.translateProgress.total} ${translate(
-                              'reader.translateAllCount',
-                            )}`}
-                          </Text>
-                          <Button
-                            t18n="reader.cancelTranslateAll"
-                            variant="outline"
-                            onPress={model.cancelTranslateAll}
-                            testID="reader.translation.cancelAll"
-                          />
-                        </>
-                      ) : (
-                        <Button
-                          t18n="reader.translateAll"
-                          variant="secondary"
-                          icon={
-                            <Icon name="sparkles" size="sm" tone="onSelected" />
-                          }
-                          disabled={controlsDisabled || !model.translations}
-                          onPress={() => model.translateAll(false)}
-                          testID="reader.translation.translateAll"
-                        />
-                      )}
-                    </View>
-                  )}
-                  {controlsExpanded && (
-                    <Block gap="sm">
-                      <View style={styles.modeOptions}>
-                        {readingModes.map(({ mode, label, id }) => (
-                          <Button
-                            key={mode}
-                            t18n={label}
-                            variant={
-                              model.translationMode === mode
-                                ? 'secondary'
-                                : 'outline'
-                            }
-                            selected={model.translationMode === mode}
-                            onPress={() => model.setTranslationMode(mode)}
-                            testID={`reader.mode.${id}`}
-                          />
-                        ))}
-                        <Button
-                          t18n={
-                            hasUntranslatedSegments
-                              ? 'reader.translateAll'
-                              : 'reader.retranslateAll'
-                          }
-                          variant="outline"
-                          icon={
-                            <Icon name="sparkles" size="sm" tone="action" />
-                          }
-                          loading={model.translatingAll}
-                          disabled={controlsDisabled || !model.translations}
-                          onPress={() =>
-                            model.translateAll(!hasUntranslatedSegments)
-                          }
-                          testID="reader.translation.retranslateAll"
-                        />
-                        {!materialAudio && (
-                          <Button
-                            t18n="reader.audio.material.title"
-                            variant="outline"
-                            icon={
-                              <Icon name="listening" size="sm" tone="action" />
-                            }
-                            onPress={() => {
-                              setAudioSegmentId(null);
-                              setMaterialAudio(true);
-                            }}
-                            testID="reader.audio.material.open"
-                          />
-                        )}
-                      </View>
-                      {model.writeError && (
-                        <Text
-                          t18n={readerErrorKey(model.writeError)}
-                          tone="error"
-                          accessibilityRole="alert"
-                        />
-                      )}
-                    </Block>
-                  )}
                 </View>
+              )}
+              {model.translatingAll && model.translateProgress && (
+                <View style={styles.translateAllBar}>
+                  <Text
+                    variant="caption"
+                    tone="action"
+                    accessibilityLiveRegion="polite"
+                  >
+                    {`${translate('reader.translatingAll')} ${
+                      model.translateProgress.done
+                    }/${model.translateProgress.total} ${translate(
+                      'reader.translateAllCount',
+                    )}`}
+                  </Text>
+                  <Button
+                    t18n="reader.cancelTranslateAll"
+                    variant="outline"
+                    onPress={model.cancelTranslateAll}
+                    testID="reader.translation.cancelAll"
+                  />
+                </View>
+              )}
+              {model.writeError && (
+                <Text
+                  t18n={readerErrorKey(model.writeError)}
+                  tone="error"
+                  variant="bodySmall"
+                  accessibilityRole="alert"
+                />
               )}
               <FlatList
                 key={document.contentVersion}
@@ -545,6 +695,7 @@ function ReaderContent({
                   lineSpacing,
                   document.annotations,
                   audioSegmentId,
+                  audioProvider,
                   model.translations,
                   model.translatingSegmentId,
                   model.translatingAll,
@@ -578,12 +729,6 @@ function ReaderContent({
                   const statusText = statuses
                     .map(status => translate(vocabularyStatusLabels[status]))
                     .join(', ');
-                  const fullHighlight = items.find(
-                    entry =>
-                      entry.kind === 'highlight' &&
-                      entry.start === 0 &&
-                      entry.end === item.text.length,
-                  );
                   const hasNote = items.some(annotation =>
                     Boolean(annotation.note?.trim()),
                   );
@@ -624,7 +769,7 @@ function ReaderContent({
                             .filter(Boolean)
                             .join(' · ')}
                           disabled={controlsDisabled}
-                          onPress={() => model.selectSegment(item.id)}
+                          onPress={() => selectReadingSegment(item.id)}
                           style={[styles.sentence, current && styles.current]}
                           testID={`reader.sentence.${index}`}
                         >
@@ -663,164 +808,41 @@ function ReaderContent({
                         )}
                         {current && !focusMode && (
                           <>
-                            {statusText.length > 0 && (
-                              <Text
-                                variant="caption"
-                                testID="reader.vocabulary.status"
-                              >
-                                {`${translate(
-                                  'vocabulary.status.match',
-                                )} · ${statusText}`}
-                              </Text>
-                            )}
-                            <View style={styles.quickBar}>
-                              <Icon
-                                name="highlighter"
-                                size="sm"
-                                tone="secondary"
-                              />
-                              <Text
-                                t18n="reader.annotation.quickHighlight"
-                                variant="caption"
-                                tone="secondary"
-                              />
-                              {highlightColors.map(color => {
-                                const active = fullHighlight?.color === color;
-                                return (
-                                  <Pressable
-                                    key={color}
-                                    accessibilityRole="button"
-                                    accessibilityLabel={translate(
-                                      highlightColorKeys[color],
-                                    )}
-                                    accessibilityState={{
-                                      selected: active,
-                                      disabled: controlsDisabled,
-                                    }}
-                                    disabled={controlsDisabled}
-                                    onPress={() =>
-                                      model.quickHighlight(item, color)
-                                    }
-                                    style={styles.swatch(color, active)}
-                                    testID={`reader.quickHighlight.${color}`}
-                                  >
-                                    {active && (
-                                      <Icon
-                                        name="check"
-                                        size="xs"
-                                        tone="primary"
-                                      />
-                                    )}
-                                  </Pressable>
-                                );
-                              })}
-                            </View>
-                            <View style={styles.sentenceActions}>
-                              <Button
-                                t18n="reader.quickTranslate"
-                                variant="secondary"
-                                icon={
-                                  <Icon
-                                    name="sparkles"
-                                    size="sm"
-                                    tone="onSelected"
-                                  />
-                                }
-                                loading={model.translatingSegmentId === item.id}
-                                disabled={
-                                  controlsDisabled ||
-                                  !model.translations ||
-                                  model.translatingSegmentId !== null
-                                }
-                                onPress={() => model.quickTranslate(item)}
-                                testID="reader.translation.quick"
-                              />
-                              {savedTranslation && (
-                                <Button
-                                  t18n={
-                                    translationVisible
-                                      ? 'reader.hideTranslation'
-                                      : 'reader.showTranslation'
-                                  }
-                                  variant="outline"
-                                  icon={
-                                    <Icon name="eye" size="sm" tone="action" />
-                                  }
-                                  disabled={controlsDisabled}
-                                  onPress={() =>
-                                    model.toggleTranslationVisibility(
-                                      item.id,
-                                      hasNote,
-                                    )
-                                  }
-                                  testID="reader.translation.toggle"
-                                />
-                              )}
-                              <Button
-                                t18n="reader.annotation.select"
-                                variant="outline"
-                                icon={
-                                  <Icon
-                                    name="palette"
-                                    size="sm"
-                                    tone="action"
-                                  />
-                                }
+                            <View style={styles.sentenceToolsRow}>
+                              <IconButton
+                                icon="listening"
+                                labelKey="reader.audio.options"
+                                onPress={() => showAudioOptions(item)}
                                 disabled={controlsDisabled}
-                                onPress={() =>
-                                  model.showAnnotation(item, returnFocus)
-                                }
-                                pressableRef={selectionButton}
-                                testID="reader.select"
+                                testID="reader.audio.open"
                               />
-                              {!materialAudio && (
-                                <Button
-                                  t18n={
-                                    audioSegmentId === item.id
-                                      ? 'sampleAudio.hide'
-                                      : 'sampleAudio.title'
-                                  }
-                                  variant="outline"
-                                  icon={
-                                    <Icon
-                                      name="volume"
-                                      size="sm"
-                                      tone="action"
-                                    />
-                                  }
-                                  disabled={controlsDisabled}
-                                  onPress={() =>
-                                    setAudioSegmentId(currentId =>
-                                      currentId === item.id ? null : item.id,
-                                    )
-                                  }
-                                  testID="reader.audio.open"
-                                />
+                              <IconButton
+                                icon="more"
+                                labelKey="reader.sentenceTools"
+                                onPress={() => showSentenceTools(item)}
+                                disabled={controlsDisabled}
+                                testID="reader.sentenceTools.open"
+                              />
+                              {statusText.length > 0 && (
+                                <View style={styles.sentenceStatus}>
+                                  <Text
+                                    variant="caption"
+                                    tone="secondary"
+                                    testID="reader.vocabulary.status"
+                                  >
+                                    {`${translate(
+                                      'vocabulary.status.match',
+                                    )} · ${statusText}`}
+                                  </Text>
+                                </View>
                               )}
-                              <Button
-                                t18n={
-                                  savedTranslation
-                                    ? 'reader.editTranslation'
-                                    : 'reader.addTranslation'
-                                }
-                                variant="ghost"
-                                icon={
-                                  <Icon
-                                    name="translate"
-                                    size="sm"
-                                    tone="action"
-                                  />
-                                }
-                                disabled={
-                                  controlsDisabled || !model.translations
-                                }
-                                onPress={() => model.editTranslation(item)}
-                                testID="reader.translation.edit"
-                              />
                             </View>
                             {audioSegmentId === item.id && (
                               <SampleAudioPlayer
-                                key={item.id}
+                                key={`${item.id}:${audioProvider}`}
+                                onClose={() => setAudioSegmentId(null)}
+                                provider={audioProvider}
+                                onSetupOffline={openOfflineModels}
                                 source={{
                                   materialId,
                                   segmentId: item.id,
@@ -829,49 +851,6 @@ function ReaderContent({
                                 }}
                               />
                             )}
-                            {items.map(annotation => {
-                              const label = `${translate(
-                                annotation.kind === 'note'
-                                  ? 'reader.annotation.note'
-                                  : 'reader.annotation.highlightLabel',
-                              )} · ${annotation.note ?? annotation.text}`;
-                              return (
-                                <Pressable
-                                  key={annotation.id}
-                                  accessibilityRole="button"
-                                  accessibilityLabel={label}
-                                  accessibilityState={{
-                                    disabled: controlsDisabled,
-                                  }}
-                                  disabled={controlsDisabled}
-                                  onPress={() =>
-                                    model.showAnnotation(
-                                      item,
-                                      returnFocus,
-                                      annotation,
-                                    )
-                                  }
-                                  style={styles.annotationChip}
-                                  testID="reader.annotation.open"
-                                >
-                                  <View
-                                    style={styles.annotationDot(
-                                      annotation.color,
-                                    )}
-                                  />
-                                  <View style={styles.list}>
-                                    <Text variant="bodySmall" numberOfLines={2}>
-                                      {label}
-                                    </Text>
-                                  </View>
-                                  <Icon
-                                    name="chevronRight"
-                                    size="xs"
-                                    tone="muted"
-                                  />
-                                </Pressable>
-                              );
-                            })}
                           </>
                         )}
                       </Block>
@@ -879,37 +858,47 @@ function ReaderContent({
                   );
                 }}
               />
-              {!focusMode && controlsExpanded && (
-                <View style={styles.footer}>
-                  <Button
-                    t18n="reader.previous"
-                    variant="outline"
+              {!focusMode && currentSegment && (
+                <View style={styles.footer} testID="reader.toolbar">
+                  <IconButton
+                    icon="back"
+                    labelKey="reader.previous"
                     disabled={controlsDisabled || currentIndex <= 0}
                     onPress={() =>
-                      model.selectSegment(
+                      selectReadingSegment(
                         document.segments[currentIndex - 1].id,
                       )
                     }
                     testID="reader.previous"
                   />
-                  <Button
-                    t18n="practice.title"
-                    disabled={controlsDisabled || currentIndex < 0}
-                    onPress={() =>
-                      showPracticeOptions(document.segments[currentIndex].id)
-                    }
-                    testID="reader.practice.open"
-                  />
-                  <Button
-                    t18n="reader.next"
-                    variant="outline"
+                  <View style={styles.footerActions}>
+                    <Button
+                      t18n="reader.annotation.select"
+                      variant="secondary"
+                      disabled={controlsDisabled}
+                      onPress={() =>
+                        model.showAnnotation(currentSegment, returnFocus)
+                      }
+                      pressableRef={selectionButton}
+                      testID="reader.select"
+                    />
+                    <Button
+                      t18n="practice.title"
+                      variant="ghost"
+                      disabled={controlsDisabled}
+                      onPress={() => showPracticeOptions(currentSegment.id)}
+                      testID="reader.practice.open"
+                    />
+                  </View>
+                  <IconButton
+                    icon="chevronRight"
+                    labelKey="reader.next"
                     disabled={
                       controlsDisabled ||
-                      currentIndex < 0 ||
                       currentIndex >= document.segments.length - 1
                     }
                     onPress={() =>
-                      model.selectSegment(
+                      selectReadingSegment(
                         document.segments[currentIndex + 1].id,
                       )
                     }

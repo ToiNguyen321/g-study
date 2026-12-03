@@ -297,7 +297,11 @@ export function AnnotationSheet(props: AnnotationSheetProps) {
         <Block gap="sm">
           {(!original || original.kind === 'highlight') && (
             <Button
-              t18n="reader.annotation.highlight"
+              t18n={
+                model.autoSaveHighlightedVocabulary
+                  ? 'reader.annotation.highlightAndSave'
+                  : 'reader.annotation.highlight'
+              }
               variant={original ? 'outline' : 'secondary'}
               icon={<Icon name="highlighter" size="sm" tone="onSelected" />}
               disabled={

@@ -1,7 +1,7 @@
 import type { ResultState } from '@/core/result-state';
 
 export const backupFormatVersion = 1;
-export const currentSchemaVersion = 14;
+export const currentSchemaVersion = 17;
 export const maxBackupArchiveBytes = 100 * 1024 * 1024;
 export const maxBackupEntries = 10_000;
 
@@ -52,6 +52,10 @@ export type BackupData = {
   vocabularyOccurrences: Record<string, unknown>[];
   reviewCards: Record<string, unknown>[];
   reviewLogs: Record<string, unknown>[];
+  reviewStudySessions: Record<string, unknown>[];
+  reviewStudyItems: Record<string, unknown>[];
+  reviewStudyEvents: Record<string, unknown>[];
+  reviewStudyUndo: Record<string, unknown>[];
   translations: Record<string, unknown>[];
   audioAssets: BackupAssetRow[];
   recordingDrafts: Record<string, unknown>[];

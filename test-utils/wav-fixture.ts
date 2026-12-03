@@ -20,3 +20,21 @@ export function wavFixture() {
   view.setUint32(40, bytes.length - 44, true);
   return bytes;
 }
+import { encodeWavPcm } from '@/domain/use-cases/audio/wav';
+
+/** Builds a WAV with controlled voiced sections and long quiet gaps. */
+export function wavWithPauses(sectionCount: number, gapMs = 800) {
+  const voiced = 12_000;
+  const gap = gapMs * 24;
+  const pcm = new Uint8Array(
+    (sectionCount * voiced + (sectionCount - 1) * gap) * 2,
+  );
+  const view = new DataView(pcm.buffer);
+  for (let section = 0; section < sectionCount; section++) {
+    const offset = section * (voiced + gap);
+    for (let frame = 0; frame < voiced; frame++) {
+      view.setInt16((offset + frame) * 2, frame % 2 === 0 ? 1200 : -1200, true);
+    }
+  }
+  return encodeWavPcm(pcm);
+}

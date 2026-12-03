@@ -92,6 +92,7 @@ export type ReviewErrorCode =
   | 'storage'
   | 'notFound'
   | 'conflict'
+  | 'clock'
   | 'validation';
 export type ReviewError = { code: ReviewErrorCode };
 export type ReviewResult<T> = ResultState<T, ReviewError>;

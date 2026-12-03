@@ -12,13 +12,13 @@ import { referenceAudioMigration } from '@/data/datasources/local/sqlite/migrati
 import { dictationMigration } from '@/data/datasources/local/sqlite/migrations/010-dictation';
 import { recordingMigration } from '@/data/datasources/local/sqlite/migrations/011-recording';
 import { speakingMigration } from '@/data/datasources/local/sqlite/migrations/012-speaking';
-import { createSqliteLocalProfileRepository } from '@/data/repositories/local-profile/sqlite-local-profile-repository';
 import { createSqliteMaterialRepository } from '@/data/repositories/material/sqlite-material-repository';
 import { createSqliteVocabularyRepository } from '@/data/repositories/vocabulary/sqlite-vocabulary-repository';
 import { englishLanguageProcessor } from '@/domain/services/english-language-processor';
 import { createLibrary } from '@/domain/use-cases/material/library';
 import { createVocabulary } from '@/domain/use-cases/vocabulary/vocabulary';
 import { openTestDatabase } from '../test-utils/open-test-database';
+import { seedLegacyWorkspace } from '../test-utils/seed-legacy-workspace';
 
 function value<T, E>(result: ResultState<T, E>) {
   if (result.kind === 'left') throw result.error;
@@ -50,8 +50,9 @@ test('migration 12 → 13 giữ từ vựng và thẻ ôn hiện có; rollback t
       await tx.execute('PRAGMA user_version = 12');
     });
 
-    const { profile, languageProfile } = value(
-      await createSqliteLocalProfileRepository(database, now).initialize(),
+    const { profile, languageProfile } = await seedLegacyWorkspace(
+      database,
+      now,
     );
     const scope = {
       ownerId: profile.id,
@@ -102,7 +103,7 @@ test('migration 12 → 13 giữ từ vựng và thẻ ôn hiện có; rollback t
     await database.execute('DROP TABLE review_logs');
     await migrateLocalDatabase(database);
     expect((await database.execute('PRAGMA user_version')).rows).toEqual([
-      { user_version: 14 },
+      { user_version: 17 },
     ]);
     expect(value(await vocabulary.get(wordId)).senses).toHaveLength(1);
     expect(

@@ -5,6 +5,7 @@ import { translate } from '@/locales/i18n';
 import { Block } from '@/presentation/components/block';
 import { Button } from '@/presentation/components/button';
 import { Card } from '@/presentation/components/card';
+import { GeminiVoicePicker } from '@/presentation/components/gemini-voice-picker';
 import { Header } from '@/presentation/components/header';
 import { Icon } from '@/presentation/components/icon';
 import { Input } from '@/presentation/components/input';
@@ -15,7 +16,6 @@ import { GeminiSettings } from './components/gemini-settings';
 import {
   appearanceLabels,
   supportedLocales,
-  supportedVoices,
   useSettingsViewModel,
 } from './hook';
 import { styles } from './styles';
@@ -144,24 +144,16 @@ export function SettingsScreen() {
                     ))}
                   </View>
                   <Text t18n="settings.learning.voice" variant="label" />
-                  <View style={styles.chips}>
-                    {supportedVoices.map(voice => (
-                      <Button
-                        key={voice}
-                        t18n={`sampleAudio.voice.${voice}`}
-                        selected={model.voice === voice}
-                        variant={
-                          model.voice === voice ? 'secondary' : 'outline'
-                        }
-                        disabled={model.savingLearning}
-                        onPress={() => model.setVoice(voice)}
-                        testID={`settings.learning.voice.${voice}`}
-                      />
-                    ))}
-                  </View>
+                  <GeminiVoicePicker
+                    voice={model.voice}
+                    onSelect={model.setVoice}
+                    disabled={model.savingLearning}
+                    testIDPrefix="settings.learning.voice"
+                  />
                   <Button
                     t18n="settings.learning.save"
                     loading={model.savingLearning}
+                    disabled={model.savingAutoSave}
                     onPress={model.saveLearning}
                     testID="settings.learning.save"
                   />
@@ -179,10 +171,63 @@ export function SettingsScreen() {
                       accessibilityRole="alert"
                     />
                   )}
+                  <Text
+                    t18n="settings.learning.autoSaveHighlights"
+                    variant="label"
+                  />
+                  <Text
+                    t18n="settings.learning.autoSaveHighlightsDescription"
+                    tone="secondary"
+                    variant="bodySmall"
+                  />
+                  <View style={styles.chips}>
+                    {([true, false] as const).map(enabled => {
+                      const selected =
+                        model.autoSaveHighlightedVocabulary === enabled;
+                      return (
+                        <Button
+                          key={String(enabled)}
+                          t18n={
+                            enabled
+                              ? 'settings.learning.autoSaveOn'
+                              : 'settings.learning.autoSaveOff'
+                          }
+                          selected={selected}
+                          variant={selected ? 'secondary' : 'outline'}
+                          disabled={
+                            model.savingAutoSave || model.savingLearning
+                          }
+                          onPress={() =>
+                            model.selectAutoSaveHighlightedVocabulary(enabled)
+                          }
+                          testID={`settings.learning.autoSaveHighlights.${
+                            enabled ? 'on' : 'off'
+                          }`}
+                        />
+                      );
+                    })}
+                  </View>
+                  {model.autoSaveError && (
+                    <Text
+                      t18n="settings.learning.autoSaveError"
+                      tone="error"
+                      accessibilityRole="alert"
+                    />
+                  )}
                 </Block>
               </Card>
 
               <GeminiSettings />
+
+              <Card>
+                <Button
+                  t18n="offlineTts.settings"
+                  variant="outline"
+                  icon={<Icon name="volume" size="sm" tone="action" />}
+                  onPress={model.openOfflineAudio}
+                  testID="settings.audio.offline"
+                />
+              </Card>
 
               <Card>
                 <Block gap="md">

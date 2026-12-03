@@ -1,0 +1,269 @@
+import type { KittenTTS } from '@kittentts/react-native';
+
+import { offlineModels } from '@/domain/entities/audio/offline-tts';
+import type { OfflineModelId } from '@/domain/entities/audio/offline-tts';
+import { audioFailure } from '@/domain/entities/audio/sample-audio';
+import type { AudioResult } from '@/domain/entities/audio/sample-audio';
+import type { OfflineSpeechProvider } from '@/domain/services/offline-tts-ports';
+
+type QueuedOperation = () => Promise<void>;
+const success = <T>(value: T) => ({ kind: 'right', value } as const);
+
+/** Serializes engine access and retains the installed model until a replacement loads. */
+export function createKittenSpeechProvider(): OfflineSpeechProvider {
+  let engine: { model: OfflineModelId; value: KittenTTS } | undefined;
+  let running = false;
+  const interactive: QueuedOperation[] = [];
+  const lesson: QueuedOperation[] = [];
+
+  async function drain() {
+    if (running) return;
+    running = true;
+    try {
+      let next = interactive.shift() ?? lesson.shift();
+      while (next) {
+        await next();
+        next = interactive.shift() ?? lesson.shift();
+      }
+    } finally {
+      running = false;
+    }
+  }
+
+  function enqueue<T>(
+    work: () => Promise<AudioResult<T>>,
+    priority: 'interactive' | 'lesson' = 'interactive',
+  ) {
+    return new Promise<AudioResult<T>>(resolve => {
+      const queue = priority === 'lesson' ? lesson : interactive;
+      queue.push(async () => {
+        try {
+          resolve(await work());
+        } catch {
+          resolve(audioFailure('unavailable'));
+        }
+      });
+      drain();
+    });
+  }
+
+  async function sdkFiles(
+    id: OfflineModelId,
+    location: 'installed' | 'previous' | 'staging' | 'legacy',
+  ) {
+    const [sdk, fs] = await Promise.all([
+      import('@kittentts/react-native'),
+      import('react-native-fs'),
+    ]);
+    const model = sdk.KittenModel[id];
+    const root = `${fs.DocumentDirectoryPath}/KittenTTS`;
+    const storageDirectory =
+      location === 'legacy' ? root : `${root}/${id}-${location}`;
+    const config = { model, storageDirectory, speed: 1 };
+    const cache = await sdk.KittenTTS.getModelCacheInfo(config);
+    // The pinned SDK exposes model paths but its phonemizer cache paths are private.
+    // Supplying these two local files prevents create() from repairing via the network.
+    const rulesPath = `${storageDirectory}/CEPhonemizer/en_rules`;
+    const listPath = `${storageDirectory}/CEPhonemizer/en_list`;
+    const sizes = await Promise.all(
+      [cache.onnxPath, cache.voicesPath, rulesPath, listPath].map(async path =>
+        (await fs.exists(path)) ? Number((await fs.stat(path)).size) : 0,
+      ),
+    );
+    return {
+      sdk,
+      fs,
+      config,
+      cache,
+      rulesPath,
+      listPath,
+      sizes,
+      location,
+      ready: sizes.every(size => size > 0),
+    };
+  }
+
+  async function installedFiles(id: OfflineModelId) {
+    const current = await sdkFiles(id, 'installed');
+    if (current.ready) return current;
+    const previous = await sdkFiles(id, 'previous');
+    if (previous.ready) return previous;
+    const legacy = await sdkFiles(id, 'legacy');
+    return legacy.ready || legacy.sizes[0] + legacy.sizes[1] > 0
+      ? legacy
+      : current;
+  }
+
+  async function createEngine(files: Awaited<ReturnType<typeof sdkFiles>>) {
+    const { sdk, config, cache, rulesPath, listPath, ready } = files;
+    if (!ready) return audioFailure('offlineModelMissing');
+
+    const phonemizer = new sdk.CEPhonemizer({ rulesPath, listPath });
+    try {
+      const value = await sdk.KittenTTS.create({
+        ...config,
+        modelFiles: { onnxPath: cache.onnxPath, voicesPath: cache.voicesPath },
+        phonemizer,
+      });
+      return success(value);
+    } catch {
+      phonemizer.dispose();
+      return audioFailure('offlineModelInvalid');
+    }
+  }
+
+  async function disposeEngine() {
+    const previous = engine;
+    engine = undefined;
+    await previous?.value.dispose();
+  }
+
+  async function open(id: OfflineModelId) {
+    if (engine?.model === id) return success(engine.value);
+    const files = await installedFiles(id);
+    if (!files.ready) return audioFailure('offlineModelMissing');
+    await disposeEngine();
+    const next = await createEngine(files);
+    if (next.kind === 'right') engine = { model: id, value: next.value };
+    return next;
+  }
+
+  async function removeDirectory(
+    fs: typeof import('react-native-fs'),
+    path: string,
+  ) {
+    if (await fs.exists(path)) await fs.unlink(path);
+  }
+
+  return {
+    models: () =>
+      enqueue(async () => {
+        const models = await Promise.all(
+          offlineModels.map(async (id, index) => {
+            const { sdk, config, sizes, ready, location } =
+              await installedFiles(id);
+            // New installs carry their own dictionary. Older installs share one.
+            const legacy =
+              index === 0 ? await sdkFiles(id, 'legacy') : undefined;
+            return {
+              id,
+              name: sdk.modelDisplayName(config.model),
+              downloadBytes: sdk.approximateDownloadBytes(config.model),
+              modelBytes: sizes[0] + sizes[1],
+              phonemizerBytes:
+                (location === 'legacy' ? 0 : sizes[2] + sizes[3]) +
+                (legacy ? legacy.sizes[2] + legacy.sizes[3] : 0),
+              installed: ready,
+            };
+          }),
+        );
+        return success(models);
+      }),
+    install: (id, repair, onProgress) =>
+      enqueue(async () => {
+        const current = await installedFiles(id);
+        const staging = await sdkFiles(id, 'staging');
+        const { sdk, fs, config } = staging;
+        if (current.ready && !repair) return success(undefined);
+        await removeDirectory(fs, config.storageDirectory);
+        const { freeSpace } = await fs.getFSInfo();
+        // Download files land beside the cache before promotion. Leave capacity for both.
+        if (freeSpace < sdk.approximateDownloadBytes(config.model) * 2) {
+          return audioFailure('offlineStorageFull');
+        }
+        try {
+          await sdk.KittenTTS.predownload(config, (_, info) => {
+            if (
+              info?.stage === 'downloading' &&
+              info.bytesWritten !== undefined
+            ) {
+              onProgress({
+                bytesWritten: info.bytesWritten,
+                totalBytes: info.contentLength,
+              });
+            }
+          });
+          // Keep the working files on disk while validating. Opening a
+          // candidate must not hold two ONNX sessions in memory.
+          await disposeEngine();
+          const verified = await createEngine(await sdkFiles(id, 'staging'));
+          if (verified.kind === 'left') return verified;
+          await verified.value.dispose();
+
+          const installed = await sdkFiles(id, 'installed');
+          const previous = await sdkFiles(id, 'previous');
+          const legacy = await sdkFiles(id, 'legacy');
+          const destination = installed.config.storageDirectory;
+          const recovery = previous.config.storageDirectory;
+          if (current.location === 'installed') {
+            await removeDirectory(fs, recovery);
+            await fs.moveFile(destination, recovery);
+          } else {
+            await removeDirectory(fs, destination);
+          }
+          // If the app stops between these renames, installedFiles opens the
+          // previous model (or the original SDK cache) on the next launch.
+          await fs.moveFile(config.storageDirectory, destination);
+          // Reclaim replaced files after promotion. Removal or the next repair can retry cleanup.
+          await Promise.allSettled([
+            removeDirectory(fs, recovery),
+            sdk.KittenTTS.clearModelCache(legacy.config),
+          ]);
+          return success(undefined);
+        } catch {
+          return audioFailure('offlineDownloadFailed');
+        } finally {
+          await removeDirectory(fs, config.storageDirectory).catch(
+            () => undefined,
+          );
+        }
+      }),
+    prepare: id =>
+      enqueue(async () => {
+        const result = await open(id);
+        return result.kind === 'left' ? result : success(undefined);
+      }),
+    remove: id =>
+      enqueue(async () => {
+        const legacy = await sdkFiles(id, 'legacy');
+        if (engine?.model === id) await disposeEngine();
+        await legacy.sdk.KittenTTS.clearModelCache(legacy.config);
+        for (const location of ['staging', 'previous', 'installed'] as const) {
+          const { fs, config } = await sdkFiles(id, location);
+          await removeDirectory(fs, config.storageDirectory);
+        }
+        return success(undefined);
+      }),
+    synthesize(config, text, signal, priority) {
+      return enqueue(async () => {
+        if (signal.aborted) return audioFailure('cancelled');
+        if (!text.trim()) return audioFailure('offlineInvalidText');
+        const ready = await open(config.model);
+        if (ready.kind === 'left') return ready;
+        if (signal.aborted) return audioFailure('cancelled');
+        const { KittenVoice } = await import('@kittentts/react-native');
+        try {
+          const result = await ready.value.generate(
+            text,
+            KittenVoice[config.voice],
+            1,
+          );
+          return signal.aborted
+            ? audioFailure('cancelled')
+            : success(result.wavData());
+        } catch {
+          return audioFailure('offlineModelInvalid');
+        }
+      }, priority);
+    },
+    async hasAudioSpace(bytes) {
+      try {
+        const { getFSInfo } = await import('react-native-fs');
+        const { freeSpace } = await getFSInfo();
+        return success(freeSpace >= bytes);
+      } catch {
+        return audioFailure('storage');
+      }
+    },
+  };
+}

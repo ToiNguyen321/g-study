@@ -14,6 +14,9 @@ import { recordingMigration } from './migrations/011-recording';
 import { speakingMigration } from './migrations/012-speaking';
 import { reviewMistakesMigration } from './migrations/013-review-mistakes';
 import { annotationColorMigration } from './migrations/014-annotation-color';
+import { autoSaveHighlightedVocabularyMigration } from './migrations/015-auto-save-highlighted-vocabulary';
+import { offlineTtsMigration } from './migrations/016-offline-tts';
+import { smartFlashcardsMigration } from './migrations/017-smart-flashcards';
 
 const migrations = [
   localProfileMigration,
@@ -30,6 +33,9 @@ const migrations = [
   speakingMigration,
   reviewMistakesMigration,
   annotationColorMigration,
+  autoSaveHighlightedVocabularyMigration,
+  offlineTtsMigration,
+  smartFlashcardsMigration,
 ];
 
 /** Enables connection constraints and upgrades to the current schema without dropping data. */

@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import { createHash as mockCreateHash } from 'node:crypto';
-import { TextInput } from 'react-native';
+import { AccessibilityInfo, TextInput } from 'react-native';
 import { act } from 'react-test-renderer';
 import type { ReactTestInstance } from 'react-test-renderer';
 
@@ -51,12 +51,17 @@ async function openTab(
 }
 
 test('S13 ôn thẻ ẩn đáp án trước reveal, ghi review log và S12/S14/S15 lưu lỗi idempotent + xử lý lỗi', async () => {
+  jest
+    .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
+    .mockResolvedValue(true);
   const root = await render(<App />);
 
   // Empty review state first.
   await openTab(root, 'vocabulary.title');
   await click(root, 'vocabulary.review');
-  expect(findNative(root, 'review.empty')).toHaveLength(1);
+  expect(
+    findNative(root, 'review.start')[0].props.accessibilityState.disabled,
+  ).toBe(true);
   await click(root, 'review.header.back');
 
   // Create a word with a meaning so a due card exists immediately.
@@ -66,60 +71,37 @@ test('S13 ôn thẻ ẩn đáp án trước reveal, ghi review log và S12/S14/S
   await click(root, 'vocabulary.editor.save');
 
   await click(root, 'vocabulary.review');
+  await click(root, 'review.deck.open');
+  expect(findNative(root, 'review.deck.tab.material')).toHaveLength(1);
+  expect(findNative(root, 'review.deck.tab.topic')).toHaveLength(1);
+  await click(root, 'review.deck.option.all');
+  await click(root, 'review.start');
   expect(findNative(root, 'review.card.term')[0].props.children).toBe('focus');
-  // 3-column status strip renders real learning/due/mastered counts.
-  expect(findNative(root, 'review.stats.learning')).toHaveLength(1);
-  expect(findNative(root, 'review.stats.due')).toHaveLength(1);
-  expect(findNative(root, 'review.stats.mastered')).toHaveLength(1);
-  // Meaning must not appear in tree before reveal, even when Active Recall hint is toggled.
   expect(findNative(root, 'review.meaning')).toHaveLength(0);
+  expect(
+    findNative(root, 'review.rating.again')[0].props.accessibilityState
+      .disabled,
+  ).toBe(false);
   await click(root, 'review.hint.toggle');
-  expect(findNative(root, 'review.hint.box')).toHaveLength(1);
   expect(findNative(root, 'review.meaning')).toHaveLength(0);
-
-  // Switch to Ebbinghaus Stats & Assessment view and verify chart renders cleanly.
-  await click(root, 'review.mode.stats');
-  expect(findNative(root, 'review.stats.panel')).toHaveLength(1);
-  expect(findNative(root, 'review.assessment.card')).toHaveLength(1);
-  expect(findNative(root, 'review.ebbinghaus.chart')).toHaveLength(1);
-  await click(root, 'review.mode.study');
-
   await click(root, 'review.reveal');
   expect(findNative(root, 'review.meaning')[0].props.children).toBe(
     'tập trung',
   );
-  // Ebbinghaus interval previews appear inside rating buttons.
-  const againButton = findNative(root, 'review.rating.again')[0];
-  expect(againButton.props.accessibilityLabel).toContain('10');
-  const goodButton = findNative(root, 'review.rating.good')[0];
-  expect(goodButton.props.accessibilityLabel).toContain('1');
-  // Deck switcher opens popup with All / Article / Topic tabs.
-  await click(root, 'review.deck.open');
-  expect(findNative(root, 'review.deck.tab.material')).toHaveLength(1);
-  expect(findNative(root, 'review.deck.tab.topic')).toHaveLength(1);
-  await click(root, 'review.deck.tab.all');
-  expect(findNative(root, 'review.deck.option.all')).toHaveLength(1);
-  await click(root, 'review.deck.option.all');
-  // Flashcard flips back to front and returns to back smoothly.
   await click(root, 'review.flip');
   expect(findNative(root, 'review.meaning')).toHaveLength(0);
-  // Rating 'again' re-queues card in the current Active Recall session instead of finishing immediately.
-  await click(root, 'review.flip');
   await click(root, 'review.rating.again');
-  expect(findNative(root, 'review.complete')).toHaveLength(0);
-  expect(findNative(root, 'review.card.term')[0].props.children).toBe('focus');
-  await click(root, 'review.reveal');
-  await click(root, 'review.rating.good');
-  expect(findNative(root, 'review.complete')).toHaveLength(1);
+  expect(findNative(root, 'review.card.term')).toHaveLength(0);
   expect(findNative(root, 'review.complete.count')[0].props.children).toContain(
-    '1',
+    '1/1',
   );
+  await click(root, 'review.showResult');
   expect(
     (await mockConnection.database.execute('SELECT rating FROM review_logs'))
       .rows,
-  ).toEqual([{ rating: 'again' }, { rating: 'good' }]);
+  ).toEqual([{ rating: 'again' }]);
   await click(root, 'review.finish');
-  expect(findNative(root, 'home.screen.root')).toHaveLength(1);
+  expect(findNative(root, 'vocabulary.review')).toHaveLength(1);
 
   // Practice dictation with a missing word, save mistake from S12, resolve/reopen in S14/S15.
   await openTab(root, 'library.title');

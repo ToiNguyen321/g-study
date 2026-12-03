@@ -18,6 +18,42 @@ import type { AiServiceLoader } from '@/domain/use-cases/ai/ai';
 
 import { wavDuration } from './wav';
 
+/** Runs Gemini speech generation with the same consent and cancellation checks for every audio source. */
+export async function requestSpeechAudio(
+  loadAi: AiServiceLoader,
+  input: { text: string; locale: string; voice: string },
+  signal: AbortSignal,
+  consent: boolean,
+) {
+  try {
+    if (signal.aborted) return audioFailure('cancelled');
+    if (!consent)
+      return {
+        kind: 'left',
+        error: { code: 'ai', reason: 'consentRequired' },
+      } as const;
+    const ai = await loadAi();
+    if (signal.aborted) return audioFailure('cancelled');
+    if (!ai)
+      return {
+        kind: 'left',
+        error: { code: 'ai', reason: 'notConfigured' },
+      } as const;
+    const generated = await ai.generate(
+      { task: 'synthesize', input: { ...input, settings: {} } },
+      { signal, consent: { discloseExternalProcessing: consent } },
+    );
+    return generated.kind === 'right'
+      ? ({ kind: 'right', value: generated.value.output } as const)
+      : ({
+          kind: 'left',
+          error: { code: 'ai', reason: generated.error.code },
+        } as const);
+  } catch {
+    return audioFailure('unavailable');
+  }
+}
+
 export function createSampleAudio({
   ownerId,
   locale,
@@ -51,6 +87,13 @@ export function createSampleAudio({
           voice,
           sampleAudioModel,
           sampleAudioPrompt,
+          ...(source.article
+            ? [
+                'article',
+                source.article.lastSegmentId,
+                source.article.partIndex ?? null,
+              ]
+            : []),
         ]),
       );
       if (
@@ -81,37 +124,6 @@ export function createSampleAudio({
     return marked.kind === 'left' ? marked : { kind: 'right', value: null };
   }
 
-  async function requestAudio(
-    source: SampleAudioSource,
-    signal: AbortSignal,
-    consent: boolean,
-  ) {
-    try {
-      const ai = await loadAi();
-      if (signal.aborted) return audioFailure('cancelled');
-      if (!ai)
-        return {
-          kind: 'left',
-          error: { code: 'ai', reason: 'notConfigured' },
-        } as const;
-      const generated = await ai.generate(
-        {
-          task: 'synthesize',
-          input: { text: source.text, locale, voice, settings: {} },
-        },
-        { signal, consent: { discloseExternalProcessing: consent } },
-      );
-      return generated.kind === 'right'
-        ? ({ kind: 'right', value: generated.value.output } as const)
-        : ({
-            kind: 'left',
-            error: { code: 'ai', reason: generated.error.code },
-          } as const);
-    } catch {
-      return audioFailure('unavailable');
-    }
-  }
-
   return {
     async read(source: SampleAudioSource, historical = false) {
       const key = await address(source);
@@ -129,13 +141,12 @@ export function createSampleAudio({
       if (found.kind === 'left') return found;
       if (signal.aborted) return audioFailure('cancelled');
       if (found.value) return { kind: 'right', value: found.value };
-      if (!consent)
-        return {
-          kind: 'left',
-          error: { code: 'ai', reason: 'consentRequired' },
-        };
-
-      const generated = await requestAudio(source, signal, consent);
+      const generated = await requestSpeechAudio(
+        loadAi,
+        { text: source.text, locale, voice },
+        signal,
+        consent,
+      );
       if (signal.aborted) return audioFailure('cancelled');
       if (generated.kind === 'left') return generated;
       const { bytes, mimeType } = generated.value;

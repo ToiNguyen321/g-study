@@ -19,6 +19,7 @@ import type { AiResult } from '@/domain/entities/ai/ai';
 
 import { createFakeAiProvider } from '../test-utils/fake-ai-provider';
 import { openTestDatabase } from '../test-utils/open-test-database';
+import { seedLegacyWorkspace } from '../test-utils/seed-legacy-workspace';
 
 type Database = ReturnType<typeof openTestDatabase>['database'];
 const pair = { sourceLanguage: 'en', targetLanguage: 'vi' };
@@ -283,7 +284,7 @@ test('migration 7 rollback khi gặp xung đột và giữ hồ sơ, cache schem
       await tx.execute('PRAGMA user_version = 6');
     });
     const local = createSqliteLocalProfileRepository(database, now);
-    const workspace = unwrap(await local.initialize());
+    const workspace = await seedLegacyWorkspace(database, now);
     await database.execute(
       "INSERT INTO ai_cache VALUES (?, 'translate', ?, 1, '{}', ?)",
       [workspace.profile.id, 'a'.repeat(64), now().toISOString()],
@@ -307,12 +308,12 @@ test('migration 7 rollback khi gặp xung đột và giữ hồ sơ, cache schem
     await database.execute('DROP TABLE assessments');
     await migrateLocalDatabase(database);
     expect((await database.execute('PRAGMA user_version')).rows).toEqual([
-      { user_version: 14 },
+      { user_version: 17 },
     ]);
     expect(
       (await database.execute('SELECT owner_id FROM ai_cache')).rows,
     ).toEqual([{ owner_id: workspace.profile.id }]);
-    expect(unwrap(await local.initialize())).toEqual(workspace);
+    expect(unwrap(await local.initialize())).toMatchObject(workspace);
   } finally {
     close();
   }

@@ -11,7 +11,6 @@ import { readingLineSpacingMigration } from '@/data/datasources/local/sqlite/mig
 import { referenceAudioMigration } from '@/data/datasources/local/sqlite/migrations/009-reference-audio';
 import { dictationMigration } from '@/data/datasources/local/sqlite/migrations/010-dictation';
 import { recordingMigration } from '@/data/datasources/local/sqlite/migrations/011-recording';
-import { createSqliteLocalProfileRepository } from '@/data/repositories/local-profile/sqlite-local-profile-repository';
 import { createSqliteMaterialRepository } from '@/data/repositories/material/sqlite-material-repository';
 import { createSqliteTranslationRepository } from '@/data/repositories/translation/sqlite-translation-repository';
 import { createSqliteDictationRepository } from '@/data/repositories/dictation/sqlite-dictation-repository';
@@ -21,6 +20,7 @@ import { createLibrary } from '@/domain/use-cases/material/library';
 import { createDictation } from '@/domain/use-cases/dictation/dictation';
 import { createTranslation } from '@/domain/use-cases/translation/translation';
 import { openTestDatabase } from '../test-utils/open-test-database';
+import { seedLegacyWorkspace } from '../test-utils/seed-legacy-workspace';
 
 function value<T, E>(result: ResultState<T, E>) {
   if (result.kind === 'left') throw result.error;
@@ -49,8 +49,9 @@ test('migration 11 → 12 giữ bài dịch, chính tả và cờ trợ giúp, �
         await tx.execute(sql);
       await tx.execute('PRAGMA user_version = 11');
     });
-    const { profile, languageProfile } = value(
-      await createSqliteLocalProfileRepository(database, now).initialize(),
+    const { profile, languageProfile } = await seedLegacyWorkspace(
+      database,
+      now,
     );
     const scope = {
       ownerId: profile.id,
@@ -160,7 +161,7 @@ test('migration 11 → 12 giữ bài dịch, chính tả và cờ trợ giúp, �
     await database.execute('DROP TABLE attempts_before_speaking');
     await migrateLocalDatabase(database);
     expect((await database.execute('PRAGMA user_version')).rows).toEqual([
-      { user_version: 14 },
+      { user_version: 17 },
     ]);
     expect(value(await translation.readResult(translationDraft.id))).toEqual(
       oldTranslation,

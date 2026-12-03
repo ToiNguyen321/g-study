@@ -6,6 +6,10 @@ import type {
 } from '@/domain/entities/audio/sample-audio';
 import type { SampleAudioPlayer } from '@/domain/services/audio-ports';
 import { playMaterial } from '@/domain/use-cases/audio/play-material';
+import {
+  planArticleSpeech,
+  planArticleSpeechFrom,
+} from '@/domain/use-cases/audio/chunk-text';
 
 const sources: SampleAudioSource[] = ['first', 'second', 'third'].map(
   segmentId => ({
@@ -124,4 +128,61 @@ test('dừng giữa câu không phát hay gửi câu tiếp theo', async () => {
   expect(options.audio.read.mock.calls).toEqual([[sources[0]]]);
   expect(options.audio.generate).not.toHaveBeenCalled();
   expect(options.player.stop).toHaveBeenCalledWith('audio');
+});
+
+test('nhảy tới câu chỉ phát khi có audio bắt đầu tại câu đó', async () => {
+  const options = fixture();
+  const result = await playMaterial({
+    ...options,
+    sources: sources.slice(1),
+    generateMissing: false,
+    requireFirstSource: true,
+  });
+  expect(result).toMatchObject({ kind: 'left', error: { code: 'missing' } });
+  expect(options.player.load).not.toHaveBeenCalled();
+  expect(options.audio.generate).not.toHaveBeenCalled();
+});
+
+test('khi chuyển mục, sự kiện phát nêu đúng câu nguồn và vị trí tua', async () => {
+  const options = fixture();
+  let pending = true;
+  const result = await playMaterial({
+    ...options,
+    generateMissing: false,
+    takeSeek: () => {
+      if (!pending) return null;
+      pending = false;
+      return { index: 2, positionMs: 300 };
+    },
+  });
+  expect(result).toEqual(success({ played: 1, skipped: 0 }));
+  expect(options.player.load.mock.calls).toEqual([
+    ['audio', 'first'],
+    ['audio', 'third'],
+  ]);
+  expect(options.player.command).toHaveBeenCalledWith('audio', 'seek', 300);
+  expect(options.onProgress).toHaveBeenCalledWith(
+    expect.objectContaining({
+      source: sources[2],
+      preparing: false,
+    }),
+  );
+});
+
+test('Gemini chỉ tạo hậu tố đoạn đầu khi bắt đầu giữa đoạn và giữ nhóm cache phía sau', () => {
+  const first = 'A'.repeat(180);
+  const document = {
+    id: 'lesson',
+    contentVersion: 1,
+    segments: [
+      { id: 'a', text: first },
+      { id: 'b', text: first },
+      { id: 'c', text: first },
+      { id: 'd', text: first },
+    ],
+  };
+  const full = planArticleSpeech(document);
+  const jumped = planArticleSpeechFrom(document, 'b');
+  expect(jumped[0].source).toMatchObject({ segmentId: 'b', text: first });
+  expect(jumped.slice(1)).toEqual(full.slice(1));
 });

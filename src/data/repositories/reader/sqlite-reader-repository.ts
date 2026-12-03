@@ -23,6 +23,7 @@ import type {
   ReaderSegment,
 } from '@/domain/entities/reader/reader';
 import type {
+  HighlightedVocabularySuggestion,
   ReaderRepository,
   ReaderResult,
 } from '@/domain/repositories/reader-repository';
@@ -35,6 +36,12 @@ export function createSqliteReaderRepository(
   database: SqliteDatabase,
   scope: MaterialScope,
   now: () => Date,
+  saveHighlightedVocabulary?: (
+    transaction: SqliteExecutor,
+    annotation: Annotation,
+    suggestion: HighlightedVocabularySuggestion,
+    explanationLanguage: string,
+  ) => Promise<void>,
 ): ReaderRepository {
   async function transact<T>(
     action: (transaction: SqliteExecutor) => Promise<ReaderResult<T>>,
@@ -266,7 +273,7 @@ export function createSqliteReaderRepository(
         return { kind: 'right', value: undefined };
       });
     },
-    addAnnotation(annotation) {
+    addAnnotation(annotation, highlightedVocabulary) {
       return forSegment<Annotation>(
         annotation,
         async (transaction, segment) => {
@@ -302,7 +309,35 @@ export function createSqliteReaderRepository(
           if (inserted === undefined) {
             throw new Error('Annotation was not created.');
           }
-          return { kind: 'right', value: mapAnnotation(inserted) };
+          const highlight = mapAnnotation(inserted);
+          if (
+            highlight.kind === 'highlight' &&
+            highlightedVocabulary &&
+            saveHighlightedVocabulary
+          ) {
+            const {
+              rows: [settings],
+            } = await transaction.execute(
+              `SELECT settings.auto_save_highlighted_vocabulary, profile.explanation_language
+               FROM app_settings settings
+               JOIN language_profiles profile ON profile.owner_id = settings.owner_id
+               WHERE settings.owner_id = ? AND settings.singleton = 1 AND profile.id = ?
+                 AND settings.deleted_at IS NULL AND profile.deleted_at IS NULL`,
+              [scope.ownerId, scope.languageProfileId],
+            );
+            if (
+              settings &&
+              readerInteger(settings, 'auto_save_highlighted_vocabulary') === 1
+            ) {
+              await saveHighlightedVocabulary(
+                transaction,
+                highlight,
+                highlightedVocabulary,
+                readerText(settings, 'explanation_language'),
+              );
+            }
+          }
+          return { kind: 'right', value: highlight };
         },
       );
     },

@@ -80,7 +80,8 @@ test('F08-A2: export và restore giữ nguyên nội dung, phiên bản cũ, t�
 
     // Configure settings with AI enabled + providerConfigId (must be sanitized out of backup).
     await sourceDb.database.execute(
-      `UPDATE app_settings SET ai_enabled = 1, provider_config_id = 'secret-gateway-id', theme_mode = 'dark'
+      `UPDATE app_settings SET ai_enabled = 1, provider_config_id = 'secret-gateway-id', theme_mode = 'dark',
+       auto_save_highlighted_vocabulary = 0
        WHERE id = ?`,
       [workspace.settings.id],
     );
@@ -292,6 +293,9 @@ test('F08-A2: export và restore giữ nguyên nội dung, phiên bản cũ, t�
     expect(restoredWorkspace.settings.themeMode).toBe('dark');
     expect(restoredWorkspace.settings.providerConfigId).toBeNull();
     expect(restoredWorkspace.settings.aiEnabled).toBe(false);
+    expect(restoredWorkspace.settings.autoSaveHighlightedVocabulary).toBe(
+      false,
+    );
     expect(
       (await targetDb.database.execute('SELECT owner_id FROM ai_cache')).rows,
     ).toHaveLength(0);
@@ -396,6 +400,37 @@ test('F08-A3/A4: từ chối archive hỏng/sai version/traversal/checksum; roll
       kind: 'left',
       error: { code: 'unsupportedVersion' },
     });
+
+    const currentData = JSON.parse(
+      new TextDecoder().decode(
+        validEntries.find(entry => entry.path === 'data.json')!.bytes,
+      ),
+    );
+    delete currentData.appSettings.auto_save_highlighted_vocabulary;
+    const legacyData = encodeUtf8(JSON.stringify(currentData));
+    const legacyZip = buildZipArchive([
+      {
+        path: 'manifest.json',
+        bytes: encodeUtf8(
+          JSON.stringify({
+            ...manifestObj,
+            schemaVersion: 14,
+            checksums: {
+              ...manifestObj.checksums,
+              'data.json': sha256Hex(legacyData),
+            },
+          }),
+        ),
+      },
+      { path: 'data.json', bytes: legacyData },
+      ...validEntries.filter(
+        entry => entry.path !== 'manifest.json' && entry.path !== 'data.json',
+      ),
+    ]);
+    expect(
+      value(backup.inspectArchiveBytes(legacyZip)).data.appSettings
+        .auto_save_highlighted_vocabulary,
+    ).toBe(1);
 
     // 4. Checksum mismatch.
     const badData = encodeUtf8('{"corrupted":true}');

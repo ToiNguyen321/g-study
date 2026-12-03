@@ -18,6 +18,8 @@ import { ListeningScreen } from '@/presentation/screens/listening';
 import { LibraryScreen } from '@/presentation/screens/library';
 import { MistakeDetailScreen } from '@/presentation/screens/mistake-detail';
 import { MistakesScreen } from '@/presentation/screens/mistakes';
+import { OfflineLessonAudioScreen } from '@/presentation/screens/offline-lesson-audio';
+import { OfflineVoiceScreen } from '@/presentation/screens/offline-voice';
 import { PracticeScreen } from '@/presentation/screens/practice';
 import { PracticeResultScreen } from '@/presentation/screens/practice-result';
 import { ProgressScreen } from '@/presentation/screens/progress';
@@ -104,6 +106,8 @@ const AppStack = createNativeStackNavigator({
   screens: {
     Tabs: AppTabs,
     Settings: SettingsScreen,
+    OfflineVoice: OfflineVoiceScreen,
+    OfflineLessonAudio: OfflineLessonAudioScreen,
     BackupRestore: BackupRestoreScreen,
     Reader: ReaderScreen,
     Translation: TranslationScreen,

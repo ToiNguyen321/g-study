@@ -5,6 +5,7 @@ const labels = {
   storage: 'review.error.storage',
   notFound: 'review.error.notFound',
   conflict: 'review.error.conflict',
+  clock: 'review.error.clock',
   validation: 'review.error.validation',
 } satisfies Record<ReviewError['code'], TranslationKey>;
 

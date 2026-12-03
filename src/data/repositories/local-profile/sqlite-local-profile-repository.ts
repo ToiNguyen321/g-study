@@ -1,3 +1,4 @@
+import type { ResultState } from '@/core/result-state';
 import type {
   SqliteDatabase,
   SqliteExecutor,
@@ -18,7 +19,8 @@ async function loadWorkspace(
   const {
     rows: [settings],
   } = await executor.execute(
-    `SELECT ${recordColumns}, active_language_profile_id, ai_enabled, provider_config_id, ui_locale, theme_mode
+    `SELECT ${recordColumns}, active_language_profile_id, ai_enabled, provider_config_id, ui_locale, theme_mode,
+            auto_save_highlighted_vocabulary
      FROM app_settings WHERE singleton = 1`,
   );
   if (settings === undefined) {
@@ -74,23 +76,36 @@ export function createSqliteLocalProfileRepository(
   database: SqliteDatabase,
   now: () => Date,
 ): LocalProfileRepository {
-  return {
-    async setThemeMode({ id, ownerId }, mode) {
-      try {
-        const { rows } = await database.execute(
-          `UPDATE app_settings
-           SET theme_mode = ?, updated_at = ?, revision = revision + 1
-           WHERE id = ? AND owner_id = ? AND deleted_at IS NULL
-           RETURNING id`,
-          [mode, now().toISOString(), id, ownerId],
-        );
-        if (rows.length !== 1) {
-          throw new Error('The local settings could not be updated.');
-        }
-        return { kind: 'right', value: undefined };
-      } catch (cause) {
-        return { kind: 'left', error: { code: 'storage', cause } };
+  async function updateSetting(
+    { id, ownerId }: Pick<LocalWorkspace['settings'], 'id' | 'ownerId'>,
+    column: 'theme_mode' | 'auto_save_highlighted_vocabulary',
+    value: string | number,
+  ): Promise<ResultState<void>> {
+    try {
+      const { rows } = await database.execute(
+        `UPDATE app_settings
+         SET ${column} = ?, updated_at = ?, revision = revision + 1
+         WHERE id = ? AND owner_id = ? AND deleted_at IS NULL
+         RETURNING id`,
+        [value, now().toISOString(), id, ownerId],
+      );
+      if (rows.length !== 1) {
+        throw new Error('The local settings could not be updated.');
       }
+      return { kind: 'right', value: undefined };
+    } catch (cause) {
+      return { kind: 'left', error: { code: 'storage', cause } };
+    }
+  }
+
+  return {
+    setThemeMode: (scope, mode) => updateSetting(scope, 'theme_mode', mode),
+    setAutoSaveHighlightedVocabulary(scope, enabled) {
+      return updateSetting(
+        scope,
+        'auto_save_highlighted_vocabulary',
+        Number(enabled),
+      );
     },
     async updateLearningPreferences({ id, ownerId }, input) {
       if (

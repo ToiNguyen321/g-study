@@ -251,6 +251,8 @@ export function useListeningViewModel(params: ListeningParams) {
     openResult,
     stay: () => setConfirmMove(null),
     back: navigation.goBack,
+    openOfflineAudio: () =>
+      navigation.navigate('OfflineLessonAudio', { materialId }),
     changeAnswer: (value: string) => {
       setAnswer(value);
       setError(null);

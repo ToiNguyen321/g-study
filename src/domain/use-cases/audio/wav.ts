@@ -1,7 +1,7 @@
 import { sampleAudioMaxBytes } from '@/domain/entities/audio/sample-audio';
 
-/** Validates unary Gemini LPCM output before giving bytes to a native decoder. */
-export function wavDuration(bytes: Uint8Array) {
+/** Finds the audio payload of a bounded 24 kHz mono PCM WAV, including files with extra RIFF chunks. */
+export function readWavPcm(bytes: Uint8Array) {
   if (bytes.length < 44 || bytes.length > sampleAudioMaxBytes) return null;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const fourCC = (offset: number) =>
@@ -14,6 +14,7 @@ export function wavDuration(bytes: Uint8Array) {
     return null;
   let hasFormat = false;
   let dataLength = 0;
+  let dataStart = 0;
   let offset = 12;
   while (offset + 8 <= bytes.length) {
     const id = fourCC(offset);
@@ -38,9 +39,41 @@ export function wavDuration(bytes: Uint8Array) {
       if (!hasFormat || dataLength !== 0 || size === 0 || size % 2 !== 0)
         return null;
       dataLength = size;
+      dataStart = body;
     }
     offset = next;
   }
   if (offset !== bytes.length || dataLength === 0) return null;
-  return Math.max(1, Math.round(dataLength / 48));
+  return bytes.subarray(dataStart, dataStart + dataLength);
+}
+
+/** Validates unary Gemini LPCM output before giving bytes to a native decoder. */
+export function wavDuration(bytes: Uint8Array) {
+  const pcm = readWavPcm(bytes);
+  return pcm ? Math.max(1, Math.round(pcm.length / 48)) : null;
+}
+
+/** Wraps frame-aligned 24 kHz mono PCM in a standalone WAV file. */
+export function encodeWavPcm(pcm: Uint8Array) {
+  const bytes = new Uint8Array(44 + pcm.length);
+  const view = new DataView(bytes.buffer);
+  const fourCC = (offset: number, id: string) => {
+    for (let index = 0; index < 4; index++)
+      bytes[offset + index] = id.charCodeAt(index);
+  };
+  fourCC(0, 'RIFF');
+  fourCC(8, 'WAVE');
+  fourCC(12, 'fmt ');
+  fourCC(36, 'data');
+  view.setUint32(4, bytes.length - 8, true);
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, 24_000, true);
+  view.setUint32(28, 48_000, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  view.setUint32(40, pcm.length, true);
+  bytes.set(pcm, 44);
+  return bytes;
 }

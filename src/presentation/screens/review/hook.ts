@@ -1,335 +1,462 @@
-import { StackActions, useNavigation } from '@react-navigation/native';
-import { useEffect, useMemo, useState } from 'react';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AccessibilityInfo, Animated, AppState, Easing } from 'react-native';
 
-import {
-  reviewRatings,
-  type ReviewCard,
-  type ReviewDeckStats,
-  type ReviewDecksSummary,
-  type ReviewError,
-  type ReviewRating,
+import type {
+  ReviewDecksSummary,
+  ReviewDeckStats,
+  ReviewError,
+  ReviewRating,
+  ReviewResult,
 } from '@/domain/entities/review/review';
+import type {
+  StudyConfig,
+  StudyPreview,
+  StudyState,
+} from '@/domain/entities/review/study';
 import {
   cardActiveRecallHint,
   ebbinghausCurvePoints,
-  ebbinghausRetention,
-  ebbinghausStabilityDays,
-  previewInterval,
 } from '@/domain/use-cases/review/schedule';
-import { useReview } from '@/presentation/hooks/use-review';
+import { useReview, useStudy } from '@/presentation/hooks/use-review';
 
 export type ReviewDeckScope =
   | { kind: 'all' }
   | { kind: 'material'; materialId: string }
   | { kind: 'topic'; tag: string };
 
-export type ReviewScreenMode = 'study' | 'stats';
-
-type IntervalPreview = ReturnType<typeof previewInterval>;
-
-const emptyStats: ReviewDeckStats = {
-  newCount: 0,
-  learningCount: 0,
-  reviewingCount: 0,
-  dueCount: 0,
-  masteredCount: 0,
-  totalCount: 0,
-  totalReviews: 0,
-  againCount: 0,
-  hardCount: 0,
-  goodCount: 0,
-  easyCount: 0,
-  retentionRate: null,
-  avgIntervalDays: 0,
-  avgStabilityDays: 0,
-  avgRetentionPercent: 100,
-  atRiskCount: 0,
-};
-
+export const reviewMotion = {
+  flipHalf: 150,
+  exit: 210,
+  enter: 240,
+  progress: 250,
+  perspective: 1200,
+  edge: 90,
+  tilt: 12,
+} as const;
 const emptyDecks: ReviewDecksSummary = {
   all: { dueCount: 0, totalCount: 0 },
   materials: [],
   topics: [],
 };
 
-function initialScope(materialId?: string, tag?: string): ReviewDeckScope {
-  if (materialId?.trim()) {
-    return { kind: 'material', materialId: materialId.trim() };
-  }
-  if (tag?.trim()) {
-    return { kind: 'topic', tag: tag.trim() };
-  }
-  return { kind: 'all' };
+function defaultConfig(
+  materialId?: string,
+  tag?: string,
+  vocabularyId?: string,
+  senseId?: string,
+): StudyConfig {
+  return {
+    materialId,
+    tag: materialId || vocabularyId ? undefined : tag,
+    vocabularyId,
+    senseId,
+    mode: materialId || vocabularyId ? 'practice' : 'scheduled',
+    reveal: 'quick',
+    direction: 'targetToExplanation',
+    filter: materialId || vocabularyId ? 'all' : 'due_and_new',
+    limit: null,
+  };
 }
 
 export function useReviewViewModel(
-  initialMaterialId?: string,
-  initialTag?: string,
+  materialId?: string,
+  tag?: string,
+  vocabularyId?: string,
+  senseId?: string,
 ) {
   const review = useReview();
+  const repository = useStudy();
   const navigation = useNavigation();
-  const [deckScope, setDeckScope] = useState<ReviewDeckScope>(() =>
-    initialScope(initialMaterialId, initialTag),
+  const focused = useIsFocused();
+  const [config, setConfig] = useState(() =>
+    defaultConfig(materialId, tag, vocabularyId, senseId),
   );
-  const [deckChosen, setDeckChosen] = useState(
-    Boolean(initialMaterialId?.trim() || initialTag?.trim()),
-  );
-  const [screenMode, setScreenMode] = useState<ReviewScreenMode>('study');
-  const [decks, setDecks] = useState<ReviewDecksSummary>(emptyDecks);
-  const [cards, setCards] = useState<ReviewCard[] | null>(null);
-  const [stats, setStats] = useState<ReviewDeckStats>(emptyStats);
-  const [index, setIndex] = useState(0);
-  const [sessionInitialTotal, setSessionInitialTotal] = useState(0);
+  const [preview, setPreview] = useState<StudyPreview | null>(null);
+  const [decks, setDecks] = useState(emptyDecks);
+  const [stats, setStats] = useState<ReviewDeckStats | null>(null);
+  const [state, setState] = useState<StudyState | null>(null);
+  const [unfinished, setUnfinished] = useState<StudyState | null>(null);
+  const [error, setError] = useState<ReviewError | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [statsVisible, setStatsVisible] = useState(false);
   const [revealed, setRevealed] = useState(false);
   const [showingFront, setShowingFront] = useState(true);
-  const [hintVisible, setHintVisible] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [completedCount, setCompletedCount] = useState(0);
-  const [sessionEnded, setSessionEnded] = useState(false);
-  const [requeuedCardIds, setRequeuedCardIds] = useState<
-    Record<string, boolean>
-  >({});
-  const [sessionRatings, setSessionRatings] = useState<
-    Record<ReviewRating, number>
-  >({
-    again: 0,
-    hard: 0,
-    good: 0,
-    easy: 0,
-  });
-  const [loadError, setLoadError] = useState<ReviewError | null>(null);
-  const [rateError, setRateError] = useState<ReviewError | null>(null);
-  const [request, setRequest] = useState(0);
-
-  useEffect(() => {
-    setDeckScope(initialScope(initialMaterialId, initialTag));
-  }, [initialMaterialId, initialTag]);
-
-  useEffect(() => {
-    let active = true;
-    review.decks().then(result => {
-      if (!active) return;
-      if (result.kind === 'right') {
-        setDecks(result.value);
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, [review, request, completedCount, sessionRatings.again]);
-
-  useEffect(() => {
-    let active = true;
-    setLoadError(null);
-    const options =
-      deckScope.kind === 'material'
-        ? { materialId: deckScope.materialId }
-        : deckScope.kind === 'topic'
-        ? { tag: deckScope.tag }
-        : undefined;
-    review.dueQueue(options).then(result => {
-      if (!active) return;
-      if (result.kind === 'left') {
-        setLoadError(result.error);
-        setCards([]);
-        setStats(emptyStats);
-        setSessionInitialTotal(0);
-        return;
-      }
-      setCards(result.value.cards);
-      setStats(result.value.stats);
-      setSessionInitialTotal(result.value.cards.length);
-      setIndex(0);
-      setRevealed(false);
-      setShowingFront(true);
-      setHintVisible(false);
-      setCompletedCount(0);
-      setSessionEnded(false);
-      setRequeuedCardIds({});
-      setSessionRatings({ again: 0, hard: 0, good: 0, easy: 0 });
-      setRateError(null);
-    });
-    return () => {
-      active = false;
-    };
-  }, [review, deckScope, request]);
-
-  const currentCard = cards && index < cards.length ? cards[index] : null;
-  const completed =
-    sessionEnded ||
-    (cards !== null && sessionInitialTotal > 0 && index >= cards.length);
-
-  const selectedDeckLabel = useMemo(() => {
-    if (deckScope.kind === 'material') {
-      return (
-        decks.materials.find(item => item.id === deckScope.materialId)?.title ??
-        null
-      );
-    }
-    if (deckScope.kind === 'topic') {
-      return deckScope.tag;
-    }
-    return null;
-  }, [deckScope, decks.materials]);
-
-  const intervalPreviews = useMemo<Record<
-    ReviewRating,
-    IntervalPreview
-  > | null>(() => {
-    if (!currentCard) return null;
-    const now = new Date();
-    return reviewRatings.reduce((acc, rating) => {
-      acc[rating] = previewInterval(currentCard, rating, now);
-      return acc;
-    }, {} as Record<ReviewRating, IntervalPreview>);
-  }, [currentCard]);
-
-  const currentCardRetentionPercent = useMemo(() => {
-    if (!currentCard) return 100;
-    return Math.round(ebbinghausRetention(currentCard, new Date()) * 100);
-  }, [currentCard]);
-
-  const currentCardStabilityDays = useMemo(() => {
-    if (!currentCard) return 0;
-    return ebbinghausStabilityDays(currentCard);
-  }, [currentCard]);
-
-  const currentHint = useMemo(() => {
-    if (!currentCard) return '';
-    return cardActiveRecallHint(currentCard);
-  }, [currentCard]);
-
-  const curvePoints = useMemo(
-    () => ebbinghausCurvePoints(stats.avgStabilityDays),
-    [stats.avgStabilityDays],
+  const [hint, setHint] = useState(false);
+  const [request, retry] = useState(0);
+  const [reduced, setReduced] = useState(true);
+  const [foreground, setForeground] = useState(
+    AppState.currentState !== 'background' &&
+      AppState.currentState !== 'inactive',
   );
+  const mounted = useRef(false);
+  const pending = useRef(false);
+  const flipping = useRef(false);
+  const angle = useRef(new Animated.Value(0)).current;
+  const slide = useRef(new Animated.Value(0)).current;
+  const fade = useRef(new Animated.Value(1)).current;
+  const scale = useRef(new Animated.Value(1)).current;
+  const progress = useRef(new Animated.Value(0)).current;
+  const allowMotion = useRef(false);
+  const attempt = state?.current;
 
-  const sessionTotalRatings =
-    sessionRatings.again +
-    sessionRatings.hard +
-    sessionRatings.good +
-    sessionRatings.easy;
-  const sessionSuccessCount =
-    sessionRatings.hard + sessionRatings.good + sessionRatings.easy;
-  const sessionAccuracyPercent =
-    sessionTotalRatings > 0
-      ? Math.round((sessionSuccessCount / sessionTotalRatings) * 100)
-      : 100;
-
-  async function rate(rating: ReviewRating) {
-    if (!currentCard || saving || !revealed) return;
-    setSaving(true);
-    setRateError(null);
-    const result = await review.rate({
-      cardId: currentCard.id,
-      revision: currentCard.revision,
-      rating,
-      actionId: `${currentCard.id}-${currentCard.revision}-${rating}-${index}-${request}`,
+  useEffect(() => {
+    mounted.current = true;
+    AccessibilityInfo.isReduceMotionEnabled().then(value => {
+      if (mounted.current) setReduced(value);
     });
-    setSaving(false);
-    if (result.kind === 'left') {
-      setRateError(result.error);
+    const listener = AccessibilityInfo.addEventListener(
+      'reduceMotionChanged',
+      setReduced,
+    );
+    const appListener = AppState.addEventListener('change', value =>
+      setForeground(value === 'active'),
+    );
+    return () => {
+      mounted.current = false;
+      listener.remove();
+      appListener.remove();
+      angle.stopAnimation();
+      slide.stopAnimation();
+      fade.stopAnimation();
+      scale.stopAnimation();
+    };
+  }, [angle, slide, fade, scale]);
+
+  useEffect(() => {
+    allowMotion.current = focused && foreground && !reduced;
+    if (allowMotion.current) return;
+    angle.stopAnimation();
+    angle.setValue(0);
+    slide.stopAnimation();
+    fade.stopAnimation();
+    scale.stopAnimation();
+  }, [angle, fade, focused, foreground, reduced, scale, slide]);
+
+  const percentage = state?.totals ? (100 * state.reviewed) / state.totals : 0;
+  useEffect(() => {
+    if (reduced) {
+      progress.setValue(percentage);
       return;
     }
+    const animation = Animated.timing(progress, {
+      toValue: percentage,
+      duration: reviewMotion.progress,
+      useNativeDriver: false,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [percentage, progress, reduced]);
 
-    setSessionRatings(prev => ({ ...prev, [rating]: prev[rating] + 1 }));
+  useEffect(() => {
+    if (!focused) return;
+    let active = true;
+    Promise.all([
+      review.decks(),
+      repository.current(),
+      review.dueQueue({ limit: 1 }),
+    ]).then(([deckResult, sessionResult, statsResult]) => {
+      if (!active) return;
+      if (deckResult.kind === 'right') setDecks(deckResult.value);
+      if (sessionResult.kind === 'right') setUnfinished(sessionResult.value);
+      else setError(sessionResult.error);
+      if (statsResult.kind === 'right') setStats(statsResult.value.stats);
+      setLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [focused, request, review, repository]);
 
-    if (rating === 'again') {
-      // Active Recall: failed recall schedules +10m in DB and re-queues the card at the end of this session.
-      const updatedCard = result.value.card;
-      setRequeuedCardIds(prev => ({ ...prev, [updatedCard.id]: true }));
-      setCards(prev => (prev ? [...prev, updatedCard] : [updatedCard]));
-      setIndex(current => current + 1);
-      setRevealed(false);
-      setShowingFront(true);
-      setHintVisible(false);
-      return;
-    }
+  useEffect(() => {
+    let active = true;
+    setPreview(null);
+    repository.preview(config).then(result => {
+      if (!active) return;
+      if (result.kind === 'right') setPreview(result.value);
+      else setError(result.error);
+    });
+    return () => {
+      active = false;
+    };
+  }, [config, repository, request]);
 
-    setCompletedCount(count => count + 1);
-    setStats(current => ({
-      ...current,
-      dueCount: Math.max(0, current.dueCount - 1),
-    }));
-    setIndex(current => current + 1);
+  const resetCard = useCallback(() => {
+    angle.stopAnimation();
+    angle.setValue(0);
+    flipping.current = false;
     setRevealed(false);
     setShowingFront(true);
-    setHintVisible(false);
+    setHint(false);
+  }, [angle]);
+
+  useEffect(() => {
+    if (
+      !focused ||
+      !foreground ||
+      !state?.waitingUntil ||
+      state.current ||
+      state.session.status !== 'active'
+    )
+      return;
+    const id = state.session.id;
+    const delay = Math.max(0, Date.parse(state.waitingUntil) - Date.now());
+    const timer = setTimeout(() => {
+      if (pending.current) return;
+      repository.resume(id).then(result => {
+        if (!mounted.current || pending.current) return;
+        if (result.kind === 'right') {
+          resetCard();
+          setState(result.value);
+        } else setError(result.error);
+      });
+    }, Math.min(delay + 50, 60_000));
+    return () => clearTimeout(timer);
+  }, [focused, foreground, repository, resetCard, state]);
+
+  function changeConfig(next: StudyConfig) {
+    setError(null);
+    setConfig(next);
   }
 
-  function applyScope(next: ReviewDeckScope) {
-    setDeckChosen(true);
-    if (
-      next.kind === deckScope.kind &&
-      ((next.kind === 'all' && deckScope.kind === 'all') ||
-        (next.kind === 'material' &&
-          deckScope.kind === 'material' &&
-          next.materialId === deckScope.materialId) ||
-        (next.kind === 'topic' &&
-          deckScope.kind === 'topic' &&
-          next.tag === deckScope.tag))
-    ) {
+  async function mutate<T>(
+    operation: () => Promise<ReviewResult<T>>,
+    onSuccess: (value: T) => Promise<void> | void,
+  ) {
+    if (pending.current) return;
+    pending.current = true;
+    setSaving(true);
+    setError(null);
+    try {
+      const result = await operation();
+      if (!mounted.current) return;
+      if (result.kind === 'left') setError(result.error);
+      else await onSuccess(result.value);
+    } finally {
+      pending.current = false;
+      if (mounted.current) setSaving(false);
+    }
+  }
+
+  function showState(next: StudyState) {
+    resetCard();
+    setState(next);
+    setUnfinished(next.session.status === 'ended' ? null : next);
+  }
+
+  function timing(value: Animated.Value, toValue: number, duration: number) {
+    return Animated.timing(value, {
+      toValue,
+      duration,
+      easing: Easing.inOut(Easing.cubic),
+      useNativeDriver: true,
+    });
+  }
+
+  async function transition(
+    next: StudyState,
+    direction: number,
+    distance: number,
+  ) {
+    // The transaction already moved the durable cursor. Motion only transitions the committed snapshot.
+    if (!allowMotion.current) {
+      showState(next);
       return;
     }
-    setCards(null);
-    setDeckScope(next);
+    await new Promise<void>(resolve => {
+      Animated.parallel([
+        timing(slide, distance * direction, reviewMotion.exit),
+        timing(fade, 0, reviewMotion.exit),
+      ]).start(() => resolve());
+    });
+    if (!mounted.current) return;
+    showState(next);
+    slide.setValue(0);
+    if (!allowMotion.current) {
+      fade.setValue(1);
+      scale.setValue(1);
+      return;
+    }
+    fade.setValue(0);
+    scale.setValue(0.94);
+    Animated.parallel([
+      timing(fade, 1, reviewMotion.enter),
+      timing(scale, 1, reviewMotion.enter),
+    ]).start();
   }
 
-  return {
-    loading: cards === null,
-    cards: cards ?? [],
-    currentCard,
-    isCurrentRequeued: currentCard
-      ? Boolean(requeuedCardIds[currentCard.id])
-      : false,
-    hasRequeuedCards: Object.keys(requeuedCardIds).length > 0,
-    index,
-    total: sessionInitialTotal,
-    completed,
-    completedCount,
-    revealed,
-    showingFront,
-    hintVisible,
-    currentHint,
-    saving,
-    loadError,
-    rateError,
-    stats,
-    decks,
-    deckScope,
-    deckChosen,
-    selectedDeckLabel,
-    screenMode,
-    setScreenMode,
-    intervalPreviews,
-    currentCardRetentionPercent,
-    currentCardStabilityDays,
-    curvePoints,
-    sessionRatings,
-    sessionTotalRatings,
-    sessionAccuracyPercent,
-    selectAllDecks: () => applyScope({ kind: 'all' }),
-    selectMaterial: (materialId: string) =>
-      applyScope({ kind: 'material', materialId }),
-    selectTopic: (tag: string) => applyScope({ kind: 'topic', tag }),
-    toggleHint: () => setHintVisible(current => !current),
-    reveal: () => {
-      setRevealed(true);
-      setShowingFront(false);
-    },
-    flipCard: () => {
-      if (!revealed) {
-        setRevealed(true);
-        setShowingFront(false);
+  function flip() {
+    if (pending.current || flipping.current || !attempt) return;
+    const showBack = showingFront;
+    function apply() {
+      setShowingFront(!showBack);
+      if (showBack) setRevealed(true);
+    }
+    if (reduced) {
+      apply();
+      return;
+    }
+    flipping.current = true;
+    const edge = showBack ? reviewMotion.edge : -reviewMotion.edge;
+    timing(angle, edge, reviewMotion.flipHalf).start(({ finished }) => {
+      if (!finished || !mounted.current) {
+        flipping.current = false;
         return;
       }
-      setShowingFront(current => !current);
+      apply();
+      angle.setValue(-edge);
+      timing(angle, 0, reviewMotion.flipHalf).start(() => {
+        flipping.current = false;
+      });
+    });
+  }
+
+  const deckScope: ReviewDeckScope = config.materialId
+    ? { kind: 'material', materialId: config.materialId }
+    : config.tag
+    ? { kind: 'topic', tag: config.tag }
+    : { kind: 'all' };
+  const currentScope = state?.session ?? config;
+  const title = currentScope.materialId
+    ? decks.materials.find(deck => deck.id === currentScope.materialId)?.title
+    : currentScope.tag;
+  const currentCard = attempt?.card;
+  const curvePoints = useMemo(
+    () => ebbinghausCurvePoints(stats?.avgStabilityDays ?? 0),
+    [stats],
+  );
+
+  return {
+    config,
+    preview,
+    decks,
+    deckScope,
+    title,
+    stats,
+    curvePoints,
+    state,
+    unfinished,
+    loading,
+    saving,
+    error,
+    statsVisible,
+    setStatsVisible,
+    attempt,
+    showingFront,
+    revealed,
+    hint,
+    setHint,
+    flip,
+    angle,
+    slide,
+    fade,
+    scale,
+    progress,
+    intervalPreviews: attempt?.intervalPreviews ?? null,
+    currentHint: currentCard
+      ? currentCard.direction === 'explanationToTarget'
+        ? Array.from(currentCard.surfaceForm)[0] ?? ''
+        : cardActiveRecallHint(currentCard)
+      : '',
+    changeConfig,
+    selectScope(next: ReviewDeckScope) {
+      if (materialId || vocabularyId) return;
+      changeConfig(
+        defaultConfig(
+          next.kind === 'material' ? next.materialId : undefined,
+          next.kind === 'topic' ? next.tag : undefined,
+        ),
+      );
     },
-    endSessionEarly: () => setSessionEnded(true),
-    rate,
-    retry: () => setRequest(current => current + 1),
-    goBack: () => navigation.goBack(),
-    finish: () =>
-      navigation.dispatch(StackActions.popTo('Tabs', { screen: 'Home' })),
+    start: () => mutate(() => repository.start(config), showState),
+    resume: (id: string) => mutate(() => repository.resume(id), showState),
+    rate(rating: ReviewRating, distance: number) {
+      if (
+        !state ||
+        !attempt ||
+        (state.session.reveal === 'verified' && !revealed)
+      )
+        return;
+      if (!pending.current) {
+        angle.stopAnimation();
+        angle.setValue(0);
+      }
+      return mutate(
+        () =>
+          repository.rate(
+            state.session.id,
+            attempt.id,
+            attempt.card.revision,
+            rating,
+            revealed,
+          ),
+        next =>
+          transition(
+            next,
+            rating === 'again' || rating === 'hard' ? -1 : 1,
+            distance,
+          ),
+      );
+    },
+    undo(distance: number) {
+      if (!state) return;
+      return mutate(
+        () => repository.undo(state.session.id),
+        next => transition(next, -1, distance * 0.25),
+      );
+    },
+    end(id: string, showResult = true) {
+      return mutate(
+        () => repository.end(id),
+        next => {
+          if (showResult) showState(next);
+          else setUnfinished(null);
+        },
+      );
+    },
+    pauseAndExit(exit: () => void) {
+      const id = state?.session.id;
+      if (!id || state.session.status === 'ended') {
+        exit();
+        return;
+      }
+      return mutate(() => repository.pause(id), exit);
+    },
+    practiceForgotten() {
+      if (state?.session.status !== 'ended' || !state.forgotten) return;
+      const {
+        materialId: source,
+        tag: topic,
+        vocabularyId: word,
+        senseId: sense,
+        direction,
+        reveal,
+        id,
+      } = state.session;
+      return mutate(
+        () =>
+          repository.start(
+            {
+              materialId: source,
+              tag: topic,
+              vocabularyId: word,
+              senseId: sense,
+              mode: 'practice',
+              direction,
+              reveal,
+              filter: 'all',
+              limit: null,
+            },
+            id,
+          ),
+        showState,
+      );
+    },
+    retry: () => {
+      setError(null);
+      retry(value => value + 1);
+    },
+    goBack: navigation.goBack,
   };
 }

@@ -10,7 +10,6 @@ import { localProfileMigration } from '@/data/datasources/local/sqlite/migration
 import { libraryMigration } from '@/data/datasources/local/sqlite/migrations/002-library';
 import { themeModeMigration } from '@/data/datasources/local/sqlite/migrations/003-theme-mode';
 import { readerMigration } from '@/data/datasources/local/sqlite/migrations/004-reader';
-import { createSqliteLocalProfileRepository } from '@/data/repositories/local-profile/sqlite-local-profile-repository';
 import { createSqliteMaterialRepository } from '@/data/repositories/material/sqlite-material-repository';
 import { createSqliteReaderRepository } from '@/data/repositories/reader/sqlite-reader-repository';
 import { englishLanguageProcessor } from '@/domain/services/english-language-processor';
@@ -20,6 +19,7 @@ import { readerWords } from '@/domain/use-cases/reader/selection';
 import { createReaderMarkLookup } from '@/domain/use-cases/vocabulary/reader-marks';
 
 import { openTestDatabase } from '../test-utils/open-test-database';
+import { seedLegacyWorkspace } from '../test-utils/seed-legacy-workspace';
 
 const timestamp = '2026-12-02T04:00:00.000Z';
 const word = {
@@ -399,9 +399,7 @@ test('migration 5 giữ dữ liệu Reader và rollback nếu schema bị xung �
     }
     await database.execute('PRAGMA user_version = 4');
     const now = () => new Date(timestamp);
-    const workspace = value(
-      await createSqliteLocalProfileRepository(database, now).initialize(),
-    );
+    const workspace = await seedLegacyWorkspace(database, now);
     const scope = {
       ownerId: workspace.profile.id,
       languageProfileId: workspace.languageProfile.id,
@@ -458,7 +456,7 @@ test('migration 5 giữ dữ liệu Reader và rollback nếu schema bị xung �
     await database.execute('DROP TABLE review_cards');
     await migrateLocalDatabase(database);
     expect((await database.execute('PRAGMA user_version')).rows).toEqual([
-      { user_version: 14 },
+      { user_version: 17 },
     ]);
     expect(value(await reader.read(material.id)).annotations).toMatchObject([
       {

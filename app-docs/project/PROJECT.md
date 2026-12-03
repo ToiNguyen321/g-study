@@ -1,0 +1,23 @@
+# Project context — GStudy
+
+## Mục tiêu và giới hạn
+Một người học, ban đầu học tiếng Anh với giải thích tiếng Việt. App mobile đã có base React Native CLI + TypeScript. Lấy nội dung làm trung tâm, local-first, AI hỗ trợ. Không có subscription, tài khoản, cloud sync, khóa học, mạng xã hội, import URL/PDF/video, hội thoại thời gian thực hoặc chấm từng âm vị. Ban đầu UI chỉ hỗ trợ học tiếng Anh nhưng lưu mã ngôn ngữ và tránh tên trường riêng cho tiếng Anh. Không kiếm tiền trong MVP1.
+
+## Luồng thành công xuyên suốt
+Khởi động tạo hồ sơ local và hồ sơ học tiếng Anh không cần đăng nhập. Dán văn bản → đọc → chọn cụm từ → lưu từ kèm ngữ cảnh → nghe audio câu → chép chính tả → ghi âm nhắc lại/shadowing → tùy chọn nhận phản hồi → ôn từ → đóng/mở lại app vẫn còn dữ liệu. Backup và restore bảo toàn nội dung, lịch sử và media. AI lỗi hoặc offline không cản trở đọc, sửa, ôn và nghe audio đã cache.
+
+## Quyết định mặc định
+Locale en-US, giải thích vi; người dùng chọn voice/locale được hỗ trợ. UI tiếng Việt, định danh code tiếng Anh. ID hồ sơ local ổn định; chưa liên kết tài khoản. Luôn cho nhập thủ công từ và bản dịch. Kết quả luyện tập giữ snapshot lịch sử. Điểm chỉ tham khảo, không chứng nhận trình độ. Không gửi toàn văn bản cho AI nếu không có hành động rõ ràng. Xem [AI Provider](../features/AI_PROVIDER.md).
+
+## Phát hành
+Mọi P0 được giao phải đạt AC trong spec sở hữu và DoD chung, hoặc có blocker được chủ dự án chấp nhận. Không tự mở rộng phạm vi sản phẩm. Task mới khai báo dependency và AC trong file feature; cập nhật trạng thái tại [IMPLEMENTATION_STATUS](../IMPLEMENTATION_STATUS.md).
+
+## Profile kỹ thuật đang áp dụng
+- React Native CLI + TypeScript strict; React Navigation; Hermes/New Architecture, Yarn; OP-SQLite local, Unistyles 3, Reanimated/Worklets, Gesture Handler, Gorhom theo manifest thật. Không Expo, không UI kit ngoài. Không ép Zustand, ResultState singleton, RHF/Zod nếu chưa có hoặc chưa được duyệt.
+- Baseline phiên bản và native build xem [snapshot](../features/_BASELINE.md). Kiểm tra manifest/lockfile/native config trước code; snapshot không phải yêu cầu cài hay nâng version.
+- Profile được chọn: Clean Architecture + MVVM, Custom UI First bắt buộc, TypeScript strict, import đích danh và shared components theo Engineering.
+- Alias `@/`, `src/locales/vi.json` và `en.json`; UI Việt mặc định. Shared primitives, composition, error conventions theo source.
+- Các gate lấy lệnh thật từ manifest; baseline dùng Yarn test/typecheck/lint/format, Jest, diff check; iOS dùng CocoaPods workspace theo snapshot mới nhất. Không tự chạy tác vụ phát hành hoặc dùng key thật.
+- Local-first, chưa có cloud sync. [Data contract](DATA_CONTRACT.md) quyết định quy ước DB của GStudy. [Design system](DESIGN_SYSTEM.md) quyết định token và navigation GStudy.
+
+- QA/release: dùng dữ liệu QA riêng và gate theo Engineering; tên thiết bị/scheme/variant kiểm tra trong repo/môi trường thật. Review độc lập nhiều agent chưa được kích hoạt; chỉ dùng khi chủ dự án yêu cầu và duyệt công cụ, quyền chia sẻ và phạm vi. Không mặc định có script `ai-pipeline.sh`.

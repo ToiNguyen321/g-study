@@ -16,14 +16,25 @@ import type {
   ReviewRating,
   ReviewResult,
 } from '@/domain/entities/review/review';
+import type { ReviewIntervalPreviews } from '@/domain/entities/review/study';
 import { vocabularyTypes } from '@/domain/entities/vocabulary/vocabulary';
 import type { VocabularyType } from '@/domain/entities/vocabulary/vocabulary';
 import type { ReviewRepository } from '@/domain/repositories/review-repository';
 import {
   ebbinghausRetention,
   ebbinghausStabilityDays,
+  formatReviewInterval,
+  previewInterval,
   scheduleReview,
 } from '@/domain/use-cases/review/schedule';
+import {
+  decodeFsrsState,
+  encodeFsrsState,
+  replayLegacyForFsrs,
+  scheduleFsrs,
+} from '@/domain/use-cases/review/fsrs';
+
+export type ReviewScheduleEngine = 'legacy-srs' | 'fsrs';
 
 function success<T>(value: T) {
   return { kind: 'right', value } as const;
@@ -52,7 +63,7 @@ function wordTypeValue(value: unknown): VocabularyType {
   return match;
 }
 
-function mapReviewCard(row: SqliteRow): ReviewCard {
+export function mapReviewCard(row: SqliteRow): ReviewCard {
   return {
     id: readerText(row, 'id'),
     vocabularyId: readerText(row, 'vocabulary_id'),
@@ -96,7 +107,17 @@ function nullableCount(row: SqliteRow | undefined, column: string): number {
   return readerInteger(row, column);
 }
 
-function buildScopeFilter(
+export const reviewOccurrenceMatches = `occ.owner_id = card.owner_id
+  AND occ.vocabulary_id = card.vocabulary_id AND occ.deleted_at IS NULL
+  AND mat.deleted_at IS NULL AND mat.archived = 0
+  AND mat.language_profile_id = card.language_profile_id
+  AND occ.content_version = mat.content_version
+  AND (occ.sense_id = card.sense_id OR (occ.sense_id IS NULL AND
+    (SELECT count(*) FROM vocabulary_senses candidate WHERE candidate.owner_id = occ.owner_id
+     AND candidate.vocabulary_id = occ.vocabulary_id AND candidate.deleted_at IS NULL
+     AND length(trim(candidate.meaning)) > 0) = 1))`;
+
+export function buildScopeFilter(
   materialId?: string,
   tag?: string,
 ): {
@@ -108,11 +129,8 @@ function buildScopeFilter(
       clause: `AND EXISTS (
         SELECT 1 FROM vocabulary_occurrences occ
         JOIN materials mat ON mat.owner_id = occ.owner_id AND mat.id = occ.material_id
-        WHERE occ.owner_id = card.owner_id
-          AND occ.vocabulary_id = card.vocabulary_id
+        WHERE ${reviewOccurrenceMatches}
           AND occ.material_id = ?
-          AND occ.deleted_at IS NULL
-          AND mat.deleted_at IS NULL
       )`,
       params: [materialId],
     };
@@ -122,11 +140,7 @@ function buildScopeFilter(
       clause: `AND EXISTS (
         SELECT 1 FROM vocabulary_occurrences occ
         JOIN materials mat ON mat.owner_id = occ.owner_id AND mat.id = occ.material_id
-        WHERE occ.owner_id = card.owner_id
-          AND occ.vocabulary_id = card.vocabulary_id
-          AND occ.deleted_at IS NULL
-          AND mat.deleted_at IS NULL
-          AND mat.archived = 0
+        WHERE ${reviewOccurrenceMatches}
           AND EXISTS (
             SELECT 1 FROM json_each(mat.tags) jt
             WHERE lower(trim(jt.value)) = lower(trim(?))
@@ -138,7 +152,7 @@ function buildScopeFilter(
   return { clause: '', params: [] };
 }
 
-const cardColumns = `card.id, card.vocabulary_id, card.sense_id, card.direction, card.due_at,
+export const cardColumns = `card.id, card.vocabulary_id, card.sense_id, card.direction, card.due_at,
   card.interval_days, card.repetitions, card.lapses, card.last_reviewed_at, card.revision,
   word.surface_form, word.type, word.phonetic, word.part_of_speech, word.personal_note,
   sense.meaning, sense.definition, sense.example, sense.example_translation`;
@@ -146,10 +160,66 @@ const cardColumns = `card.id, card.vocabulary_id, card.sense_id, card.direction,
 const logColumns =
   'id, card_id, action_id, rating, reviewed_at, previous_due_at, next_due_at, interval_days';
 
+/** Selects the same FSRS state or legacy fallback for previews and committed ratings. */
+async function loadFsrsState(
+  db: SqliteExecutor,
+  ownerId: string,
+  card: ReviewCard,
+  engine: ReviewScheduleEngine,
+) {
+  if (engine === 'legacy-srs') return null;
+  const {
+    rows: [memory],
+  } = await db.execute(
+    'SELECT scheduler_state FROM review_cards WHERE owner_id = ? AND id = ?',
+    [ownerId, card.id],
+  );
+  const state =
+    typeof memory?.scheduler_state === 'string'
+      ? decodeFsrsState(memory.scheduler_state)
+      : null;
+  if (
+    state &&
+    (state.last_review?.toISOString() ?? null) === card.lastReviewedAt
+  )
+    return state;
+  const { rows } = await db.execute(
+    `SELECT ${logColumns} FROM effective_review_logs WHERE owner_id = ? AND card_id = ?`,
+    [ownerId, card.id],
+  );
+  // Incomplete history stays on the legacy scheduler.
+  return replayLegacyForFsrs(card, rows.map(mapReviewLog));
+}
+
+/** Produces read-only rating previews for the card and the current clock snapshot. */
+export async function previewReviewIntervals(
+  db: SqliteExecutor,
+  ownerId: string,
+  card: ReviewCard,
+  engine: ReviewScheduleEngine,
+  time: Date,
+): Promise<ReviewIntervalPreviews> {
+  const state = await loadFsrsState(db, ownerId, card, engine);
+  const preview = (rating: ReviewRating) =>
+    state
+      ? formatReviewInterval(
+          scheduleFsrs(state, rating, time).due.toISOString(),
+          time,
+        )
+      : previewInterval(card, rating, time);
+  return {
+    again: preview('again'),
+    hard: preview('hard'),
+    good: preview('good'),
+    easy: preview('easy'),
+  };
+}
+
 export function createSqliteReviewRepository(
   database: SqliteDatabase,
   scope: MaterialScope,
   now: () => Date,
+  engine: ReviewScheduleEngine = 'legacy-srs',
 ): ReviewRepository {
   const { ownerId, languageProfileId } = scope;
 
@@ -296,7 +366,7 @@ export function createSqliteReviewRepository(
              sum(CASE WHEN log.rating = 'hard' THEN 1 ELSE 0 END) AS hard_count,
              sum(CASE WHEN log.rating = 'good' THEN 1 ELSE 0 END) AS good_count,
              sum(CASE WHEN log.rating = 'easy' THEN 1 ELSE 0 END) AS easy_count
-           FROM review_logs log
+           FROM effective_review_logs log
            JOIN active_review_cards card ON card.owner_id = log.owner_id AND card.id = log.card_id
            WHERE card.owner_id = ? AND card.language_profile_id = ? ${scopeClause}`,
           scopeParams,
@@ -391,7 +461,7 @@ export function createSqliteReviewRepository(
            LEFT JOIN active_review_cards card
              ON card.owner_id = occ.owner_id
              AND card.language_profile_id = mat.language_profile_id
-             AND card.vocabulary_id = occ.vocabulary_id
+             AND ${reviewOccurrenceMatches}
            WHERE mat.owner_id = ?
              AND mat.language_profile_id = ?
              AND mat.deleted_at IS NULL
@@ -416,7 +486,7 @@ export function createSqliteReviewRepository(
            LEFT JOIN active_review_cards card
              ON card.owner_id = occ.owner_id
              AND card.language_profile_id = mat.language_profile_id
-             AND card.vocabulary_id = occ.vocabulary_id
+             AND ${reviewOccurrenceMatches}
            WHERE mat.owner_id = ?
              AND mat.language_profile_id = ?
              AND mat.deleted_at IS NULL
@@ -476,13 +546,27 @@ export function createSqliteReviewRepository(
           return reviewFailure('conflict');
         }
 
-        const scheduled = scheduleReview(currentCard, input.rating, now());
+        const time = now();
+        let scheduled = scheduleReview(currentCard, input.rating, time);
+        let schedulerState: string | null = null;
+        const fsrsCard = await loadFsrsState(tx, ownerId, currentCard, engine);
+        if (fsrsCard) {
+          const next = scheduleFsrs(fsrsCard, input.rating, time);
+          schedulerState = encodeFsrsState(next);
+          scheduled = {
+            ...scheduled,
+            nextDueAt: next.due.toISOString(),
+            intervalDays: next.scheduled_days,
+            repetitions: next.reps,
+            lapses: next.lapses,
+          };
+        }
         const {
           rows: [updatedRow],
         } = await tx.execute(
           `UPDATE review_cards
            SET due_at = ?, interval_days = ?, repetitions = ?, lapses = ?,
-               last_reviewed_at = ?, updated_at = ?, revision = revision + 1
+               last_reviewed_at = ?, updated_at = ?, scheduler_state = coalesce(?, scheduler_state), revision = revision + 1
            WHERE owner_id = ? AND id = ? AND revision = ? AND deleted_at IS NULL
            RETURNING id`,
           [
@@ -492,6 +576,7 @@ export function createSqliteReviewRepository(
             scheduled.lapses,
             scheduled.reviewedAt,
             scheduled.reviewedAt,
+            schedulerState,
             ownerId,
             input.cardId,
             input.revision,
@@ -537,7 +622,7 @@ export function createSqliteReviewRepository(
           return reviewFailure('notFound');
         }
         const { rows } = await tx.execute(
-          `SELECT ${logColumns} FROM review_logs
+          `SELECT ${logColumns} FROM effective_review_logs
            WHERE owner_id = ? AND card_id = ?
            ORDER BY reviewed_at DESC, id DESC`,
           [ownerId, cardId],

@@ -6,10 +6,16 @@ export const sampleAudioModel = 'gemini-3.8-flash-lite-tts';
 export const sampleAudioPrompt = 'speech-1';
 export const sampleAudioVoices = ['Kore', 'Puck', 'Aoede'] as const;
 export type SampleAudioVoice = (typeof sampleAudioVoices)[number];
+export type SampleAudioProvider = 'gemini' | 'kitten';
 export const sampleAudioDefaultVoice = sampleAudioVoices[0];
 export const sampleAudioMaxBytes = 3 * 1024 * 1024;
+export const sampleAudioVoicePreviewText = 'A little practice goes a long way.';
 
-export type SampleAudioSource = ReaderLocation & { text: string };
+export type SampleAudioSource = ReaderLocation & {
+  text: string;
+  /** Whole-article audio starts at segmentId. A long sentence can span several parts. */
+  article?: { lastSegmentId: string; partIndex?: number };
+};
 export type SampleAudioAsset = {
   fileId: string;
   checksum: string;
@@ -23,7 +29,14 @@ export type AudioFailure =
         | 'storage'
         | 'stale'
         | 'unavailable'
+        | 'offlineModelMissing'
+        | 'offlineModelInvalid'
+        | 'offlineDownloadFailed'
+        | 'offlineStorageFull'
+        | 'offlineBusy'
+        | 'offlineInvalidText'
         | 'invalidAudio'
+        | 'trialBoundaries'
         | 'cancelled';
     }
   | { code: 'ai'; reason: AiFailureCode };

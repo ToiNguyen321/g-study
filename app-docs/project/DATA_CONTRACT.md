@@ -1,0 +1,28 @@
+# Data contract — GStudy
+
+Áp dụng [Data & Security rules](../rules/DATA_SECURITY.md). Đây là các quyết định riêng GStudy; schema nghiệp vụ thuộc feature, migration/source thật là bằng chứng hiện thực.
+
+## Quy tắc lưu trữ bắt buộc
+
+SQLite OP-SQLite theo base, bật `PRAGMA foreign_keys = ON`, WAL; migration tuần tự `user_version` trong transaction, không sửa migration đã triển khai, không reset DB để pass test. Kiểm tra FK, unique/index theo truy vấn thật, query có tham số; bulk insert transaction; Row snake_case map sang Entity camelCase tại boundary, kiểm tra null/JSON/enum. Owner/profile scope ở mọi query và relation; UUID local, UTC ISO (không đổi Unix ms theo mẫu khác), revision tăng, soft-delete theo hợp đồng. Log bất biến; Backup không phải sync. Secret trong native secure storage; không log PII/raw audio, key hoặc nội dung học. Media trong sandbox, chỉ relative path có validation/checksum. Không auto purge dữ liệu tham chiếu.
+
+## Quy ước
+Schema logic độc lập với thư viện. ID là UUID sinh local; thời gian UTC ISO; mã ngôn ngữ BCP-47; thời lượng số nguyên mili giây; offset UTF-16 nửa mở [start,end) tương thích JS slice. Validate trường JSON. Entity thay đổi được có trường chung: id, ownerId, createdAt, updatedAt, deletedAt nullable, revision số nguyên bắt đầu 1 (tăng mỗi mutation local). Log bất biến dùng id, ownerId, createdAt. Tất cả khóa ngoại cùng owner; bảo đảm transaction và toàn vẹn tham chiếu. Hồ sơ local có id, createdAt; ownerId tham chiếu hồ sơ. Tạo index theo truy vấn và unique của từng feature. Không lưu nhị phân audio hoặc bí mật trong dữ liệu quan hệ. Trường nullable phải rõ ràng, không lưu undefined.
+
+## Migration và nhất quán media
+Dùng migration hiện có hoặc migration theo phiên bản tuần tự; test nâng cấp trên fixture, rollback khi lỗi, không drop bảng lạ. Audio: ghi file tạm, kiểm tra định dạng/kích thước khác rỗng, chuyển nguyên tử sang đường dẫn tương đối cuối cùng rồi commit metadata; dọn nếu DB lỗi. Chỉ resolve đường dẫn tương đối trong sandbox; phát hiện file thiếu và cho tạo lại audio mẫu. Ghi âm thiếu không thể phục hồi nếu không có backup; hiện trạng thái rõ ràng, không giả file tồn tại. Định dạng backup tại [F08](../features/F08_SETTINGS_BACKUP.md).
+
+## Nguyên tắc liên tính năng
+- Giữ lịch sử đã nộp, snapshot, log bất biến; dùng action ID/transaction guard chống ghi trùng. Không cascade xóa dữ liệu học khi archive. Chỉ dọn file tạm/mồ côi không được tham chiếu.
+- Mọi thay đổi schema phải có contract, migration, fixture nâng cấp, rollback, foreign_key_check, chiến lược backup/restore và phạm vi dữ liệu được thêm ngay trong spec sở hữu thay đổi. Không duy trì bảng schema tổng thứ hai bằng tay.
+- Backup validate toàn bộ trước mutation; stage media, không ghi đè file live trước commit; rollback giữ DB và byte file; secret nằm ngoài backup.
+
+## Sync-readiness — không triển khai backend trong MVP
+
+Mục tiêu: tránh khóa chặt mô hình dữ liệu mà không xây sync chưa cần. ID local, owner scope, timestamp UTC, revision, tombstone, nội dung có version và log bất biến là chuẩn bị trong MVP. Dùng repository; local là nguồn chuẩn. Chưa cần Firebase SDK hoặc Node sync API. AI gateway độc lập với đồng bộ dữ liệu học.
+
+Phương án A: Firestore document theo entity, Cloud Storage cho media, xác thực và security rules. Ánh xạ quan hệ rõ ràng; không giả định transaction quan hệ local chuyển nguyên xi. Phương án B: Node.js API + PostgreSQL + object storage; giữ quan hệ và validate phía server. Chưa chốt đến khi có yêu cầu thực tế. Cả hai cần ánh xạ owner local sang tài khoản xác thực, migration/upload ban đầu, phân quyền, checksum media và bảo vệ riêng tư.
+
+Sync tương lai: transactional outbox (opId, entityType, entityId, operation, baseServerRevision, payload, createdAt, retry state); server idempotent theo opId, version chuẩn server, pull theo cursor, giữ tombstone. Revision local không phải revision server. Quy tắc xung đột rõ ràng: attempt/log append-only gộp theo ID; sửa material đồng thời cần bản sao xung đột/giải quyết thủ công; xung đột trường ghi chú/từ phải hiện cho người dùng thay vì ghi đè; lịch ôn tính/đối soát từ log theo thứ tự xác định; ghi quy tắc xung đột xóa. Upload media riêng có checksum/retry; không sync đường dẫn tuyệt đối local hoặc credential. Backup không phải sync. Không xây outbox trước khi chốt giao thức remote.
+
+Đa ngôn ngữ: lưu ngôn ngữ học/giải thích và locale; thay LanguageProcessor theo ngôn ngữ; không giả định khoảng trắng phân tách từ tiếng Nhật/Trung. Khả năng TTS/model theo locale. Bản địa hóa UI độc lập với ngôn ngữ học. Chỉ thêm ngôn ngữ khi có test chia câu, chọn chữ, chuẩn hóa, đánh giá và voice.

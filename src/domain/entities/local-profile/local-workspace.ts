@@ -24,5 +24,6 @@ export type LocalWorkspace = {
     providerConfigId: string | null;
     uiLocale: string;
     themeMode: ThemeMode;
+    autoSaveHighlightedVocabulary: boolean;
   };
 };

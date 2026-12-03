@@ -9,11 +9,13 @@ import {
 import { localApp } from '@/di/local-app';
 import { composeSampleAudio } from '@/di/sample-audio';
 import { sampleAudioDefaultVoice } from '@/domain/entities/audio/sample-audio';
+import type { OfflineConfig } from '@/domain/entities/audio/offline-tts';
 import type {
   AudioFailure,
   PlayerCommand,
   PlayerSnapshot,
   SampleAudioAsset,
+  SampleAudioProvider,
   SampleAudioSource,
   SampleAudioVoice,
 } from '@/domain/entities/audio/sample-audio';
@@ -23,6 +25,7 @@ let nextSession = 0;
 export function useSampleAudioPlayer(
   { materialId, segmentId, contentVersion, text }: SampleAudioSource,
   cacheOnly = false,
+  provider?: SampleAudioProvider,
 ) {
   const { profile, languageProfile } = useLocalWorkspace();
   const { updateLanguageProfile } = useLocalWorkspaceActions();
@@ -33,7 +36,7 @@ export function useSampleAudioPlayer(
     () => ({ materialId, segmentId, contentVersion, text }),
     [materialId, segmentId, contentVersion, text],
   );
-  const { player, audio } = useMemo(
+  const { player, readSelected, generateSelected, offlineSettings } = useMemo(
     () => composeSampleAudio({ ownerId, languageProfileId }, locale, voice),
     [ownerId, languageProfileId, locale, voice],
   );
@@ -44,6 +47,9 @@ export function useSampleAudioPlayer(
       AppState.currentState !== 'inactive',
   );
   const [asset, setAsset] = useState<SampleAudioAsset | null | undefined>();
+  const [offlineConfig, setOfflineConfig] = useState<OfflineConfig | null>(
+    null,
+  );
   const [state, setState] = useState<PlayerSnapshot | null>(null);
   const [error, setError] = useState<AudioFailure | null>(null);
   const [generating, setGenerating] = useState(false);
@@ -82,11 +88,29 @@ export function useSampleAudioPlayer(
     setGenerating(false);
     setError(null);
     const { signal } = current.controller;
-    audio.read(source, cacheOnly).then(result => {
+    async function read() {
+      const settings =
+        provider === 'gemini'
+          ? ({ kind: 'right', value: null } as const)
+          : await offlineSettings(source);
+      if (signal.aborted) return;
+      if (settings.kind === 'left') {
+        setError(settings.error);
+        return;
+      }
+      // An explicit local choice must never route the sentence to Gemini.
+      if (provider === 'kitten' && settings.value === null) {
+        setOfflineConfig(null);
+        setError({ code: 'offlineModelMissing' });
+        return;
+      }
+      setOfflineConfig(settings.value);
+      const result = await readSelected(source, settings.value, cacheOnly);
       if (signal.aborted) return;
       if (result.kind === 'left') setError(result.error);
       else setAsset(result.value);
-    });
+    }
+    read();
     return () => {
       session.current = null;
       current.controller.abort();
@@ -94,7 +118,17 @@ export function useSampleAudioPlayer(
         // The platform also releases playback when the host pauses or is invalidated.
       });
     };
-  }, [audio, source, focused, foreground, attempt, player, cacheOnly]);
+  }, [
+    readSelected,
+    source,
+    focused,
+    foreground,
+    attempt,
+    player,
+    cacheOnly,
+    offlineSettings,
+    provider,
+  ]);
 
   const playing = state?.playing === true;
   useEffect(() => {
@@ -135,7 +169,7 @@ export function useSampleAudioPlayer(
     setError(null);
     const { signal } = current.controller;
     try {
-      const result = await audio.generate(source, signal, true);
+      const result = await generateSelected(source, offlineConfig, signal);
       if (signal.aborted) return;
       if (result.kind === 'left') setError(result.error);
       else setAsset(result.value);
@@ -205,6 +239,7 @@ export function useSampleAudioPlayer(
 
   return {
     asset,
+    offlineConfig,
     voice,
     selectVoice,
     savingVoice,

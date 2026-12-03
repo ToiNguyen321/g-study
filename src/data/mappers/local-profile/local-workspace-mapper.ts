@@ -42,6 +42,18 @@ export function mapWorkspace(
   if (aiEnabled !== 0 && aiEnabled !== 1) {
     throw new Error('Invalid local database field: ai_enabled.');
   }
+  const autoSaveHighlightedVocabulary = readInteger(
+    settings,
+    'auto_save_highlighted_vocabulary',
+  );
+  if (
+    autoSaveHighlightedVocabulary !== 0 &&
+    autoSaveHighlightedVocabulary !== 1
+  ) {
+    throw new Error(
+      'Invalid local database field: auto_save_highlighted_vocabulary.',
+    );
+  }
   const themeMode = settings.theme_mode;
   if (!isThemeMode(themeMode)) {
     throw new Error('Invalid local database field: theme_mode.');
@@ -66,6 +78,7 @@ export function mapWorkspace(
       providerConfigId: readNullableText(settings, 'provider_config_id'),
       uiLocale: readText(settings, 'ui_locale'),
       themeMode,
+      autoSaveHighlightedVocabulary: autoSaveHighlightedVocabulary === 1,
     },
   };
 }

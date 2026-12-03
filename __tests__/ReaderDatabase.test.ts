@@ -17,6 +17,7 @@ import {
 } from '@/domain/use-cases/reader/selection';
 
 import { openTestDatabase } from '../test-utils/open-test-database';
+import { seedLegacyWorkspace } from '../test-utils/seed-legacy-workspace';
 
 const now = () => new Date('2026-12-02T03:00:00.000Z');
 type Database = ReturnType<typeof openTestDatabase>['database'];
@@ -49,6 +50,112 @@ test('lấy đúng lần xuất hiện thứ hai, giữ Unicode và từ chối 
     false,
   );
   expect(isExactSelection(source, { ...last, text: 'wrong' })).toBe(false);
+});
+
+test('tô màu liên kết Flashcard theo bài, lưu từ chưa có nghĩa và áp dụng tùy chọn ngay', async () => {
+  const { database, close } = openTestDatabase();
+  try {
+    const { app, scope, reader, library } = await start(database);
+    const workspace = value(await app.initialize());
+    expect(workspace.settings.autoSaveHighlightedVocabulary).toBe(true);
+    const material = value(
+      await library.save(
+        {
+          title: 'Marked words',
+          sourceText: 'Echo echo quiet stay.',
+          tags: [],
+        },
+        null,
+      ),
+    );
+    const [segment] = value(await reader.read(material.id)).segments;
+    const [, echo, quiet, stay] = readerWords(segment.text);
+    const location = {
+      materialId: material.id,
+      contentVersion: 1,
+      segmentId: segment.id,
+    };
+    const highlight = (selection: typeof echo, suggestion = {}) =>
+      reader.addAnnotation(
+        { ...location, ...selection, kind: 'highlight', note: null },
+        suggestion,
+      );
+    const vocabulary = app.vocabulary(scope, 'vi');
+    const review = app.review(scope);
+    const sense = {
+      meaning: 'tiếng vang',
+      definition: '',
+      example: '',
+      exampleTranslation: '',
+    };
+    value(
+      await vocabulary.save({
+        word: { surfaceForm: 'echo', type: 'word', personalNote: '' },
+        sense: { kind: 'new', draft: sense },
+      }),
+    );
+    expect(
+      value(await review.dueQueue({ materialId: material.id })).cards,
+    ).toHaveLength(0);
+
+    value(await highlight(echo, { suggestedSense: sense }));
+    value(await highlight(echo, { suggestedSense: sense }));
+    expect(
+      value(await vocabulary.find('echo', 'word'))?.occurrences,
+    ).toMatchObject([echo]);
+    expect(
+      value(await review.dueQueue({ materialId: material.id })).cards,
+    ).toHaveLength(1);
+
+    value(await highlight(quiet));
+    const pendingWord = value(await vocabulary.find('quiet', 'word'));
+    if (!pendingWord)
+      throw new Error('Expected the highlighted word to be saved.');
+    expect(pendingWord.senses).toHaveLength(0);
+    value(
+      await vocabulary.saveSense(pendingWord.id, {
+        ...sense,
+        meaning: 'yên tĩnh',
+      }),
+    );
+    expect(
+      value(await review.dueQueue({ materialId: material.id })).cards,
+    ).toHaveLength(2);
+
+    value(
+      await app.setAutoSaveHighlightedVocabulary(workspace.settings, false),
+    );
+    expect(
+      value(await app.initialize()).settings.autoSaveHighlightedVocabulary,
+    ).toBe(false);
+    value(await highlight(stay));
+    expect(value(await vocabulary.find('stay', 'word'))).toBeNull();
+    expect(value(await reader.read(material.id)).annotations).toContainEqual(
+      expect.objectContaining(stay),
+    );
+
+    value(await app.setAutoSaveHighlightedVocabulary(workspace.settings, true));
+    await database.execute(
+      "CREATE TRIGGER fail_highlight_card BEFORE INSERT ON review_cards BEGIN SELECT RAISE(ABORT, 'fixture'); END",
+    );
+    expect(
+      await highlight(stay, { suggestedSense: { ...sense, meaning: 'ở lại' } }),
+    ).toMatchObject({
+      kind: 'left',
+      error: { code: 'storage' },
+    });
+    expect(value(await reader.read(material.id)).annotations).toHaveLength(4);
+    expect(value(await vocabulary.find('stay', 'word'))).toBeNull();
+    await database.execute('DROP TRIGGER fail_highlight_card');
+    value(
+      await highlight(stay, { suggestedSense: { ...sense, meaning: 'ở lại' } }),
+    );
+    expect(
+      value(await review.dueQueue({ materialId: material.id })).cards,
+    ).toHaveLength(3);
+  } finally {
+    close();
+  }
 });
 
 test('lưu vị trí, cỡ chữ, sửa ghi chú và soft delete sau khi mở lại SQLite', async () => {
@@ -248,7 +355,7 @@ test('migration 4 rollback khi không tạo được bảng và giữ cấu hìn
       await transaction.execute('CREATE TABLE annotations (legacy TEXT)');
     });
     const profileRepository = createSqliteLocalProfileRepository(database, now);
-    const workspace = value(await profileRepository.initialize());
+    const workspace = await seedLegacyWorkspace(database, now);
     value(await profileRepository.setThemeMode(workspace.settings, 'dark'));
     await expect(migrateLocalDatabase(database)).rejects.toThrow();
     expect((await database.execute('PRAGMA user_version')).rows).toEqual([
@@ -264,10 +371,11 @@ test('migration 4 rollback khi không tạo được bảng và giữ cấu hìn
     expect(value(await profileRepository.initialize()).settings).toMatchObject({
       id: workspace.settings.id,
       themeMode: 'dark',
-      revision: workspace.settings.revision + 1,
+      revision: 2,
+      autoSaveHighlightedVocabulary: true,
     });
     expect((await database.execute('PRAGMA user_version')).rows).toEqual([
-      { user_version: 14 },
+      { user_version: 17 },
     ]);
     expect(
       (await database.execute('PRAGMA table_info(app_settings)')).rows,

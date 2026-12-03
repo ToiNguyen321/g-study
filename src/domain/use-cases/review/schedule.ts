@@ -184,10 +184,18 @@ export function previewInterval(
   },
   rating: ReviewRating,
   now: Date,
-): { unit: 'minutes' | 'days'; count: number } {
-  if (rating === 'again') {
-    return { unit: 'minutes', count: 10 };
-  }
+) {
   const scheduled = scheduleReview(card, rating, now);
-  return { unit: 'days', count: scheduled.intervalDays };
+  return formatReviewInterval(scheduled.nextDueAt, now);
+}
+
+/** Formats the elapsed time until a scheduler's proposed due date for the rating buttons. */
+export function formatReviewInterval(
+  dueAt: string,
+  now: Date,
+): { unit: 'minutes' | 'days'; count: number } {
+  const elapsed = Date.parse(dueAt) - now.getTime();
+  return elapsed < dayMs
+    ? { unit: 'minutes', count: Math.max(1, Math.ceil(elapsed / minuteMs)) }
+    : { unit: 'days', count: Math.ceil(elapsed / dayMs) };
 }

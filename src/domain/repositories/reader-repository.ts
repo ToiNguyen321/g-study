@@ -9,6 +9,14 @@ import type {
   ReadingLineSpacing,
 } from '@/domain/entities/reader/reader';
 
+import type { SenseDraft } from '@/domain/entities/vocabulary/vocabulary';
+
+export type HighlightedVocabularySuggestion = {
+  suggestedSense?: SenseDraft;
+  phonetic?: string;
+  partOfSpeech?: string;
+};
+
 export type ReaderError =
   | CustomError
   | {
@@ -29,7 +37,10 @@ export interface ReaderRepository {
   ): Promise<ReaderResult<void>>;
   read(id: string): Promise<ReaderResult<ReaderDocument>>;
   setProgress(location: ReaderLocation): Promise<ReaderResult<void>>;
-  addAnnotation(annotation: NewAnnotation): Promise<ReaderResult<Annotation>>;
+  addAnnotation(
+    annotation: NewAnnotation,
+    highlightedVocabulary?: HighlightedVocabularySuggestion,
+  ): Promise<ReaderResult<Annotation>>;
   updateAnnotation(
     original: Annotation,
     note: string | null,

@@ -7,36 +7,24 @@ import { StyleSheet } from 'react-native-unistyles';
 
 export const styles = StyleSheet.create(
   ({ colors, spacing, radius, borderWidths, dimensions, typography }) => ({
-    toolbar: {
+    headerActions: {
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: spacing.sm,
-      flexWrap: 'wrap',
     },
-    readerControls: {
-      paddingBottom: spacing.xs,
-      borderBottomWidth: borderWidths.default,
-      borderBottomColor: colors.border.default,
-    },
-    compactToolbar: {
-      minHeight: dimensions.minTouchTarget,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
+    readingProgress: {
       gap: spacing.xs,
     },
-    compactActions: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.xs,
-    },
-    compactProgressTrack: {
-      height: 2,
+    progressTrack: {
+      height: spacing.xs,
       backgroundColor: colors.bg.surfaceMuted,
       borderRadius: radius.pill,
       overflow: 'hidden',
     },
+    progressFill: (progress: number) => ({
+      width: `${progress * 100}%` as const,
+      height: '100%',
+      backgroundColor: colors.action.primary,
+    }),
     list: { flex: 1 },
     listContent: { gap: spacing.lg, paddingVertical: spacing.md },
     sentenceCard: {
@@ -130,16 +118,19 @@ export const styles = StyleSheet.create(
       alignItems: 'center',
       justifyContent: 'center',
     }),
-    quickBar: {
+    paletteOption: {
+      width: dimensions.minTouchTarget,
+      height: dimensions.minTouchTarget,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    sentenceToolsRow: {
       flexDirection: 'row',
       alignItems: 'center',
       flexWrap: 'wrap',
-      gap: spacing.sm,
-      paddingHorizontal: spacing.sm,
-      paddingVertical: spacing.xs,
-      backgroundColor: colors.bg.surfaceMuted,
-      borderRadius: radius.md,
+      gap: spacing.xs,
     },
+    sentenceStatus: { flexShrink: 1 },
     annotationChip: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -158,13 +149,6 @@ export const styles = StyleSheet.create(
       borderRadius: radius.pill,
       backgroundColor: colors.highlight[color].swatch,
     }),
-    progressTrack: {
-      height: spacing.sm,
-      backgroundColor: colors.bg.surfaceMuted,
-      borderRadius: radius.pill,
-      overflow: 'hidden',
-    },
-    progressFill: { flex: 1, backgroundColor: colors.action.primary },
     modeOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
     sentenceActions: {
       flexDirection: 'row',
@@ -190,10 +174,17 @@ export const styles = StyleSheet.create(
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      gap: spacing.sm,
-      paddingTop: spacing.sm,
+      paddingTop: spacing.xs,
       borderTopWidth: borderWidths.default,
       borderTopColor: colors.border.default,
+    },
+    footerActions: {
+      flex: 1,
+      minWidth: 0,
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      justifyContent: 'center',
+      gap: spacing.xs,
     },
   }),
 );

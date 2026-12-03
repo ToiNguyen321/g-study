@@ -13,6 +13,10 @@ import {
   sampleAudioMaxBytes,
 } from '@/domain/entities/audio/sample-audio';
 import type { SampleAudioFiles } from '@/domain/services/audio-ports';
+import {
+  maxSpeechChunkLength,
+  planArticleSpeech,
+} from '@/domain/use-cases/audio/chunk-text';
 import { wavDuration } from '@/domain/use-cases/audio/wav';
 import { createGeminiProvider } from '@/infrastructure/ai/gemini-provider';
 
@@ -216,6 +220,80 @@ test('audio Gemini đúng câu, còn dùng khi dựng lại service offline và 
     connection.close();
     rmSync(directory, { recursive: true, force: true });
   }
+});
+
+test('Gemini nghe cả bài gộp nhiều câu, cache riêng với audio từng câu', async () => {
+  const { database, close } = openTestDatabase();
+  try {
+    const { files } = fileStore();
+    const runtime = await start(database, files);
+    const lesson = value(
+      await runtime.app
+        .library(runtime.scope)
+        .save(
+          {
+            title: 'Article',
+            sourceText: 'Good morning. Come in. Have a seat.',
+            tags: [],
+          },
+          null,
+        ),
+    );
+    const document = value(
+      await runtime.app.reader(runtime.scope).read(lesson.id),
+    );
+    const chunks = planArticleSpeech(document);
+    expect(chunks).toHaveLength(1);
+    const { source, sentences } = chunks[0];
+    const service = runtime.compose(true);
+    const signal = new AbortController().signal;
+    const saved = value(await service.generate(source, signal, true));
+    expect(runtime.response).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(runtime.response.mock.calls[0][2])).toMatchObject({
+      contents: [
+        { parts: [{ text: 'Good morning.\nCome in.\nHave a seat.' }] },
+      ],
+    });
+    expect(value(await runtime.compose(false).read(source))).toEqual(saved);
+    expect(value(await service.read(sentences[0]))).toBeNull();
+    expect(
+      await service.generate(
+        { ...source, text: 'Wrong article.' },
+        signal,
+        true,
+      ),
+    ).toMatchObject({ kind: 'left', error: { code: 'stale' } });
+    expect(runtime.response).toHaveBeenCalledTimes(1);
+    value(await service.generate(sentences[0], signal, true));
+    expect(runtime.response).toHaveBeenCalledTimes(2);
+  } finally {
+    close();
+  }
+});
+
+test('chia câu dài thành các phần trong giới hạn mà giữ đúng câu nguồn', () => {
+  const text = 'AB '.repeat(800).trimEnd() + '.';
+  const chunks = planArticleSpeech({
+    id: 'article',
+    contentVersion: 1,
+    segments: [
+      { id: 'long', text },
+      { id: 'short', text: 'Next.' },
+    ],
+  });
+  const long = chunks.filter(({ source }) => source.segmentId === 'long');
+  expect(long.length).toBeGreaterThan(1);
+  expect(
+    long.every(({ source }) => source.text.length <= maxSpeechChunkLength),
+  ).toBe(true);
+  expect(long.map(({ source }) => source.text).join('')).toBe(text);
+  expect(long.map(({ source }) => source.article?.partIndex)).toEqual(
+    long.map((_, index) => index),
+  );
+  expect(chunks.at(-1)?.source).toMatchObject({
+    segmentId: 'short',
+    text: 'Next.',
+  });
 });
 
 test('từ chối WAV hỏng, dọn tệp khi hủy hoặc SQLite lưu thất bại', async () => {

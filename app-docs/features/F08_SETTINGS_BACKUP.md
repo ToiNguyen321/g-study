@@ -1,0 +1,108 @@
+<!-- legacy-spec: {"featureId":"F08","ownerTasks":["T12"]} -->
+# F08 — Cài đặt, backup và tiến độ
+
+**Task:** T12 · **Phụ thuộc:** T11 · **UI:** S01,S16,S17,S19 · **Sở hữu:** LanguageProfile, AppSettings, backup
+
+Áp dụng [rules](../rules/ENGINEERING.md), [data](../rules/DATA_SECURITY.md), [theme](../rules/THEME.md), [UI/UX](../rules/UI_UX.md). Tài liệu mô tả baseline; extension được duyệt tự chỉ rõ phần thay thế.
+
+## Nghiệp vụ và nghiệm thu
+Nhu cầu: cấu hình AI và bảo vệ dữ liệu học. Settings: hồ sơ tiếng Anh hoạt động, giải thích vi, voice/locale hỗ trợ, mục tiêu ôn ngày (1–100), cấu hình Gemini cá nhân và thử kết nối; credential chỉ secure storage, loại khỏi log/backup. Today hiện tiếp tục, số đến hạn, luyện gần đây; Progress đếm từ đang hoạt động, review log, attempt đã nộp, số ngày lịch local riêng biệt có hoạt động. Không bịa thời lượng/streak; hoãn thời lượng nếu chưa đo đáng tin. Dữ liệu rỗng hiện 0.
+
+Phần Gemini cá nhân được thực hiện trong T05 theo yêu cầu chủ dự án. Cài đặt hỗ trợ nhập, kiểm tra, thay và xóa API key ở thiết bị, cùng nút dịch câu mẫu. Quản lý backup và thống kê theo backlog F08. Xem [hợp đồng Gemini cá nhân](AI_PROVIDER.md).
+
+Trong **Học tập**, tùy chọn **Tự lưu từ được tô màu** mặc định bật và lưu ngay khi thay đổi. Lựa chọn áp dụng cho lần tô màu từ hoặc cụm từ tiếp theo trong Reader.
+
+Backup: người dùng chủ động export archive di động gồm manifest.json (formatVersion, schemaVersion, exportedAt, ownerId, checksums), JSON có cấu trúc và file media theo đường dẫn tương đối. Loại credential, file tạm, AI cache có thể xóa; bao gồm segment lịch sử, note, attempt, assessment, review log và media được tham chiếu. Snapshot DB và manifest nhất quán; tạm dừng ghi khi snapshot hoặc dùng transaction hiện có. Nếu bản ghi được tham chiếu bị thiếu, báo export không đầy đủ và yêu cầu xác nhận; audio mẫu thiếu có thể tạo lại. Dùng native picker/share an toàn nếu nền tảng hỗ trợ. Cảnh báo backup có text/audio riêng tư trước export.
+
+Restore MVP: thay thế tập dữ liệu học local, không merge. Validate manifest/version, checksum, đường dẫn an toàn (từ chối traversal/tuyệt đối/trùng), giới hạn kích thước và khóa ngoại trước khi sửa. Stage file/dữ liệu, tạo backup phục hồi, xác nhận thay thế có tính phá hủy, commit với rollback/recovery journal phù hợp; lỗi thì bản gốc vẫn dùng được. Không ghi đè credential; reset cấu hình gateway không hợp lệ nếu dự án bổ sung gateway. Không restore dở âm thầm. Format không hỗ trợ thì lỗi không mutation. Không thực thi nội dung archive. Chọn thư viện archive sau audit.
+
+### Nghiệm thu
+- F08-A1: settings tồn tại; từ chối mục tiêu sai; không secret trong export/log.
+- F08-A2: export/restore fixture giữ tham chiếu, lịch sử và audio; AI cache có thể bỏ.
+- F08-A3: archive hỏng/không hỗ trợ/traversal bị từ chối trước sửa live data.
+- F08-A4: hủy hoặc lỗi storage giả lập giữ dữ liệu gốc; test quy trình phục hồi.
+- F08-A5: số dashboard khớp fixture, zero state rõ, test ranh giới ngày local.
+
+
+## Hợp đồng dữ liệu và tích hợp
+| Entity | Trường bắt buộc ngoài trường chung | Tùy chọn / ràng buộc |
+|---|---|---|
+| LanguageProfile | targetLanguage, explanationLanguage, locale, dailyReviewGoal | preferredVoice; một hồ sơ đang hoạt động |
+| AppSettings | activeLanguageProfileId, aiEnabled, providerConfigId, uiLocale, themeMode, readingFontSize, readingLineSpacing | một bản ghi local; không có bí mật; themeMode nhận `system`, `light`, `dark`, mặc định `system`; readingFontSize nhận 16, 18, 20 hoặc 22, mặc định 18; readingLineSpacing nhận `compact`, `standard`, `wide`, mặc định `standard` |
+
+AppSettings lưu thêm `autoSaveHighlightedVocabulary` (boolean, mặc định bật). Migration 15 thêm cột `auto_save_highlighted_vocabulary` với giá trị 0 hoặc 1, mặc định 1 cho cả cài mới và dữ liệu đang có. Phục hồi backup schema 14 dùng mặc định 1. Backup schema 15 lưu lựa chọn hiện tại.
+
+
+Theo F08; ZIP manifest version/schema/checksum, JSON + media referenced, loại secret, ai_cache, model/tài sản KittenTTS tái tạo được theo hợp đồng T14. Stage dữ liệu/media, validate trước thay thế, không ghi đè file live cùng ID khi chưa commit; rollback phải giữ cả byte file và DB. ID record audio có thể khác ID file, resolve đường dẫn đã validate. Giữ lịch sử/segment/attempt/review, upgrade backup cũ qua migration; không merge, không import executable. T12 có regression cho hai lỗi media này, phải giữ. Model đã tải vẫn có thể chọn lại sau restore; không bắt tải để đọc dữ liệu học.
+
+Mỗi feature mới khai báo phần export/import, nâng schema và rollback ngay trong spec của nó. Backup service tích hợp theo hợp đồng, không chép lại schema feature vào tài liệu này.
+
+## UI/UX riêng
+### S01 — Hôm nay (Today)
+Task T12 · [F08](F08_SETTINGS_BACKUP.md) · Không params.
+```
+H  GStudy                         [Cài đặt]
+B  Tiếng Anh · Học hôm nay
+   [Từ đến hạn] [Từ đang học] 
+   Tiếp tục học
+   [Tên bài | câu 4/10 | thanh tiến độ]
+   [Tiếp tục]
+   Luyện tập nhanh
+   [Luyện dịch] [Luyện nghe]
+   [Luyện nói ] [Ôn từ     ]
+   Hoạt động gần đây >
+F  5 tabs
+```
+- Card thống kê 2 cột khi đủ rộng, 1 cột khi chữ lớn; dữ liệu thật theo F08. Không streak/thời lượng giả. Tiếp tục mở Reader ở tiến độ đã lưu; bài archive không hiện. Quick action mở Practice đúng mode hoặc Review; chưa có bài mở chọn tài liệu.
+- Empty: “Thêm tài liệu đầu tiên” mở S03, số liệu 0. Recent row mở S12 theo attemptId; không hiện row giả. Refresh khi focus sau mutation.
+
+### S16 — Tiến độ (Progress)
+Task T12 · [F08](F08_SETTINGS_BACKUP.md).
+```
+H  Tiến độ                       [Cài đặt]
+B  Tiếng Anh
+   [Từ đang hoạt động] [Lượt ôn]
+   [Bài đã nộp] [Ngày có học]
+   Lịch sử luyện tập
+   [Loại bài | ngày | kết quả >]
+   [Sổ lỗi sai >]
+F  5 tabs
+```
+- Grid 2 cột responsive, số liệu theo F08, ngày local riêng biệt; không chart giả hoặc time/streak chưa đo. Lịch sử mở S12. Rỗng 0 + CTA học, không placeholder số giả. Lọc/pagination nếu dataset lớn theo base; không yêu cầu chart mới trong MVP.
+
+### S17 — Cài đặt (Settings)
+Phần Giao diện thuộc lượt theme đã duyệt. Các phần Học tập, AI và Dữ liệu thuộc T12 · [F08](F08_SETTINGS_BACKUP.md).
+```
+H  < Cài đặt
+B  Giao diện
+   (◉) Theo hệ thống  (○) Sáng  (○) Tối
+   Học tập
+   Ngôn ngữ: English / Giải thích: Việt
+   Mục tiêu ôn [20]
+   Giọng đọc / locale [v]
+   Tự lưu từ được tô màu [Bật] [Tắt]
+   AI [Cấu hình >]
+   Dữ liệu [Sao lưu và phục hồi >]
+F  [Lưu] (nếu dùng form thay vì lưu từng field)
+```
+- Theme đổi ngay khi chọn và persist; lựa chọn có radio/check. Ngôn ngữ khác chưa hỗ trợ thì không cho tạo profile giả. Mục tiêu 1–100, lỗi field; voice chỉ danh sách cấu hình có thật. Không hiển thị secret. Dùng cùng theme cho native status bar/dialog.
+- Tự lưu từ được tô màu mặc định bật. Lựa chọn lưu ngay và khóa trong lúc ghi.
+
+### S19 — Sao lưu và phục hồi (BackupRestore logic)
+Task T12 · [F08](F08_SETTINGS_BACKUP.md).
+```
+H  < Sao lưu và phục hồi
+B  Dữ liệu của bạn được lưu trên thiết bị.
+   [Sao lưu]  Mô tả dữ liệu riêng tư
+   [Xuất bản sao lưu]
+   [Phục hồi] Thay thế dữ liệu hiện tại
+   [Chọn file sao lưu]
+   [Kết quả kiểm tra manifest / phiên bản]
+   [Tiến trình thực tế / lỗi]
+F  [Phục hồi dữ liệu] (chỉ khi validate xong)
+```
+- Export cảnh báo text/audio riêng tư; chỉ share/picker sau archive hoàn tất. Restore validate trước, preview thông tin manifest có thật, cảnh báo thay thế và confirm destructive O02. Không merge, không khôi phục credential. Chặn thao tác trùng trong commit; lỗi giữ dữ liệu gốc, báo recovery theo F08. Cancel picker không báo lỗi. Không show phần trăm nếu service chưa cung cấp tiến trình thật.
+
+
+## Theo dõi triển khai
+Xem [IMPLEMENTATION_STATUS](../IMPLEMENTATION_STATUS.md) cho trạng thái và bằng chứng thực tế; không ghi trùng status trong đặc tả.

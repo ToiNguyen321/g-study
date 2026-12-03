@@ -1,0 +1,74 @@
+<!-- legacy-spec: {"featureId":"F02","ownerTasks":["T03"]} -->
+# F02 — Đọc và ghi chú
+
+**Task:** T03; phần song ngữ T06; giãn dòng T07 · **Phụ thuộc:** T02; F03/F04 khi tích hợp · **UI:** S04, O01 · **Sở hữu:** ReadingProgress, Annotation
+
+Áp dụng [rules](../rules/ENGINEERING.md), [data](../rules/DATA_SECURITY.md), [theme](../rules/THEME.md), [UI/UX](../rules/UI_UX.md). Tài liệu mô tả baseline; extension được duyệt tự chỉ rõ phần thay thế.
+
+## Nghiệp vụ và nghiệm thu
+Nhu cầu: đọc, chọn chữ, lưu nghĩa/ghi chú không rời ngữ cảnh. Đầu vào materialId, segment hiện tại, khoảng chọn chính xác. Đầu ra Annotation, ReadingProgress, occurrence tùy chọn qua F03. Reader chỉ hiện version hiện tại; bật/tắt gốc/song ngữ, placeholder thiếu bản dịch, chuyển câu, tiếp tục vị trí. Chọn từ/cụm/cả câu trong một segment. Dùng native selection nếu trả đúng range; nếu không dùng chọn token/cụm với start/end chính xác hoặc thao tác chọn cả câu. Không đoán indexOf khi từ lặp. Highlight chồng lấn render xác định (chỉ báo ghi chú + trạng thái từ); không chỉ dùng màu. Trạng thái từ theo F03; nhận diện qua tài liệu có thể chỉ khớp token/cụm chuẩn hóa chính xác, không bắt buộc lemmatization. Cho sửa/xóa ghi chú thủ công.
+
+Ở T03, Thư viện mở Reader bằng ID từ tài liệu đang hoạt động hoặc từ nút trong bản xem trước. Chọn một từ, hai đầu của một cụm hoặc cả câu. Ghi chú, đánh dấu, vị trí và cỡ chữ được lưu local. Lưu từ vựng thuộc T04. Hiển thị song ngữ và nhập bản dịch thuộc T06. Phần Reader bổ sung theo yêu cầu chủ dự án lưu ba mức giãn dòng Hẹp/Vừa/Rộng. Ghi chú của đoạn được tô màu hiện chữ nhỏ bên trên từ hoặc đầu cụm đã chọn. Có thể mở mục ghi chú để đọc nội dung đầy đủ.
+
+### Nghiệm thu
+- F02-A1: chọn từ lặp thứ hai lưu đúng range; test emoji/Unicode giữ slice.
+- F02-A2: thêm/sửa/xóa annotation và vị trí đọc còn sau mở lại.
+- F02-A3: lưu từ mở F03 kèm từ, context, range; hủy không tạo bản ghi.
+- F02-A4: song ngữ hiện bản dịch hiện tại đã lưu; offline/thiếu AI có phương án thủ công.
+- F02-A5: version cũ chặn mutation và refresh reader; xử lý item archive/thiếu.
+
+### Chọn chữ để ghi chú
+
+Khi mở bảng chọn chữ, chưa có chữ nào được chọn. Ở chế độ Một từ, chạm một từ để chọn hoặc thay thế từ đang chọn. Ở chế độ Cụm từ, chạm hai đầu của cụm theo thứ tự bất kỳ. App lấy cả phần văn bản ở giữa từ câu gốc. Chọn cả câu là một thao tác riêng. Bảng chỉ cho lưu ghi chú, tô màu, giải nghĩa hoặc thêm từ vựng khi đã chọn xong.
+
+### Chế độ đọc
+
+Reader mặc định chỉ hiện bản gốc. Có thể hiện bản dịch đã lưu cho câu đang đọc, cho câu có ghi chú cá nhân hoặc cho tất cả câu trong phiên bản hiện tại. Nút hiện/ẩn bản dịch cho phép điều chỉnh riêng câu đang đọc. Mở tùy chọn đọc để bật Đọc tập trung, ẩn thanh công cụ và nút chuyển câu trong khi giữ bản dịch, chú thích và thao tác chạm vào câu. Nút hình mắt trên tiêu đề khôi phục công cụ. Chế độ hiện bản dịch và Đọc tập trung áp dụng trong phiên mở Reader.
+
+
+## Hợp đồng dữ liệu và tích hợp
+| Entity | Trường bắt buộc ngoài trường chung | Tùy chọn / ràng buộc |
+|---|---|---|
+| ReadingProgress | materialId, contentVersion, segmentId | unique(materialId); reset nếu phiên bản cũ |
+| Annotation | materialId, segmentId, contentVersion, startOffset, endOffset, selectedText, kind | note; offset theo segment; kind highlight/note |
+
+Offset theo segment, validate slice/Unicode; vòng đời version theo [F01](F01_LIBRARY.md). Index annotation theo source/version; giãn dòng migration 8 thuộc thiết lập Reader.
+
+## UI/UX riêng
+### S04 — Reader
+Task T03/T04/T06 · [F02](F02_READER.md) · materialId.
+```
+H  < Tên bài                      [⋮]
+   Câu 3/12   ━━━━━────────
+   [Gốc] [Song ngữ]         [Aa]
+B  Câu 1. Văn bản ...
+   Câu 2. Văn bản ...
+   ║ Câu 3. I have a [habit] ...
+   ║ Bản dịch (chỉ khi song ngữ)
+   [Ghi chú 1] [Từ đã lưu 2]
+   Câu 4. ...
+F  [Trước] [Luyện tập] [Sau]
+```
+- Reader maxWidth 640, reading 18/30, đoạn cách 12–16; không bọc từng câu trong card lớn. Câu hiện tại có chỉ báo cạnh + nhãn accessibility. Tap câu chọn current; trước/sau scroll đến câu, đầu/cuối disabled. Lưu ReadingProgress theo F02, không ghi mỗi frame. Menu Sửa bài, tùy chọn đọc; Tùy chọn chữ chọn cỡ 16/18/20/22 và giãn dòng Hẹp/Vừa/Rộng, lưu local. Ghi chú hiện dạng chữ nhỏ ở trên từ hoặc đầu cụm tương ứng, theo đúng offset của annotation. Nút Nghe câu mở player C08 cho câu hiện tại khi đã có T07.
+- Chọn từ/cụm trong 1 segment mở O01 với range chính xác; không đoán từ lặp. Highlight trạng thái theo theme. Bản dịch thiếu hiện “Chưa có bản dịch” + thêm thủ công/AI khi T06 xong. Không khóa đọc nếu offline. CTA Luyện tập mở luồng chọn mode hiện có kèm materialId, segmentId. T15 thêm “Học từ của bài” trực tiếp tại S04, chỉ occurrence đúng material/version, giữ vị trí đọc. Thiếu/archive/version đổi hiện banner, refresh/back an toàn.
+- Hàng thao tác câu hiện tại có hai nút biểu tượng kèm nhãn trợ năng: Chọn cách nghe và Công cụ câu. Chọn cách nghe cho chọn nguồn Gemini hoặc KittenTTS, rồi chọn Nghe câu hoặc Nghe cả bài. Nguồn được nhớ trong phiên Reader. KittenTTS thiếu model/audio có lối đến màn Audio offline của bài. Khi phát cả bài, Reader cuộn theo câu KittenTTS hoặc tới câu đầu của đoạn Gemini. Trong player có Nhảy tới câu và Phát từ câu đang đọc. Chỉ một player trong Reader được mở. Dịch nhanh nằm trong Công cụ câu. Xem [hợp đồng audio](F05_LISTENING.md).
+
+### O01 — Sheet chọn chữ / ghi chú Reader
+Task T03/T04/T06 · [F02](F02_READER.md), [F03](F03_VOCABULARY.md).
+```
+   ───
+   Cụm đã chọn                 [×]
+   habit
+   Câu gốc: I have a habit ...
+   [Lưu từ vựng] [Ghi chú]
+   [Giải nghĩa AI] (T06)
+   [Nội dung ghi chú ...]
+   [Lưu ghi chú]
+```
+- Hiện chính xác selected text + context; action lưu từ mở S07 hoặc sheet form tương đương; chưa T04 thì không hiện CTA giả. Ghi chú thêm/sửa/xóa có xác nhận xóa; cancel không ghi dữ liệu. AI gợi ý editable, không tự lưu. T03 dùng chọn từ hoặc chọn hai đầu của cụm theo offset UTF-16. Có nút chọn cả câu. Sheet scroll/keyboard, đóng trả focus Reader.
+- Mặc định ở chế độ Một từ và chưa có lựa chọn. Chế độ Cụm từ chỉ cho lưu sau khi chạm hai từ khác nhau. Đổi chế độ xóa lựa chọn cũ và giữ nội dung ghi chú đang nhập. Chọn cả câu xác nhận phạm vi cả câu ngay.
+- Khi bật tự lưu và đang chọn từ hoặc cụm, nút **Tô màu và lưu từ** xác nhận lưu từ cùng ngữ cảnh và nghĩa gợi ý đang hiển thị, nếu có. Nút **Tô màu đánh dấu** dùng cho cả câu và khi tắt tùy chọn.
+
+
+## Theo dõi triển khai
+Xem [IMPLEMENTATION_STATUS](../IMPLEMENTATION_STATUS.md) cho trạng thái và bằng chứng thực tế; không ghi trùng status trong đặc tả.

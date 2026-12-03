@@ -41,6 +41,7 @@ const tableColumns = {
     'theme_mode',
     'reading_font_size',
     'reading_line_spacing',
+    'auto_save_highlighted_vocabulary',
   ],
   materials: [
     'id',
@@ -166,6 +167,8 @@ const tableColumns = {
     'repetitions',
     'lapses',
     'last_reviewed_at',
+    'suspended',
+    'scheduler_state',
   ],
   review_logs: [
     'id',
@@ -179,6 +182,51 @@ const tableColumns = {
     'interval_days',
     'created_at',
   ],
+  review_study_sessions: [
+    'id',
+    'owner_id',
+    'language_profile_id',
+    'material_id',
+    'content_version',
+    'tag',
+    'vocabulary_id',
+    'sense_id',
+    'mode',
+    'reveal',
+    'direction',
+    'filter',
+    'card_limit',
+    'status',
+    'started_at',
+    'ended_at',
+    'current_item_id',
+    'shuffle_seed',
+  ],
+  review_study_items: [
+    'id',
+    'owner_id',
+    'session_id',
+    'card_id',
+    'sort_order',
+    'available_at',
+    'state',
+    'initial',
+  ],
+  review_study_events: [
+    'id',
+    'owner_id',
+    'session_id',
+    'item_id',
+    'log_id',
+    'retry_item_id',
+    'rating',
+    'revealed',
+    'recorded_at',
+    'previous_state',
+    'next_revision',
+    'sequence',
+  ],
+  review_study_undo: ['owner_id', 'session_id', 'event_id', 'created_at'],
   translations: [
     'id',
     'owner_id',
@@ -304,6 +352,10 @@ type TableName = keyof typeof tableColumns;
 
 const deleteOrder: TableName[] = [
   'mistakes',
+  'review_study_undo',
+  'review_study_events',
+  'review_study_items',
+  'review_study_sessions',
   'review_logs',
   'review_cards',
   'assessments',
@@ -418,6 +470,26 @@ export function createSqliteBackupRepository(
             ),
             reviewCards: await selectTable(tx, 'review_cards', ownerId),
             reviewLogs: await selectTable(tx, 'review_logs', ownerId),
+            reviewStudySessions: await selectTable(
+              tx,
+              'review_study_sessions',
+              ownerId,
+            ),
+            reviewStudyItems: await selectTable(
+              tx,
+              'review_study_items',
+              ownerId,
+            ),
+            reviewStudyEvents: await selectTable(
+              tx,
+              'review_study_events',
+              ownerId,
+            ),
+            reviewStudyUndo: await selectTable(
+              tx,
+              'review_study_undo',
+              ownerId,
+            ),
             translations: await selectTable(tx, 'translations', ownerId),
             audioAssets: (await selectTable(
               tx,
@@ -475,6 +547,14 @@ export function createSqliteBackupRepository(
           await insertRows(tx, 'practice_attempts', data.practiceAttempts);
           await insertRows(tx, 'assessments', data.assessments);
           await insertRows(tx, 'review_logs', data.reviewLogs);
+          await insertRows(
+            tx,
+            'review_study_sessions',
+            data.reviewStudySessions,
+          );
+          await insertRows(tx, 'review_study_items', data.reviewStudyItems);
+          await insertRows(tx, 'review_study_events', data.reviewStudyEvents);
+          await insertRows(tx, 'review_study_undo', data.reviewStudyUndo);
           await insertRows(tx, 'mistakes', data.mistakes);
 
           const { rows: fkErrors } = await tx.execute(

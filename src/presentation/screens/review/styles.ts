@@ -137,6 +137,17 @@ export const styles = StyleSheet.create(theme => ({
     minHeight: 0,
     justifyContent: 'center',
     paddingVertical: theme.spacing.xs,
+    overflow: 'hidden',
+  },
+  setupOptions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: theme.spacing.xs,
+  },
+  motionCard: {
+    flex: 1,
+    minHeight: 0,
+    backfaceVisibility: 'hidden',
   },
   deckLayer: {
     position: 'absolute',
@@ -322,6 +333,9 @@ export const styles = StyleSheet.create(theme => ({
   },
   ratingButtonDisabled: {
     opacity: 0.5,
+  },
+  ratingPressed: {
+    transform: [{ scale: 0.96 }],
   },
   ratingButtonAgain: {
     backgroundColor: theme.colors.status.errorSoft,

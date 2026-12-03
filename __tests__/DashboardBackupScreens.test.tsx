@@ -73,6 +73,22 @@ test('S01/S08/S16/S17/S19: năm tab, cài đặt học tập (chặn goal sai), 
   // Open Settings from Progress header -> validate goal 0 rejected, 35 + Puck saved.
   await click(root, 'progress.settings');
   expect(findNative(root, 'settings.screen.root')).toHaveLength(1);
+  expect(
+    findNative(root, 'settings.learning.autoSaveHighlights.on')[0].props
+      .accessibilityState.selected,
+  ).toBe(true);
+  await click(root, 'settings.learning.autoSaveHighlights.off');
+  expect(
+    findNative(root, 'settings.learning.autoSaveHighlights.off')[0].props
+      .accessibilityState.selected,
+  ).toBe(true);
+  expect(
+    (
+      await mockConnection.database.execute(
+        'SELECT auto_save_highlighted_vocabulary FROM app_settings',
+      )
+    ).rows,
+  ).toEqual([{ auto_save_highlighted_vocabulary: 0 }]);
   await enter(root, 'settings.learning.goal', '0');
   await click(root, 'settings.learning.save');
   expect(

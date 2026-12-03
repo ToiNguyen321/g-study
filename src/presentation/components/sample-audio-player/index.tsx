@@ -2,31 +2,22 @@ import { useEffect, useState } from 'react';
 
 import { View } from 'react-native';
 
-import { sampleAudioVoices } from '@/domain/entities/audio/sample-audio';
 import type {
-  AudioFailure,
+  SampleAudioProvider,
   SampleAudioSource,
 } from '@/domain/entities/audio/sample-audio';
 import { translate } from '@/locales/i18n';
-import type { TranslationKey } from '@/locales/i18n';
 import { Block } from '@/presentation/components/block';
 import { Button } from '@/presentation/components/button';
 import { Card } from '@/presentation/components/card';
+import { GeminiVoicePicker } from '@/presentation/components/gemini-voice-picker';
+import { IconButton } from '@/presentation/components/icon-button';
 import { Loading } from '@/presentation/components/loading';
 import { Text } from '@/presentation/components/text';
-import { studyAiErrorKey } from '@/presentation/utils/study-ai-error';
+import { offlineTtsErrorKey } from '@/presentation/utils/offline-tts-error';
 
 import { useSampleAudioPlayer } from './hook';
 import { styles } from './styles';
-
-const errorKeys = {
-  missing: 'sampleAudio.missing',
-  storage: 'sampleAudio.storage',
-  stale: 'reader.error.stale',
-  unavailable: 'sampleAudio.unavailable',
-  invalidAudio: 'sampleAudio.invalid',
-  cancelled: 'sampleAudio.cancelled',
-} satisfies Record<Exclude<AudioFailure['code'], 'ai'>, TranslationKey>;
 
 function clock(milliseconds: number) {
   const seconds = Math.floor(milliseconds / 1000);
@@ -37,13 +28,20 @@ export function SampleAudioPlayer({
   source,
   cacheOnly = false,
   onActivityChange,
+  onClose,
+  provider,
+  onSetupOffline,
 }: {
   source: SampleAudioSource;
   cacheOnly?: boolean;
   onActivityChange?: (active: boolean) => void;
+  onClose?: () => void;
+  provider?: SampleAudioProvider;
+  onSetupOffline?: () => void;
 }) {
   const {
     asset,
+    offlineConfig,
     state,
     generating,
     error,
@@ -54,7 +52,7 @@ export function SampleAudioPlayer({
     selectVoice,
     savingVoice,
     voiceError,
-  } = useSampleAudioPlayer(source, cacheOnly);
+  } = useSampleAudioPlayer(source, cacheOnly, provider);
   const [showVoices, setShowVoices] = useState(false);
   useEffect(() => {
     onActivityChange?.(generating || state?.playing === true);
@@ -65,31 +63,56 @@ export function SampleAudioPlayer({
   const progress = duration
     ? Math.min(100, Math.round((position / duration) * 100))
     : 0;
+  const setupOffline =
+    provider === 'kitten' && error?.code === 'offlineModelMissing'
+      ? onSetupOffline
+      : undefined;
 
   return (
     <Card testID="sampleAudio.root">
       <Block gap="sm">
-        <Button
-          t18n="sampleAudio.voice"
-          variant="ghost"
-          selected={showVoices}
-          onPress={() => setShowVoices(value => !value)}
-          testID="sampleAudio.voice.options"
-        />
-        {showVoices && (
-          <View style={styles.options}>
-            {sampleAudioVoices.map(option => (
-              <Button
-                key={option}
-                t18n={`sampleAudio.voice.${option}`}
-                variant={voice === option ? 'secondary' : 'outline'}
-                selected={voice === option}
-                disabled={generating || savingVoice}
-                onPress={() => selectVoice(option)}
-                testID={`sampleAudio.voice.${option}`}
-              />
-            ))}
-          </View>
+        <View style={onClose ? styles.header : undefined}>
+          {offlineConfig ? (
+            <Text
+              variant="caption"
+              tone="secondary"
+            >{`KittenTTS · ${offlineConfig.voice}`}</Text>
+          ) : provider === 'kitten' ? (
+            <Text
+              t18n="reader.audio.provider.kitten"
+              variant="caption"
+              tone="secondary"
+            />
+          ) : (
+            <Button
+              t18n={
+                provider === 'gemini'
+                  ? 'sampleAudio.voice.gemini'
+                  : 'sampleAudio.voice'
+              }
+              variant="ghost"
+              selected={showVoices}
+              onPress={() => setShowVoices(value => !value)}
+              testID="sampleAudio.voice.options"
+            />
+          )}
+          {onClose && (
+            <IconButton
+              icon="close"
+              labelKey="sampleAudio.hide"
+              onPress={onClose}
+              testID="sampleAudio.close"
+            />
+          )}
+        </View>
+        {!offlineConfig && provider !== 'kitten' && showVoices && (
+          <GeminiVoicePicker
+            voice={voice}
+            onSelect={selectVoice}
+            disabled={generating || savingVoice}
+            testIDPrefix="sampleAudio.voice"
+            previewEnabled={!cacheOnly}
+          />
         )}
         {voiceError && (
           <Text
@@ -99,16 +122,30 @@ export function SampleAudioPlayer({
           />
         )}
         {asset === undefined && !error && <Loading />}
-        {asset === undefined && error && (
-          <Button t18n="common.retry" variant="outline" onPress={reload} />
+        {setupOffline ? (
+          <Button
+            t18n="reader.audio.provider.setup"
+            variant="outline"
+            onPress={setupOffline}
+            testID="reader.audio.provider.setup"
+          />
+        ) : (
+          asset === undefined &&
+          error && (
+            <Button t18n="common.retry" variant="outline" onPress={reload} />
+          )
         )}
         {asset === null && (
           <>
             <Text t18n="sampleAudio.missing" />
-            {!cacheOnly && (
+            {!cacheOnly && !setupOffline && (
               <>
                 <Text
-                  t18n="sampleAudio.disclosure"
+                  t18n={
+                    offlineConfig
+                      ? 'offlineTts.localDisclosure'
+                      : 'sampleAudio.disclosure'
+                  }
                   variant="caption"
                   tone="secondary"
                 />
@@ -185,11 +222,7 @@ export function SampleAudioPlayer({
         )}
         {error && (
           <Text tone="error" accessibilityRole="alert">
-            {translate(
-              error.code === 'ai'
-                ? studyAiErrorKey(error.reason)
-                : errorKeys[error.code],
-            )}
+            {translate(offlineTtsErrorKey(error))}
           </Text>
         )}
       </Block>

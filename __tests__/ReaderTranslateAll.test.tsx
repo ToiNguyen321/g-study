@@ -113,6 +113,8 @@ test('dịch cả bài AI theo lô, lưu từng câu vào SQLite và hỗ trợ 
   await press(findNative(root, 'library.editor.save')[0]);
   await press(findNative(root, 'library.preview.read')[0]);
 
+  expect(findNative(root, 'reader.translation.translateAll')).toHaveLength(0);
+  await press(findNative(root, 'reader.controls.toggle')[0]);
   expect(findNative(root, 'reader.translation.translateAll')).toHaveLength(1);
   await press(findNative(root, 'reader.translation.translateAll')[0]);
 
@@ -136,9 +138,10 @@ test('dịch cả bài AI theo lô, lưu từng câu vào SQLite và hỗ trợ 
     { translated_text: 'Bản dịch câu 3.', origin: 'ai' },
   ]);
 
-  // Once all sentences have translations, the missing-only button hides cleanly and mode toggle hides/shows all.
+  await press(findNative(root, 'reader.controls.toggle')[0]);
   expect(findNative(root, 'reader.translation.translateAll')).toHaveLength(0);
-  await press(findNative(root, 'reader.mode.toggle')[0]);
+  expect(findNative(root, 'reader.translation.retranslateAll')).toHaveLength(1);
+  await press(findNative(root, 'reader.mode.original')[0]);
   const hiddenTexts = allText(root);
   expect(hiddenTexts).not.toContain('Bản dịch câu 1.');
   expect(hiddenTexts).not.toContain('Bản dịch câu 2.');

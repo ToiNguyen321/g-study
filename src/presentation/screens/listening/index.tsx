@@ -80,6 +80,15 @@ function ListeningContent({ params }: { params: ListeningParams }) {
                 />
               </View>
               <SampleAudioPlayer key={source.segmentId} source={source} />
+              {model.mode === 'listen' && (
+                <Button
+                  t18n="offlineTts.lesson"
+                  variant="ghost"
+                  disabled={locked}
+                  onPress={model.openOfflineAudio}
+                  testID="listening.audio.offline"
+                />
+              )}
               <View style={styles.row}>
                 <Button
                   t18n="reader.previous"

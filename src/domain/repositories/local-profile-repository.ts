@@ -15,6 +15,10 @@ export interface LocalProfileRepository {
     scope: Pick<LocalWorkspace['settings'], 'id' | 'ownerId'>,
     mode: ThemeMode,
   ): Promise<ResultState<void>>;
+  setAutoSaveHighlightedVocabulary(
+    scope: Pick<LocalWorkspace['settings'], 'id' | 'ownerId'>,
+    enabled: boolean,
+  ): Promise<ResultState<void>>;
   updateLearningPreferences(
     scope: Pick<LocalWorkspace['languageProfile'], 'id' | 'ownerId'>,
     input: LearningPreferencesInput,

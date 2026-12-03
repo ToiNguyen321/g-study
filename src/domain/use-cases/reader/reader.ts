@@ -8,6 +8,7 @@ import type {
   NewAnnotation,
 } from '@/domain/entities/reader/reader';
 import type {
+  HighlightedVocabularySuggestion,
   ReaderRepository,
   ReaderResult,
 } from '@/domain/repositories/reader-repository';
@@ -22,6 +23,7 @@ export function createReader(repository: ReaderRepository) {
     setProgress: repository.setProgress,
     addAnnotation(
       annotation: NewAnnotation,
+      highlightedVocabulary?: HighlightedVocabularySuggestion,
     ): Promise<ReaderResult<Annotation>> {
       const note =
         annotation.kind === 'note' ? annotation.note?.trim() ?? '' : null;
@@ -34,7 +36,10 @@ export function createReader(repository: ReaderRepository) {
       const color = isHighlightColor(annotation.color)
         ? annotation.color
         : defaultHighlightColor;
-      return repository.addAnnotation({ ...annotation, note, color });
+      return repository.addAnnotation(
+        { ...annotation, note, color },
+        highlightedVocabulary,
+      );
     },
     updateAnnotation(
       original: Annotation,

@@ -7,16 +7,12 @@ import {
   useOptionalLocalWorkspace,
 } from '@/app/local-workspace-provider';
 import { localApp } from '@/di/local-app';
-import {
-  sampleAudioDefaultVoice,
-  sampleAudioVoices,
-} from '@/domain/entities/audio/sample-audio';
+import { sampleAudioDefaultVoice } from '@/domain/entities/audio/sample-audio';
 import type { ThemeMode } from '@/domain/entities/local-profile/theme-mode';
 import type { TranslationKey } from '@/locales/i18n';
 import { useThemePreferenceState } from '@/styles/theme-provider';
 
 export const supportedLocales = ['en-US', 'en-GB'] as const;
-export const supportedVoices = sampleAudioVoices;
 
 export const appearanceLabels = {
   system: 'settings.appearance.system',
@@ -29,7 +25,7 @@ export function useSettingsViewModel() {
   const navigation = useContext(NavigationContext);
   const workspace = useOptionalLocalWorkspace();
   const languageProfile = workspace?.languageProfile;
-  const { updateLanguageProfile } = useLocalWorkspaceActions();
+  const { updateLanguageProfile, reloadWorkspace } = useLocalWorkspaceActions();
   const preference = useThemePreferenceState();
 
   const [goalInput, setGoalInput] = useState(
@@ -44,18 +40,20 @@ export function useSettingsViewModel() {
   const [learningSaveError, setLearningSaveError] = useState(false);
   const [learningSaved, setLearningSaved] = useState(false);
   const pending = useRef(false);
+  const pendingAutoSave = useRef(false);
+  const [savingAutoSave, setSavingAutoSave] = useState(false);
+  const [autoSaveError, setAutoSaveError] = useState(false);
+  const settings = workspace?.settings;
+  const savedGoal = languageProfile?.dailyReviewGoal;
+  const savedLocale = languageProfile?.locale;
+  const savedVoice = languageProfile?.preferredVoice;
 
   useEffect(() => {
-    if (!languageProfile) return;
-    setGoalInput(String(languageProfile.dailyReviewGoal));
-    setLocale(languageProfile.locale);
-    setVoice(languageProfile.preferredVoice ?? sampleAudioDefaultVoice);
-  }, [
-    languageProfile,
-    languageProfile?.dailyReviewGoal,
-    languageProfile?.locale,
-    languageProfile?.preferredVoice,
-  ]);
+    if (savedGoal === undefined || savedLocale === undefined) return;
+    setGoalInput(String(savedGoal));
+    setLocale(savedLocale);
+    setVoice(savedVoice ?? sampleAudioDefaultVoice);
+  }, [savedGoal, savedLocale, savedVoice]);
 
   const systemAppearanceKey: TranslationKey =
     rt.themeName === 'dark'
@@ -63,7 +61,7 @@ export function useSettingsViewModel() {
       : 'settings.appearance.systemLight';
 
   async function saveLearning() {
-    if (pending.current || !languageProfile) return;
+    if (pending.current || pendingAutoSave.current || !languageProfile) return;
     const trimmed = goalInput.trim();
     const parsed = Number(trimmed);
     if (
@@ -103,6 +101,31 @@ export function useSettingsViewModel() {
     }
   }
 
+  async function selectAutoSaveHighlightedVocabulary(enabled: boolean) {
+    if (
+      !settings ||
+      pending.current ||
+      pendingAutoSave.current ||
+      enabled === settings.autoSaveHighlightedVocabulary
+    )
+      return;
+    pendingAutoSave.current = true;
+    setSavingAutoSave(true);
+    setAutoSaveError(false);
+    try {
+      const saved = await localApp.setAutoSaveHighlightedVocabulary(
+        settings,
+        enabled,
+      );
+      setAutoSaveError(
+        saved.kind === 'left' || (await reloadWorkspace()).kind === 'left',
+      );
+    } finally {
+      pendingAutoSave.current = false;
+      setSavingAutoSave(false);
+    }
+  }
+
   return {
     preference,
     systemAppearanceKey,
@@ -127,9 +150,14 @@ export function useSettingsViewModel() {
     learningSaveError,
     learningSaved,
     saveLearning,
+    autoSaveHighlightedVocabulary: settings?.autoSaveHighlightedVocabulary,
+    selectAutoSaveHighlightedVocabulary,
+    savingAutoSave,
+    autoSaveError,
     hasWorkspace: workspace !== null,
     canGoBack: Boolean(navigation?.canGoBack()),
     openBackup: () => navigation?.navigate('BackupRestore'),
+    openOfflineAudio: () => navigation?.navigate('OfflineVoice'),
     goBack: () => navigation?.goBack(),
   };
 }

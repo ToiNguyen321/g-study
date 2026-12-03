@@ -3,6 +3,7 @@ import { createSqliteDashboardRepository } from '@/data/repositories/dashboard/s
 import { createSqliteSpeaking } from '@/data/repositories/speaking/sqlite-speaking';
 import { createSqliteMistakeRepository } from '@/data/repositories/mistake/sqlite-mistake-repository';
 import { createSqliteReviewRepository } from '@/data/repositories/review/sqlite-review-repository';
+import { createSqliteStudyRepository } from '@/data/repositories/review/sqlite-study-repository';
 import type { BackupMediaPort } from '@/domain/entities/backup/backup';
 import type { LearningPreferencesInput } from '@/domain/repositories/local-profile-repository';
 import { createBackup } from '@/domain/use-cases/backup/backup';
@@ -27,6 +28,11 @@ import { createSqliteMaterialRepository } from '@/data/repositories/material/sql
 import { createSqliteReaderRepository } from '@/data/repositories/reader/sqlite-reader-repository';
 import { createSqliteTranslationRepository } from '@/data/repositories/translation/sqlite-translation-repository';
 import { createSqliteVocabularyRepository } from '@/data/repositories/vocabulary/sqlite-vocabulary-repository';
+import { createSqliteOfflineTts } from '@/data/repositories/audio/sqlite-offline-tts';
+import { createOfflineTts } from '@/domain/use-cases/audio/offline-tts';
+import type { OfflineTtsService } from '@/domain/use-cases/audio/offline-tts';
+import { createKittenSpeechProvider } from '@/infrastructure/media/kitten-tts';
+import { nativeSampleAudio } from '@/infrastructure/media/native-sample-audio';
 import type { LocalWorkspace } from '@/domain/entities/local-profile/local-workspace';
 import type { ThemeMode } from '@/domain/entities/local-profile/theme-mode';
 import type { MaterialScope } from '@/domain/entities/material/material';
@@ -50,11 +56,39 @@ export function createLocalApp(
 ) {
   let database: SqliteDatabase | undefined;
   let pending: Promise<ResultState<LocalWorkspace>> | undefined;
+  let recoveredTts = false;
+  const offlineByProfile = new Map<string, OfflineTtsService>();
+  const offlineProvider = createKittenSpeechProvider();
+  const audioFilesInUse = new Map<string, string>();
+  const nativePlayer = nativeSampleAudio.player;
+  const offlinePlayer: typeof nativePlayer = {
+    async load(session, fileId) {
+      audioFilesInUse.set(session, fileId);
+      const result = await nativePlayer.load(session, fileId);
+      if (result.kind === 'left') audioFilesInUse.delete(session);
+      return result;
+    },
+    command: nativePlayer.command,
+    async stop(session) {
+      try {
+        await nativePlayer.stop(session);
+      } finally {
+        audioFilesInUse.delete(session);
+      }
+    },
+  };
 
   async function initialize(): Promise<ResultState<LocalWorkspace>> {
     try {
       database ??= await openDatabase();
       await migrateLocalDatabase(database);
+      if (!recoveredTts) {
+        // A fresh process cannot own a persisted running job. Recovery waits for an explicit resume.
+        await database.execute(
+          "UPDATE offline_tts_jobs SET state = 'interrupted' WHERE state IN ('queued', 'running')",
+        );
+        recoveredTts = true;
+      }
       return await createSqliteLocalProfileRepository(
         database,
         now,
@@ -65,6 +99,24 @@ export function createLocalApp(
   }
 
   return {
+    offlinePlayer,
+    offlineTts(scope: MaterialScope) {
+      if (database === undefined) {
+        throw new Error('The local database has not been initialized.');
+      }
+      const key = JSON.stringify([scope.ownerId, scope.languageProfileId]);
+      let service = offlineByProfile.get(key);
+      if (!service) {
+        service = createOfflineTts(
+          createSqliteOfflineTts(database, scope),
+          offlineProvider,
+          nativeSampleAudio.files,
+          fileId => Array.from(audioFilesInUse.values()).includes(fileId),
+        );
+        offlineByProfile.set(key, service);
+      }
+      return service;
+    },
     languageProcessor: englishLanguageProcessor,
     library(scope: MaterialScope) {
       if (database === undefined) {
@@ -79,7 +131,34 @@ export function createLocalApp(
       if (database === undefined) {
         throw new Error('The local database has not been initialized.');
       }
-      return createReader(createSqliteReaderRepository(database, scope, now));
+      return createReader(
+        createSqliteReaderRepository(
+          database,
+          scope,
+          now,
+          async (transaction, annotation, suggestion, explanationLanguage) => {
+            const vocabulary = createVocabulary(
+              createSqliteVocabularyRepository(
+                {
+                  execute: (sql, parameters) =>
+                    transaction.execute(sql, parameters),
+                  transaction: work => work(transaction),
+                },
+                scope,
+                explanationLanguage,
+                now,
+              ),
+              englishLanguageProcessor,
+            );
+            const saved = await vocabulary.saveHighlightedSelection(
+              annotation,
+              suggestion,
+              explanationLanguage,
+            );
+            if (saved.kind === 'left') throw saved.error;
+          },
+        ),
+      );
     },
     vocabulary(scope: MaterialScope, explanationLanguage: string) {
       if (database === undefined) {
@@ -100,6 +179,12 @@ export function createLocalApp(
         throw new Error('The local database has not been initialized.');
       }
       return createReview(createSqliteReviewRepository(database, scope, now));
+    },
+    study(scope: MaterialScope) {
+      if (database === undefined) {
+        throw new Error('The local database has not been initialized.');
+      }
+      return createSqliteStudyRepository(database, scope, now);
     },
     mistakes(scope: MaterialScope) {
       if (database === undefined) {
@@ -238,6 +323,24 @@ export function createLocalApp(
         database,
         now,
       ).updateLearningPreferences(scope, input);
+    },
+    async setAutoSaveHighlightedVocabulary(
+      scope: Pick<LocalWorkspace['settings'], 'id' | 'ownerId'>,
+      enabled: boolean,
+    ): Promise<ResultState<void>> {
+      if (database === undefined) {
+        return {
+          kind: 'left',
+          error: {
+            code: 'storage',
+            cause: new Error('Local database is unavailable.'),
+          },
+        };
+      }
+      return createSqliteLocalProfileRepository(
+        database,
+        now,
+      ).setAutoSaveHighlightedVocabulary(scope, enabled);
     },
     initialize() {
       pending ??= initialize().finally(() => {

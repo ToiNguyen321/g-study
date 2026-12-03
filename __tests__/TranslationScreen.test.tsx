@@ -93,6 +93,7 @@ test('Reader chỉ thay bản dịch khi lưu và phản ánh song ngữ', async
   await click(root, 'reader.controls.toggle');
   await click(root, 'reader.mode.bilingual');
   expect(message(root, 'reader.translationMissing').length).toBeGreaterThan(0);
+  await click(root, 'reader.sentenceTools.open');
   await click(root, 'reader.translation.edit');
   await enter(root, 'translation.editor.input', 'Thói quen cần thời gian.');
   await click(root, 'translation.editor.save');
@@ -101,6 +102,7 @@ test('Reader chỉ thay bản dịch khi lưu và phản ánh song ngữ', async
   );
   expect(mockRequest).not.toHaveBeenCalled();
 
+  await click(root, 'reader.sentenceTools.open');
   await click(root, 'reader.translation.edit');
   mockRequest.mockResolvedValueOnce(
     wire({ translatedText: 'Cần thời gian để hình thành thói quen.' }),
@@ -123,7 +125,7 @@ test('Reader chỉ thay bản dịch khi lưu và phản ánh song ngữ', async
 test('Reader lọc bản dịch theo câu, ghi chú và giữ bộ lọc khi đọc tập trung', async () => {
   const root = await render(<App />);
   await openReader(root);
-  await click(root, 'reader.controls.toggle');
+  await click(root, 'reader.sentenceTools.open');
   await click(root, 'reader.translation.edit');
   await enter(root, 'translation.editor.input', 'Bản dịch thứ nhất.');
   await click(root, 'translation.editor.save');
@@ -132,6 +134,7 @@ test('Reader lọc bản dịch theo câu, ghi chú và giữ bộ lọc khi đ�
   await enter(root, 'reader.annotation.note', 'Ghi chú riêng');
   await click(root, 'reader.annotation.save');
   await click(root, 'reader.next');
+  await click(root, 'reader.sentenceTools.open');
   await click(root, 'reader.translation.edit');
   await enter(root, 'translation.editor.input', 'Bản dịch thứ hai.');
   await click(root, 'translation.editor.save');
@@ -144,40 +147,79 @@ test('Reader lọc bản dịch theo câu, ghi chú và giữ bộ lọc khi đ�
     );
   }
 
+  await click(root, 'reader.controls.toggle');
   await click(root, 'reader.mode.current');
   expect(hasText('Bản dịch thứ nhất.')).toBe(false);
   expect(hasText('Bản dịch thứ hai.')).toBe(true);
+  await click(root, 'reader.controls.toggle');
   await click(root, 'reader.mode.notes');
   expect(hasText('Bản dịch thứ nhất.')).toBe(true);
   expect(hasText('Bản dịch thứ hai.')).toBe(false);
+  await click(root, 'reader.controls.toggle');
   await click(root, 'reader.mode.bilingual');
   expect(hasText('Bản dịch thứ nhất.')).toBe(true);
   expect(hasText('Bản dịch thứ hai.')).toBe(true);
+  await click(root, 'reader.controls.toggle');
   await click(root, 'reader.mode.original');
   expect(hasText('Bản dịch thứ nhất.')).toBe(false);
   expect(hasText('Bản dịch thứ hai.')).toBe(false);
 
+  await click(root, 'reader.controls.toggle');
   await click(root, 'reader.mode.notes');
   await click(root, 'reader.font');
   await click(root, 'reader.focus.enter');
-  expect(findNative(root, 'reader.mode.notes')).toHaveLength(0);
-  expect(findNative(root, 'reader.translation.edit')).toHaveLength(0);
+  expect(findNative(root, 'reader.controls.toggle')).toHaveLength(0);
+  expect(findNative(root, 'reader.sentenceTools.open')).toHaveLength(0);
   expect(findNative(root, 'reader.next')).toHaveLength(0);
   expect(hasText('Bản dịch thứ nhất.')).toBe(true);
   await click(root, 'reader.focus.exit');
+  await click(root, 'reader.controls.toggle');
   expect(
     findNative(root, 'reader.mode.notes')[0].props.accessibilityState,
   ).toMatchObject({ selected: true });
+  await click(root, 'reader.mode.notes');
+  await click(root, 'reader.audio.open');
   await click(root, 'reader.audio.material.open');
   expect(findNative(root, 'reader.audio.material.cached')).toHaveLength(1);
   expect(findNative(root, 'reader.audio.material.generate')).toHaveLength(1);
+  await click(root, 'reader.audio.material.jump');
+  await enter(root, 'reader.audio.material.sentence.input', '2');
+  await click(root, 'reader.audio.material.sentence.submit');
+  expect(
+    message(root, 'reader.audio.material.sentenceMissing').length,
+  ).toBeGreaterThan(0);
+  expect(mockRequest).not.toHaveBeenCalled();
+  await click(root, 'reader.audio.open');
+  await click(root, 'reader.audio.sentence.open');
+  expect(findNative(root, 'reader.audio.material.panel')).toHaveLength(0);
+  expect(findNative(root, 'sampleAudio.root')).toHaveLength(1);
+  expect(mockRequest).not.toHaveBeenCalled();
+});
+
+test('Reader chọn nguồn KittenTTS rõ ràng và giữ lựa chọn trong phiên', async () => {
+  const root = await render(<App />);
+  await openReader(root);
+  await click(root, 'reader.audio.open');
+  await click(root, 'reader.audio.provider.kitten');
+  await click(root, 'reader.audio.sentence.open');
+  expect(findNative(root, 'reader.audio.provider.setup')).toHaveLength(1);
+  expect(findNative(root, 'sampleAudio.generate')).toHaveLength(0);
+  expect(mockRequest).not.toHaveBeenCalled();
+
+  await click(root, 'reader.audio.open');
+  expect(
+    findNative(root, 'reader.audio.provider.kitten')[0].props
+      .accessibilityState,
+  ).toMatchObject({ selected: true });
+  await click(root, 'reader.audio.material.open');
+  await click(root, 'reader.audio.material.offlineSetup');
+  expect(findNative(root, 'offlineTts.lesson.root')).toHaveLength(1);
   expect(mockRequest).not.toHaveBeenCalled();
 });
 
 test('đổi từ đang chọn bỏ qua phản hồi giải nghĩa từ lựa chọn cũ', async () => {
   const root = await render(<App />);
   await openReader(root);
-  await click(root, 'reader.controls.toggle');
   await click(root, 'reader.select');
   await click(root, 'reader.annotation.word.2');
   let finishPrevious!: (response: string) => void;
@@ -207,7 +249,6 @@ test('đổi từ đang chọn bỏ qua phản hồi giải nghĩa từ lựa ch
 test('luyện Việt → Anh từ bản dịch đã lưu, giữ bài nộp khi Gemini lỗi và thử lại cùng bài', async () => {
   const root = await render(<App />);
   await openReader(root);
-  await click(root, 'reader.controls.toggle');
   await click(root, 'reader.practice.open');
   await click(root, 'reader.practice.translation');
   expect(findNative(root, 'translation.prompt')[0].props.children).toBe(
@@ -329,7 +370,7 @@ test('gợi ý nghĩa Gemini trong form từ giữ bản nhập khi lỗi, chỉ
   ).toEqual([{ meaning: 'Thói quen hằng ngày' }]);
 });
 
-test('dịch nhanh 1 chạm bằng Gemini, ẩn/hiện bản dịch và chỉ chọn dịch từng keyword để lưu', async () => {
+test('dịch nhanh từ công cụ câu, ẩn/hiện bản dịch và chọn dịch từng từ để lưu', async () => {
   const root = await render(<App />);
   const library = findByRole(root, 'tab').find(
     tab => tab.props.accessibilityLabel === translate('library.title'),
@@ -345,18 +386,21 @@ test('dịch nhanh 1 chạm bằng Gemini, ẩn/hiện bản dịch và chỉ ch
   await click(root, 'library.editor.save');
   await click(root, 'library.preview.read');
 
-  // In Original mode, translation starts hidden; 1-tap quick AI translate saves & reveals only that sentence.
+  // In Original mode, translation starts hidden; the quick AI action saves and reveals only that sentence.
   mockRequest.mockResolvedValueOnce(
     wire({ translatedText: 'Sự kiên trì tạo nên kỹ năng.' }),
   );
+  await click(root, 'reader.sentenceTools.open');
   await click(root, 'reader.translation.quick');
   expect(findNative(root, 'reader.translation.current')[0].props.children).toBe(
     'Sự kiên trì tạo nên kỹ năng.',
   );
 
   // Toggle hide / show translation immediately.
+  await click(root, 'reader.sentenceTools.open');
   await click(root, 'reader.translation.toggle');
   expect(findNative(root, 'reader.translation.current')).toHaveLength(0);
+  await click(root, 'reader.sentenceTools.open');
   await click(root, 'reader.translation.toggle');
   expect(findNative(root, 'reader.translation.current')[0].props.children).toBe(
     'Sự kiên trì tạo nên kỹ năng.',

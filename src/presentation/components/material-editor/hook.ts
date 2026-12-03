@@ -15,6 +15,7 @@ export type MaterialEditorProps = {
   dismiss: () => void;
   onSaved: () => void;
   onRead?: (materialId: string) => void;
+  onStudy?: (materialId: string) => void;
   closeRequest: RefObject<(() => void) | null>;
 };
 

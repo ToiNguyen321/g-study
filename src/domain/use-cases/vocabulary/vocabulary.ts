@@ -19,6 +19,7 @@ import type {
   VocabularyRepository,
 } from '@/domain/repositories/vocabulary-repository';
 import type { LanguageProcessor } from '@/domain/services/language-processor';
+import { readerWords } from '@/domain/use-cases/reader/selection';
 
 function rejected(
   code: Exclude<VocabularyError['code'], 'storage' | 'duplicateWord'>,
@@ -54,7 +55,7 @@ export function createVocabulary(
     };
   }
 
-  return {
+  const service = {
     list: (filter: VocabularyFilter) =>
       repository.list({ ...filter, query: processor.normalize(filter.query) }),
     get: repository.get,
@@ -110,5 +111,58 @@ export function createVocabulary(
     },
     setArchived: repository.setArchived,
     readerVocabulary: repository.readerVocabulary,
+  };
+
+  return {
+    ...service,
+    async saveHighlightedSelection(
+      source: VocabularySource,
+      suggestion: {
+        suggestedSense?: SenseDraft;
+        phonetic?: string;
+        partOfSpeech?: string;
+      },
+      explanationLanguage: string,
+    ) {
+      const type = readerWords(source.text).length > 1 ? 'phrase' : 'word';
+      const existing = await service.find(source.text, type);
+      if (existing.kind === 'left') return existing;
+      if (existing.value?.archived) return { kind: 'right' } as const;
+      const attached = existing.value?.occurrences.some(
+        occurrence =>
+          occurrence.segmentId === source.segmentId &&
+          occurrence.start === source.start &&
+          occurrence.end === source.end &&
+          occurrence.senseId !== null,
+      );
+      if (attached) return { kind: 'right' } as const;
+
+      const draft = suggestion.suggestedSense;
+      const existingSense =
+        draft &&
+        existing.value?.senses.find(
+          sense =>
+            sense.explanationLanguage === explanationLanguage &&
+            processor.normalize(sense.meaning) ===
+              processor.normalize(draft.meaning),
+        );
+      const sense: SenseChoice = existingSense
+        ? { kind: 'existing', id: existingSense.id }
+        : draft
+        ? { kind: 'new', draft }
+        : { kind: 'none' };
+      return service.save({
+        source,
+        word: {
+          surfaceForm: source.text,
+          type,
+          personalNote: '',
+          phonetic: suggestion.phonetic,
+          partOfSpeech: suggestion.partOfSpeech,
+        },
+        existingId: existing.value?.id,
+        sense,
+      });
+    },
   };
 }

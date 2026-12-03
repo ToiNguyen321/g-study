@@ -154,7 +154,7 @@ export function createSqliteDashboardRepository(
 
         const activeVocabularyCount = await readActiveVocabularyCount();
         const { rows: reviewRows } = await database.execute(
-          `SELECT rl.reviewed_at FROM review_logs rl
+          `SELECT rl.reviewed_at FROM effective_review_logs rl
            JOIN review_cards rc ON rc.owner_id = rl.owner_id AND rc.id = rl.card_id
            JOIN vocabulary v ON v.owner_id = rc.owner_id AND v.id = rc.vocabulary_id
            WHERE rl.owner_id = ? AND v.language_profile_id = ?`,

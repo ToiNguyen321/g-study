@@ -16,7 +16,6 @@ import { translationMigration } from '@/data/datasources/local/sqlite/migrations
 import { readingLineSpacingMigration } from '@/data/datasources/local/sqlite/migrations/008-reading-line-spacing';
 import { referenceAudioMigration } from '@/data/datasources/local/sqlite/migrations/009-reference-audio';
 import { dictationMigration } from '@/data/datasources/local/sqlite/migrations/010-dictation';
-import { createSqliteLocalProfileRepository } from '@/data/repositories/local-profile/sqlite-local-profile-repository';
 import { createSqliteMaterialRepository } from '@/data/repositories/material/sqlite-material-repository';
 import { englishLanguageProcessor } from '@/domain/services/english-language-processor';
 import { createLibrary } from '@/domain/use-cases/material/library';
@@ -29,6 +28,7 @@ import type {
 import type { RecordingDevice } from '@/domain/services/recording-ports';
 
 import { openTestDatabase } from '../test-utils/open-test-database';
+import { seedLegacyWorkspace } from '../test-utils/seed-legacy-workspace';
 
 function value<T, E>(result: ResultState<T, E>) {
   if (result.kind === 'left') throw result.error;
@@ -239,9 +239,7 @@ test('migration 11 giữ metadata audio mẫu của schema 10 và rollback khi x
         await tx.execute(statement);
       await tx.execute('PRAGMA user_version = 10');
     });
-    const workspace = value(
-      await createSqliteLocalProfileRepository(database, now).initialize(),
-    );
+    const workspace = await seedLegacyWorkspace(database, now);
     const scope = {
       ownerId: workspace.profile.id,
       languageProfileId: workspace.languageProfile.id,
@@ -296,7 +294,7 @@ test('migration 11 giữ metadata audio mẫu của schema 10 và rollback khi x
     await database.execute('DROP TABLE recording_drafts');
     await migrateLocalDatabase(database);
     expect((await database.execute('PRAGMA user_version')).rows).toEqual([
-      { user_version: 14 },
+      { user_version: 17 },
     ]);
     expect((await database.execute('SELECT * FROM audio_assets')).rows).toEqual(
       before,

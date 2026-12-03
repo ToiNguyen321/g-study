@@ -52,7 +52,7 @@ test('khởi tạo nguyên tử, gộp lần mở đồng thời và đọc lạ
     });
     expect(
       (await connection.database.execute('PRAGMA user_version')).rows,
-    ).toEqual([{ user_version: 14 }]);
+    ).toEqual([{ user_version: 17 }]);
     expect(
       (await connection.database.execute('PRAGMA journal_mode')).rows,
     ).toEqual([{ journal_mode: 'wal' }]);
@@ -161,14 +161,14 @@ test('rollback cả hồ sơ khi seed lỗi và khởi tạo lại được sau 
 test('từ chối schema mới hơn mà không sửa dữ liệu hay hạ phiên bản', async () => {
   const { database, close } = openTestDatabase();
   try {
-    await database.execute('PRAGMA user_version = 14');
+    await database.execute('PRAGMA user_version = 18');
     const app = createLocalApp(async () => database, now);
     expect(await app.initialize()).toMatchObject({
       kind: 'left',
       error: { code: 'storage' },
     });
     expect((await database.execute('PRAGMA user_version')).rows).toEqual([
-      { user_version: 14 },
+      { user_version: 18 },
     ]);
   } finally {
     close();

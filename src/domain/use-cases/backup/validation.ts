@@ -21,6 +21,8 @@ import {
   readingLineSpacings,
 } from '@/domain/entities/reader/reader';
 import { recordingMaxBytes } from '@/domain/entities/recording/recording';
+import { decodeFsrsState } from '@/domain/use-cases/review/fsrs';
+import { reviewRatings } from '@/domain/entities/review/review';
 
 import { decodeUtf8Strict, sha256Hex } from './sha256';
 import type { ZipEntry } from './zip';
@@ -83,7 +85,8 @@ function validateManifest(raw: unknown): BackupResult<BackupManifest> {
   }
   if (
     formatVersion !== backupFormatVersion ||
-    schemaVersion !== currentSchemaVersion
+    schemaVersion < 14 ||
+    schemaVersion > currentSchemaVersion
   ) {
     return backupFailure('unsupportedVersion');
   }
@@ -161,7 +164,125 @@ function validateAssetRow(
   );
 }
 
-function validateData(raw: unknown, ownerId: string): BackupResult<BackupData> {
+function validStudyRows(data: Record<string, Record<string, unknown>[]>) {
+  const sessions = new Map(data.reviewStudySessions.map(row => [row.id, row]));
+  const items = new Map(data.reviewStudyItems.map(row => [row.id, row]));
+  const events = new Map(data.reviewStudyEvents.map(row => [row.id, row]));
+  const logs = new Map(data.reviewLogs.map(row => [row.id, row]));
+  const cards = new Set(data.reviewCards.map(row => row.id));
+  const profiles = new Set(data.languageProfiles.map(row => row.id));
+  const materials = new Set(data.materials.map(row => row.id));
+  const words = new Set(data.vocabulary.map(row => row.id));
+  const senses = new Map(data.vocabularySenses.map(row => [row.id, row]));
+  const instant = (value: unknown) =>
+    typeof value === 'string' && Number.isFinite(Date.parse(value));
+  const integer = (value: unknown, minimum: number) =>
+    typeof value === 'number' &&
+    Number.isSafeInteger(value) &&
+    value >= minimum;
+
+  for (const session of sessions.values()) {
+    const cursor = items.get(session.current_item_id);
+    if (
+      typeof session.id !== 'string' ||
+      !uuidPattern.test(session.id) ||
+      !profiles.has(session.language_profile_id) ||
+      !instant(session.started_at) ||
+      (session.ended_at !== null && !instant(session.ended_at)) ||
+      (session.vocabulary_id !== null && !words.has(session.vocabulary_id)) ||
+      (session.sense_id !== null &&
+        senses.get(session.sense_id)?.vocabulary_id !==
+          session.vocabulary_id) ||
+      (session.shuffle_seed !== null &&
+        (typeof session.shuffle_seed !== 'string' ||
+          !/^[a-f0-9]{16}$/.test(session.shuffle_seed))) ||
+      (session.material_id !== null &&
+        (!materials.has(session.material_id) ||
+          !integer(session.content_version, 1))) ||
+      (session.current_item_id !== null &&
+        (!cursor ||
+          cursor.session_id !== session.id ||
+          cursor.state !== 'ready'))
+    )
+      return false;
+  }
+  for (const item of items.values()) {
+    if (
+      typeof item.id !== 'string' ||
+      !uuidPattern.test(item.id) ||
+      !sessions.has(item.session_id) ||
+      !cards.has(item.card_id) ||
+      (item.available_at !== null && !instant(item.available_at))
+    )
+      return false;
+  }
+  for (const event of events.values()) {
+    const session = sessions.get(event.session_id);
+    const item = items.get(event.item_id);
+    const retry = items.get(event.retry_item_id);
+    if (
+      typeof event.id !== 'string' ||
+      !uuidPattern.test(event.id) ||
+      !session ||
+      !item ||
+      item.session_id !== event.session_id ||
+      (event.retry_item_id !== null &&
+        (!retry ||
+          retry.session_id !== event.session_id ||
+          retry.card_id !== item.card_id)) ||
+      !instant(event.recorded_at) ||
+      !reviewRatings.some(rating => rating === event.rating)
+    )
+      return false;
+    if (session.mode === 'practice') {
+      if (
+        event.log_id !== null ||
+        event.previous_state !== null ||
+        event.next_revision !== null
+      )
+        return false;
+      continue;
+    }
+    const log = logs.get(event.log_id);
+    if (
+      log?.card_id !== item.card_id ||
+      log?.action_id !== item.id ||
+      log?.rating !== event.rating ||
+      !integer(event.next_revision, 2) ||
+      typeof event.previous_state !== 'string'
+    )
+      return false;
+    let previous: unknown;
+    try {
+      previous = JSON.parse(event.previous_state);
+    } catch {
+      return false;
+    }
+    if (
+      !isRecord(previous) ||
+      !instant(previous.due_at) ||
+      !integer(previous.interval_days, 0) ||
+      !integer(previous.repetitions, 0) ||
+      !integer(previous.lapses, 0) ||
+      (previous.last_reviewed_at !== null &&
+        !instant(previous.last_reviewed_at)) ||
+      (previous.scheduler_state !== null &&
+        (typeof previous.scheduler_state !== 'string' ||
+          !decodeFsrsState(previous.scheduler_state)))
+    )
+      return false;
+  }
+  return data.reviewStudyUndo.every(row => {
+    const event = events.get(row.event_id);
+    return event?.session_id === row.session_id && instant(row.created_at);
+  });
+}
+
+function validateData(
+  raw: unknown,
+  manifest: BackupManifest,
+): BackupResult<BackupData> {
+  const { ownerId, schemaVersion } = manifest;
   if (!isRecord(raw)) return backupFailure('invalidData');
   if (!isRecord(raw.localProfile) || !isRecord(raw.appSettings)) {
     return backupFailure('invalidData');
@@ -183,6 +304,10 @@ function validateData(raw: unknown, ownerId: string): BackupResult<BackupData> {
     'vocabularyOccurrences',
     'reviewCards',
     'reviewLogs',
+    'reviewStudySessions',
+    'reviewStudyItems',
+    'reviewStudyEvents',
+    'reviewStudyUndo',
     'translations',
     'audioAssets',
     'recordingDrafts',
@@ -194,7 +319,10 @@ function validateData(raw: unknown, ownerId: string): BackupResult<BackupData> {
 
   const parsedArrays: Record<string, Record<string, unknown>[]> = {};
   for (const key of arrayKeys) {
-    const arr = recordArray(raw[key]);
+    const arr =
+      schemaVersion < 17 && key.startsWith('reviewStudy')
+        ? []
+        : recordArray(raw[key]);
     if (!arr) return backupFailure('invalidData');
     for (const row of arr) {
       if (row.owner_id !== ownerId) return backupFailure('invalidData');
@@ -205,6 +333,21 @@ function validateData(raw: unknown, ownerId: string): BackupResult<BackupData> {
   if (parsedArrays.languageProfiles.length === 0) {
     return backupFailure('invalidData');
   }
+  const reviewCards = parsedArrays.reviewCards.map(row =>
+    schemaVersion < 17 ? { ...row, suspended: 0, scheduler_state: null } : row,
+  );
+  if (
+    reviewCards.some(
+      row =>
+        (row.suspended !== 0 && row.suspended !== 1) ||
+        (row.scheduler_state !== null &&
+          (typeof row.scheduler_state !== 'string' ||
+            !decodeFsrsState(row.scheduler_state))),
+    )
+  )
+    return backupFailure('invalidData');
+  if (schemaVersion >= 17 && !validStudyRows(parsedArrays))
+    return backupFailure('invalidData');
   for (const profile of parsedArrays.languageProfiles) {
     const goal = profile.daily_review_goal;
     if (
@@ -218,6 +361,8 @@ function validateData(raw: unknown, ownerId: string): BackupResult<BackupData> {
   }
 
   const settings = raw.appSettings;
+  const autoSave =
+    schemaVersion === 14 ? 1 : settings.auto_save_highlighted_vocabulary;
   if (
     settings.owner_id !== ownerId ||
     !isThemeMode(settings.theme_mode) ||
@@ -228,7 +373,8 @@ function validateData(raw: unknown, ownerId: string): BackupResult<BackupData> {
     typeof settings.reading_line_spacing !== 'string' ||
     !readingLineSpacings.includes(
       settings.reading_line_spacing as (typeof readingLineSpacings)[number],
-    )
+    ) ||
+    (autoSave !== 0 && autoSave !== 1)
   ) {
     return backupFailure('invalidData');
   }
@@ -236,6 +382,7 @@ function validateData(raw: unknown, ownerId: string): BackupResult<BackupData> {
   // Credentials and gateway configs must never be imported from a backup.
   const sanitizedSettings: Record<string, unknown> = {
     ...settings,
+    auto_save_highlighted_vocabulary: autoSave,
     ai_enabled: 0,
     provider_config_id: null,
   };
@@ -274,8 +421,12 @@ function validateData(raw: unknown, ownerId: string): BackupResult<BackupData> {
       vocabulary: parsedArrays.vocabulary,
       vocabularySenses: parsedArrays.vocabularySenses,
       vocabularyOccurrences: parsedArrays.vocabularyOccurrences,
-      reviewCards: parsedArrays.reviewCards,
+      reviewCards,
       reviewLogs: parsedArrays.reviewLogs,
+      reviewStudySessions: parsedArrays.reviewStudySessions,
+      reviewStudyItems: parsedArrays.reviewStudyItems,
+      reviewStudyEvents: parsedArrays.reviewStudyEvents,
+      reviewStudyUndo: parsedArrays.reviewStudyUndo,
       translations: parsedArrays.translations,
       audioAssets,
       recordingDrafts: parsedArrays.recordingDrafts,
@@ -330,7 +481,7 @@ export function validateBackupEntries(
 
   const parsedData = parseJsonEntry(dataEntry, maxDataBytes);
   if (parsedData.kind === 'left') return parsedData;
-  const dataResult = validateData(parsedData.value, manifest.ownerId);
+  const dataResult = validateData(parsedData.value, manifest);
   if (dataResult.kind === 'left') return dataResult;
   const data = dataResult.value;
 
@@ -362,6 +513,7 @@ export function validateBackupEntries(
     });
   }
 
+  const undone = new Set(data.reviewStudyUndo.map(event => event.event_id));
   const preview: BackupPreview = {
     formatVersion: manifest.formatVersion,
     schemaVersion: manifest.schemaVersion,
@@ -374,7 +526,11 @@ export function validateBackupEntries(
     attemptsCount: data.practiceAttempts.filter(
       row => row.deleted_at === null && row.status === 'submitted',
     ).length,
-    reviewLogsCount: data.reviewLogs.length,
+    reviewLogsCount:
+      data.reviewLogs.length -
+      data.reviewStudyEvents.filter(
+        event => event.log_id !== null && undone.has(event.id),
+      ).length,
     mistakesCount: data.mistakes.filter(row => row.deleted_at === null).length,
     mediaFilesCount: media.length,
     missingMediaCount,

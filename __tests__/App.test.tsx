@@ -79,6 +79,7 @@ const workspace: LocalWorkspace = {
     providerConfigId: null,
     uiLocale: 'vi',
     themeMode: 'system',
+    autoSaveHighlightedVocabulary: true,
   },
 };
 

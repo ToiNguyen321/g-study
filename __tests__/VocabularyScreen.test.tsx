@@ -91,7 +91,6 @@ test('lưu từ lặp từ Reader, hủy lần đầu, gắn nghĩa cũ và mở
   await enter(root, 'library.editor.input.source', 'Intro. 🙂 Go go.');
   await tap(root, 'library.editor.save');
   await tap(root, 'library.preview.read');
-  await tap(root, 'reader.controls.toggle');
   await tap(root, 'reader.next');
   await tap(root, 'reader.select');
   await tap(root, 'reader.annotation.word.6');

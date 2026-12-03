@@ -35,6 +35,17 @@ export function MaterialEditor(props: MaterialEditorProps) {
             testID="library.preview.read"
           />
         )}
+        {props.onStudy && (
+          <Button
+            t18n="review.study.reader"
+            variant="outline"
+            onPress={() => {
+              props.dismiss();
+              props.onStudy?.(preview.id);
+            }}
+            testID="library.preview.study"
+          />
+        )}
         <Button
           t18n="library.editor.done"
           variant="outline"

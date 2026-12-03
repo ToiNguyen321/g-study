@@ -17,6 +17,11 @@ import type {
   AudioCacheAddress,
   SampleAudioRepository,
 } from '@/domain/services/audio-ports';
+import {
+  chunkSpeechText,
+  maxSpeechChunkLength,
+  speechSentenceSeparator,
+} from '@/domain/use-cases/audio/chunk-text';
 
 function success<T>(value: T) {
   return { kind: 'right', value } as const;
@@ -64,7 +69,47 @@ export function createSqliteSampleAudio(
     { source }: AudioCacheAddress,
     historical = false,
   ) {
-    const { materialId, segmentId, contentVersion, text } = source;
+    const { materialId, segmentId, contentVersion, text, article } = source;
+    if (article && article.partIndex === undefined) {
+      if (
+        text.length > maxSpeechChunkLength ||
+        article.lastSegmentId === segmentId
+      )
+        return false;
+      const { rows } = await db.execute(
+        `SELECT s.id, s.text FROM segments start_segment
+         JOIN materials m ON m.owner_id = start_segment.owner_id AND m.id = start_segment.material_id
+         JOIN segments end_segment ON end_segment.owner_id = start_segment.owner_id
+          AND end_segment.material_id = start_segment.material_id
+          AND end_segment.content_version = start_segment.content_version AND end_segment.id = ?
+         JOIN segments s ON s.owner_id = start_segment.owner_id AND s.material_id = start_segment.material_id
+          AND s.content_version = start_segment.content_version
+          AND s.order_index BETWEEN start_segment.order_index AND end_segment.order_index
+         WHERE start_segment.owner_id = ? AND start_segment.material_id = ?
+          AND start_segment.content_version = ? AND start_segment.id = ?
+          AND start_segment.deleted_at IS NULL AND end_segment.deleted_at IS NULL AND s.deleted_at IS NULL
+          AND m.language_profile_id = ? AND m.deleted_at IS NULL
+          AND (? = 1 OR (m.archived = 0 AND m.content_version = start_segment.content_version))
+         ORDER BY s.order_index`,
+        [
+          article.lastSegmentId,
+          scope.ownerId,
+          materialId,
+          contentVersion,
+          segmentId,
+          scope.languageProfileId,
+          Number(historical),
+        ],
+      );
+      return (
+        rows.length > 1 &&
+        rows[0].id === segmentId &&
+        rows.at(-1)?.id === article.lastSegmentId &&
+        rows
+          .map(row => readerText(row, 'text'))
+          .join(speechSentenceSeparator) === text
+      );
+    }
     const { rows } = await db.execute(
       `SELECT s.text FROM segments s JOIN materials m ON m.owner_id = s.owner_id AND m.id = s.material_id
        WHERE s.owner_id = ? AND s.material_id = ? AND s.content_version = ? AND s.id = ?
@@ -79,7 +124,18 @@ export function createSqliteSampleAudio(
         Number(historical),
       ],
     );
-    return rows[0]?.text === text;
+    const original = rows[0]?.text;
+    if (!article) return original === text;
+    const partIndex = article.partIndex;
+    return (
+      article.lastSegmentId === segmentId &&
+      typeof original === 'string' &&
+      original.length > maxSpeechChunkLength &&
+      partIndex !== undefined &&
+      Number.isInteger(partIndex) &&
+      partIndex >= 0 &&
+      chunkSpeechText(original)[partIndex] === text
+    );
   }
 
   return {

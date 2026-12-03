@@ -12,3 +12,13 @@ export function useReview() {
     [ownerId, languageProfileId],
   );
 }
+
+export function useStudy() {
+  const { profile, languageProfile } = useLocalWorkspace();
+  const ownerId = profile.id;
+  const languageProfileId = languageProfile.id;
+  return useMemo(
+    () => localApp.study({ ownerId, languageProfileId }),
+    [ownerId, languageProfileId],
+  );
+}

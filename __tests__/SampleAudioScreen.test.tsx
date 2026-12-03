@@ -11,7 +11,7 @@ import { translate } from '@/locales/i18n';
 import App from '../App';
 import { openTestDatabase } from '../test-utils/open-test-database';
 import { findByRole, findNative, press, render } from '../test-utils/render';
-import { wavFixture } from '../test-utils/wav-fixture';
+import { wavFixture, wavWithPauses } from '../test-utils/wav-fixture';
 
 const mockConnection = openTestDatabase();
 const mockRequest = jest.fn();
@@ -53,13 +53,17 @@ jest.mock('@/specs/NativeGStudyMedia', () => ({
     };
     return JSON.stringify(mockPlayer);
   },
-  control: async (_session: string, action: string, value: number) => {
+  control: async (session: string, action: string, value: number) => {
     if (action === 'play') mockPlayer.playing = true;
     if (action === 'pause') mockPlayer.playing = false;
     if (action === 'seek')
       mockPlayer.positionMs = Math.min(value, mockPlayer.durationMs);
     if (action === 'speed') mockPlayer.speed = value;
     if (action === 'loop') mockPlayer.looping = value === 1;
+    if (action === 'snapshot' && session.startsWith('material-audio-')) {
+      mockPlayer.playing = false;
+      mockPlayer.positionMs = mockPlayer.durationMs;
+    }
     return JSON.stringify(mockPlayer);
   },
 }));
@@ -80,29 +84,31 @@ async function enter(root: ReactTestInstance, id: string, value: string) {
   await act(async () => field.props.onChangeText(value));
 }
 
-test('Reader chỉ tạo audio khi yêu cầu, phát cache và dừng khi đổi câu', async () => {
-  mockRequest.mockResolvedValue(
-    JSON.stringify({
-      status: 200,
-      body: JSON.stringify({
-        candidates: [
-          {
-            finishReason: 'STOP',
-            content: {
-              parts: [
-                {
-                  inlineData: {
-                    mimeType: 'audio/wav',
-                    data: Buffer.from(wavFixture()).toString('base64'),
-                  },
+function speechWire(bytes = wavFixture()) {
+  return JSON.stringify({
+    status: 200,
+    body: JSON.stringify({
+      candidates: [
+        {
+          finishReason: 'STOP',
+          content: {
+            parts: [
+              {
+                inlineData: {
+                  mimeType: 'audio/wav',
+                  data: Buffer.from(bytes).toString('base64'),
                 },
-              ],
-            },
+              },
+            ],
           },
-        ],
-      }),
+        },
+      ],
     }),
-  );
+  });
+}
+
+test('Reader chỉ tạo audio khi yêu cầu, phát cache và dừng khi đổi câu', async () => {
+  mockRequest.mockResolvedValue(speechWire());
   const root = await render(<App />);
   const library = findByRole(root, 'tab').find(
     tab => tab.props.accessibilityLabel === translate('library.title'),
@@ -114,6 +120,7 @@ test('Reader chỉ tạo audio khi yêu cầu, phát cache và dừng khi đổi
   await click(root, 'library.editor.save');
   await click(root, 'library.preview.read');
   await click(root, 'reader.audio.open');
+  await click(root, 'reader.audio.sentence.open');
   expect(mockRequest).not.toHaveBeenCalled();
   await click(root, 'sampleAudio.generate');
   expect(mockRequest).toHaveBeenCalledTimes(1);
@@ -166,4 +173,117 @@ test('Reader chỉ tạo audio khi yêu cầu, phát cache và dừng khi đổi
   await click(listening, 'sampleAudio.voice.Kore');
   expect(findNative(listening, 'sampleAudio.playPause')).toHaveLength(1);
   expect(mockRequest).toHaveBeenCalledTimes(2);
+  await click(listening, 'sampleAudio.voice.preview.Aoede');
+  expect(mockRequest).toHaveBeenCalledTimes(3);
+  expect(JSON.parse(mockRequest.mock.calls[2][2])).toMatchObject({
+    contents: [
+      {
+        parts: [{ text: 'A little practice goes a long way.' }],
+      },
+    ],
+    generationConfig: {
+      speechConfig: {
+        voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Aoede' } },
+      },
+    },
+  });
+  expect(mockPlayer.playing).toBe(true);
+  await click(listening, 'sampleAudio.voice.preview.Aoede');
+  await click(listening, 'sampleAudio.voice.preview.Aoede');
+  expect(mockRequest).toHaveBeenCalledTimes(3);
+  expect(
+    (
+      await mockConnection.database.execute(
+        'SELECT preferred_voice FROM language_profiles',
+      )
+    ).rows,
+  ).toEqual([{ preferred_voice: 'Kore' }]);
+});
+
+test('Gemini gộp câu khi nghe cả bài và tiếp tục đúng đoạn sau HTTP 429', async () => {
+  mockRequest
+    .mockReset()
+    .mockResolvedValueOnce(speechWire())
+    .mockResolvedValueOnce(JSON.stringify({ status: 429, body: '{}' }))
+    .mockResolvedValue(speechWire());
+  const root = await render(<App />);
+  const library = findByRole(root, 'tab').find(
+    tab => tab.props.accessibilityLabel === translate('library.title'),
+  )!;
+  await press(library);
+  await click(root, 'library.button.add');
+  await enter(
+    root,
+    'library.editor.input.title',
+    'Nghe cả bài khi chạm hạn mức',
+  );
+  const body =
+    ' practice the example slowly and keep the last sound clear'.repeat(3);
+  const sentences = ['First', 'Second', 'Third', 'Fourth'].map(
+    name => name + body + '.',
+  );
+  await enter(root, 'library.editor.input.source', sentences.join(' '));
+  await click(root, 'library.editor.save');
+  await click(root, 'library.preview.read');
+  await click(root, 'reader.audio.open');
+  await click(root, 'reader.audio.material.open');
+
+  await click(root, 'reader.audio.material.generate');
+  const generate = () => findNative(root, 'reader.audio.material.generate')[0];
+  for (let attempt = 0; !generate() && attempt < 15; attempt++) {
+    await act(async () => new Promise(resolve => setTimeout(resolve, 100)));
+  }
+  expect(generate().props.accessibilityLabel).toBe(
+    translate('reader.audio.material.quotaResume'),
+  );
+  const texts = () =>
+    mockRequest.mock.calls.map(
+      call => JSON.parse(call[2]).contents[0].parts[0].text,
+    );
+  const second = sentences.slice(2).join('\n');
+  expect(texts()).toEqual([sentences.slice(0, 2).join('\n'), second]);
+
+  await click(root, 'reader.audio.material.generate');
+  expect(texts()).toEqual([sentences.slice(0, 2).join('\n'), second, second]);
+});
+
+test('bản thử gửi cả bài trong một request và phát các WAV cắt theo câu', async () => {
+  mockRequest.mockReset().mockResolvedValue(speechWire(wavWithPauses(2)));
+  const root = await render(<App />);
+  const library = findByRole(root, 'tab').find(
+    tab => tab.props.accessibilityLabel === translate('library.title'),
+  )!;
+  await press(library);
+  await click(root, 'library.button.add');
+  await enter(root, 'library.editor.input.title', 'Bài mẫu thử cắt WAV');
+  await enter(
+    root,
+    'library.editor.input.source',
+    'Read slowly. Take a breath.',
+  );
+  await click(root, 'library.editor.save');
+  await click(root, 'library.preview.read');
+  await click(root, 'reader.audio.open');
+  await click(root, 'reader.audio.material.open');
+  await click(root, 'reader.audio.material.trial');
+
+  const complete = () => findNative(root, 'reader.audio.material.complete');
+  for (let attempt = 0; complete().length === 0 && attempt < 20; attempt++) {
+    await act(async () => new Promise(resolve => setTimeout(resolve, 100)));
+  }
+  expect(complete()).toHaveLength(1);
+  expect(complete()[0].props.children).toContain('2');
+  expect(mockRequest).toHaveBeenCalledTimes(1);
+  expect(
+    JSON.parse(mockRequest.mock.calls[0][2]).contents[0].parts[0].text,
+  ).toBe('Read slowly.\n<long pause>\nTake a breath.');
+  expect(
+    (
+      await mockConnection.database.execute(
+        "SELECT ref FROM offline_tts_clip_bindings WHERE kind = 'sentence'",
+      )
+    ).rows,
+  ).toHaveLength(2);
+  await click(root, 'reader.audio.material.trial');
+  expect(mockRequest).toHaveBeenCalledTimes(1);
 });

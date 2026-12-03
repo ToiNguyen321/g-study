@@ -15,7 +15,6 @@ import { aiCacheMigration } from '@/data/datasources/local/sqlite/migrations/006
 import { translationMigration } from '@/data/datasources/local/sqlite/migrations/007-translation';
 import { readingLineSpacingMigration } from '@/data/datasources/local/sqlite/migrations/008-reading-line-spacing';
 import { referenceAudioMigration } from '@/data/datasources/local/sqlite/migrations/009-reference-audio';
-import { createSqliteLocalProfileRepository } from '@/data/repositories/local-profile/sqlite-local-profile-repository';
 import { createSqliteMaterialRepository } from '@/data/repositories/material/sqlite-material-repository';
 import { createSqliteTranslationRepository } from '@/data/repositories/translation/sqlite-translation-repository';
 import { createLocalApp } from '@/di/local-app';
@@ -25,6 +24,7 @@ import { createLibrary } from '@/domain/use-cases/material/library';
 import { createTranslation } from '@/domain/use-cases/translation/translation';
 
 import { openTestDatabase } from '../test-utils/open-test-database';
+import { seedLegacyWorkspace } from '../test-utils/seed-legacy-workspace';
 
 const now = () => new Date('2026-12-02T09:15:00Z');
 const source = {
@@ -213,9 +213,7 @@ test('migration 10 giữ bài dịch và đánh giá đang có, rollback khi sch
         await tx.execute(statement);
       await tx.execute('PRAGMA user_version = 9');
     });
-    const workspace = value(
-      await createSqliteLocalProfileRepository(database, now).initialize(),
-    );
+    const workspace = await seedLegacyWorkspace(database, now);
     const scope = {
       ownerId: workspace.profile.id,
       languageProfileId: workspace.languageProfile.id,
@@ -263,7 +261,7 @@ test('migration 10 giữ bài dịch và đánh giá đang có, rollback khi sch
     await database.execute('DROP TABLE sessions_before_dictation');
     await migrateLocalDatabase(database);
     expect((await database.execute('PRAGMA user_version')).rows).toEqual([
-      { user_version: 14 },
+      { user_version: 17 },
     ]);
     expect(value(await translation.readResult(draft.id))).toEqual(prior);
     expect((await database.execute('PRAGMA foreign_key_check')).rows).toEqual(
