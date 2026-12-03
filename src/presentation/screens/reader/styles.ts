@@ -7,6 +7,12 @@ import { StyleSheet } from 'react-native-unistyles';
 
 export const styles = StyleSheet.create(
   ({ colors, spacing, radius, borderWidths, dimensions, typography }) => ({
+    column: {
+      alignSelf: 'center',
+      width: '100%',
+      maxWidth: dimensions.readerMaxWidth,
+      paddingHorizontal: { phone: spacing.lg, tablet: spacing.xl },
+    },
     headerActions: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -35,6 +41,7 @@ export const styles = StyleSheet.create(
       borderStartWidth: borderWidths.focus,
       borderStartColor: 'transparent',
       paddingStart: spacing.sm,
+      paddingEnd: spacing.sm,
       paddingVertical: spacing.xs,
       justifyContent: 'center',
       borderRadius: radius.sm,
@@ -42,7 +49,6 @@ export const styles = StyleSheet.create(
     current: {
       borderStartColor: colors.border.focus,
       backgroundColor: colors.bg.surface,
-      paddingEnd: spacing.sm,
     },
     reading: (fontSize: ReadingFontSize, lineSpacing: ReadingLineSpacing) => ({
       ...typography.reading,
@@ -92,12 +98,29 @@ export const styles = StyleSheet.create(
       justifyContent: 'center',
       minWidth: dimensions.minTouchTarget,
       minHeight: dimensions.minTouchTarget,
-      marginEnd: spacing.xs,
       paddingHorizontal: spacing.sm,
       borderRadius: radius.md,
       borderColor: colors.border.control,
       borderWidth: borderWidths.default,
     },
+    wordListContent: { gap: spacing.xs, paddingBottom: spacing.sm },
+    noteOption: {
+      minHeight: dimensions.minTouchTarget,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+    },
+    noteOptionLabel: { flexShrink: 1 },
+    noteCheckbox: (checked: boolean) => ({
+      width: spacing.xl,
+      height: spacing.xl,
+      borderRadius: radius.sm,
+      borderWidth: borderWidths.default,
+      borderColor: checked ? colors.action.primary : colors.border.control,
+      backgroundColor: checked ? colors.action.selected : colors.bg.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+    }),
     selectedWord: {
       backgroundColor: colors.action.selected,
       borderColor: colors.action.onSelected,
@@ -161,6 +184,11 @@ export const styles = StyleSheet.create(
       justifyContent: 'space-between',
       gap: spacing.sm,
       paddingTop: spacing.xs,
+    },
+    translateAllInfo: {
+      flex: 1,
+      minWidth: 0,
+      gap: spacing.xs,
     },
     translationBox: {
       paddingHorizontal: spacing.md,

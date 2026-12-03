@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
+import { formatPlaybackSpeed } from '@/domain/entities/audio/sample-audio';
 import type {
   SampleAudioProvider,
   SampleAudioSource,
@@ -11,8 +12,11 @@ import { Block } from '@/presentation/components/block';
 import { Button } from '@/presentation/components/button';
 import { Card } from '@/presentation/components/card';
 import { GeminiVoicePicker } from '@/presentation/components/gemini-voice-picker';
+import { Icon } from '@/presentation/components/icon';
 import { IconButton } from '@/presentation/components/icon-button';
 import { Loading } from '@/presentation/components/loading';
+import { useOverlays } from '@/presentation/components/overlay-host/hook';
+import { PlaybackSpeedPicker } from '@/presentation/components/playback-speed-picker';
 import { Text } from '@/presentation/components/text';
 import { offlineTtsErrorKey } from '@/presentation/utils/offline-tts-error';
 
@@ -24,6 +28,10 @@ function clock(milliseconds: number) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
+/**
+ * Compact, iOS-inspired sentence audio player with interactive timeline scrubber,
+ * centered circular play/pause control, loop toggle, and YouTube-style speed picker.
+ */
 export function SampleAudioPlayer({
   source,
   cacheOnly = false,
@@ -31,6 +39,7 @@ export function SampleAudioPlayer({
   onClose,
   provider,
   onSetupOffline,
+  autoPlay = false,
 }: {
   source: SampleAudioSource;
   cacheOnly?: boolean;
@@ -38,6 +47,7 @@ export function SampleAudioPlayer({
   onClose?: () => void;
   provider?: SampleAudioProvider;
   onSetupOffline?: () => void;
+  autoPlay?: boolean;
 }) {
   const {
     asset,
@@ -52,8 +62,10 @@ export function SampleAudioPlayer({
     selectVoice,
     savingVoice,
     voiceError,
-  } = useSampleAudioPlayer(source, cacheOnly, provider);
+  } = useSampleAudioPlayer(source, cacheOnly, provider, autoPlay);
+  const { showPopup } = useOverlays();
   const [showVoices, setShowVoices] = useState(false);
+  const [trackWidth, setTrackWidth] = useState(0);
   useEffect(() => {
     onActivityChange?.(generating || state?.playing === true);
     return () => onActivityChange?.(false);
@@ -63,10 +75,24 @@ export function SampleAudioPlayer({
   const progress = duration
     ? Math.min(100, Math.round((position / duration) * 100))
     : 0;
+  const speed = state?.speed ?? 1;
+  const looping = state?.looping === true;
   const setupOffline =
     provider === 'kitten' && error?.code === 'offlineModelMissing'
       ? onSetupOffline
       : undefined;
+
+  function openSpeedPicker() {
+    showPopup(
+      () => (
+        <PlaybackSpeedPicker
+          initialSpeed={speed}
+          onChange={next => control('speed', next)}
+        />
+      ),
+      { titleKey: 'sampleAudio.speed' },
+    );
+  }
 
   return (
     <Card testID="sampleAudio.root">
@@ -85,11 +111,11 @@ export function SampleAudioPlayer({
             />
           ) : (
             <Button
-              t18n={
+              text={`${translate(
                 provider === 'gemini'
                   ? 'sampleAudio.voice.gemini'
-                  : 'sampleAudio.voice'
-              }
+                  : 'sampleAudio.voice',
+              )} · ${voice}`}
               variant="ghost"
               selected={showVoices}
               onPress={() => setShowVoices(value => !value)}
@@ -161,64 +187,141 @@ export function SampleAudioPlayer({
           </>
         )}
         {asset && (
-          <>
-            <Text variant="caption" testID="sampleAudio.duration">{`${clock(
-              position,
-            )} / ${clock(duration ?? 0)}`}</Text>
-            <View
-              accessibilityRole="progressbar"
+          <View style={styles.playerSurface}>
+            <Pressable
+              accessibilityRole="adjustable"
               accessibilityLabel={translate('sampleAudio.timeline')}
-              accessibilityValue={{ min: 0, max: 100, now: progress }}
-              style={styles.timeline}
+              accessibilityState={{ disabled: !duration || savingVoice }}
+              accessibilityValue={{
+                min: 0,
+                max: duration ?? 0,
+                now: position,
+              }}
+              accessibilityActions={[
+                { name: 'increment' },
+                { name: 'decrement' },
+              ]}
+              disabled={!duration || savingVoice}
+              onAccessibilityAction={({ nativeEvent }) => {
+                if (!duration || savingVoice) return;
+                const step =
+                  nativeEvent.actionName === 'increment' ? 5000 : -5000;
+                control(
+                  'seek',
+                  Math.min(duration, Math.max(0, position + step)),
+                );
+              }}
+              onLayout={({ nativeEvent }) =>
+                setTrackWidth(nativeEvent.layout.width)
+              }
+              onPress={({ nativeEvent }) => {
+                if (!duration || savingVoice || trackWidth <= 0) return;
+                const ratio = Math.min(
+                  1,
+                  Math.max(0, nativeEvent.locationX / trackWidth),
+                );
+                control('seek', Math.round(ratio * duration));
+              }}
+              style={styles.scrubberHitTarget}
+              testID="sampleAudio.timeline"
             >
-              <View style={styles.elapsed(progress)} />
+              <View style={styles.scrubberTrackWrap} pointerEvents="none">
+                <View style={styles.scrubberTrack}>
+                  <View style={styles.elapsed(progress)} />
+                </View>
+                <View style={styles.scrubberThumb(progress)} />
+              </View>
+            </Pressable>
+            <View style={styles.timeRow}>
+              <Text
+                variant="caption"
+                tone="secondary"
+                testID="sampleAudio.elapsed"
+              >
+                {clock(position)}
+              </Text>
+              <Text
+                variant="caption"
+                tone="secondary"
+                testID="sampleAudio.duration"
+              >
+                {clock(duration ?? 0)}
+              </Text>
             </View>
-            <View style={styles.options}>
-              <Button
-                t18n={state?.playing ? 'sampleAudio.pause' : 'sampleAudio.play'}
-                onPress={() => control(state?.playing ? 'pause' : 'play')}
-                disabled={savingVoice}
-                testID="sampleAudio.playPause"
-              />
-              <Button
-                t18n="sampleAudio.rewind"
-                variant="outline"
+            <View style={styles.controlsRow}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={translate('sampleAudio.loop')}
+                accessibilityState={{ disabled: !state, selected: looping }}
                 disabled={!state}
-                onPress={() => control('seek', 0)}
-                testID="sampleAudio.rewind"
-              />
-              <Button
-                t18n="sampleAudio.forward"
-                variant="outline"
-                disabled={!state}
-                onPress={() => control('seek', position + 5000)}
-                testID="sampleAudio.forward"
-              />
-              <Button
-                t18n="sampleAudio.loop"
-                variant={state?.looping ? 'secondary' : 'outline'}
-                selected={state?.looping === true}
-                disabled={!state}
-                onPress={() => control('loop', state?.looping ? 0 : 1)}
+                onPress={() => control('loop', looping ? 0 : 1)}
+                style={({ pressed }) => [
+                  styles.secondaryControl(looping, !state),
+                  state && !looping && pressed && styles.secondaryPressed,
+                ]}
                 testID="sampleAudio.loop"
-              />
-            </View>
-            <Text t18n="sampleAudio.speed" variant="label" />
-            <View style={styles.options}>
-              {[0.75, 1, 1.25].map(speed => (
-                <Button
-                  key={speed}
-                  text={`${speed}×`}
-                  variant={
-                    (state?.speed ?? 1) === speed ? 'secondary' : 'outline'
-                  }
-                  selected={(state?.speed ?? 1) === speed}
-                  onPress={() => control('speed', speed)}
-                  testID={`sampleAudio.speed.${speed}`}
+              >
+                <Icon
+                  name="repeat"
+                  size="sm"
+                  tone={!state ? 'muted' : looping ? 'onSelected' : 'secondary'}
                 />
-              ))}
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={translate(
+                  state?.playing ? 'sampleAudio.pause' : 'sampleAudio.play',
+                )}
+                accessibilityState={{ disabled: savingVoice }}
+                disabled={savingVoice}
+                onPress={() => control(state?.playing ? 'pause' : 'play')}
+                style={({ pressed }) => [
+                  styles.playButton(savingVoice),
+                  !savingVoice && pressed && styles.playButtonPressed,
+                ]}
+                testID="sampleAudio.playPause"
+              >
+                <Icon
+                  name={state?.playing ? 'pause' : 'play'}
+                  size="md"
+                  tone={savingVoice ? 'muted' : 'onPrimary'}
+                />
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${translate(
+                  'sampleAudio.speed',
+                )} ${formatPlaybackSpeed(speed)}`}
+                accessibilityState={{
+                  disabled: savingVoice,
+                  selected: speed !== 1,
+                }}
+                disabled={savingVoice}
+                onPress={openSpeedPicker}
+                style={({ pressed }) => [
+                  styles.secondaryControl(speed !== 1, savingVoice),
+                  !savingVoice &&
+                    speed === 1 &&
+                    pressed &&
+                    styles.secondaryPressed,
+                ]}
+                testID="sampleAudio.speed"
+              >
+                <Text
+                  variant="label"
+                  tone={
+                    savingVoice
+                      ? 'disabled'
+                      : speed !== 1
+                      ? 'onSelected'
+                      : 'secondary'
+                  }
+                >
+                  {formatPlaybackSpeed(speed)}
+                </Text>
+              </Pressable>
             </View>
-          </>
+          </View>
         )}
         {error && (
           <Text tone="error" accessibilityRole="alert">

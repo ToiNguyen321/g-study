@@ -8,7 +8,7 @@ import type {
   NewAnnotation,
 } from '@/domain/entities/reader/reader';
 import type {
-  HighlightedVocabularySuggestion,
+  AnnotationVocabularyOptions,
   ReaderRepository,
   ReaderResult,
 } from '@/domain/repositories/reader-repository';
@@ -23,7 +23,7 @@ export function createReader(repository: ReaderRepository) {
     setProgress: repository.setProgress,
     addAnnotation(
       annotation: NewAnnotation,
-      highlightedVocabulary?: HighlightedVocabularySuggestion,
+      vocabulary?: AnnotationVocabularyOptions,
     ): Promise<ReaderResult<Annotation>> {
       const note =
         annotation.kind === 'note' ? annotation.note?.trim() ?? '' : null;
@@ -38,13 +38,14 @@ export function createReader(repository: ReaderRepository) {
         : defaultHighlightColor;
       return repository.addAnnotation(
         { ...annotation, note, color },
-        highlightedVocabulary,
+        vocabulary,
       );
     },
     updateAnnotation(
       original: Annotation,
       text: string | null,
       color?: HighlightColor,
+      vocabulary?: { saveWordNote: true },
     ): Promise<ReaderResult<Annotation>> {
       const resolvedColor = isHighlightColor(color) ? color : original.color;
       const trimmed = text === null ? '' : text.trim();
@@ -57,7 +58,12 @@ export function createReader(repository: ReaderRepository) {
           error: { code: 'noteRequired' },
         });
       }
-      return repository.updateAnnotation(original, trimmed, resolvedColor);
+      return repository.updateAnnotation(
+        original,
+        trimmed,
+        resolvedColor,
+        vocabulary,
+      );
     },
     deleteAnnotation: repository.deleteAnnotation,
   };

@@ -55,12 +55,10 @@ export function textRuns(
 /** Keeps each note on the token containing its UTF-16 start, including repeated words. */
 export function annotatedLines(
   text: string,
-  notes: readonly Annotation[],
+  notes: readonly Pick<Annotation, 'start' | 'end' | 'note'>[],
   runs: ReturnType<typeof textRuns>,
 ) {
-  const ordered = [...notes].sort(
-    (a, b) => a.start - b.start || a.end - b.end || a.id.localeCompare(b.id),
-  );
+  const ordered = [...notes].sort((a, b) => a.start - b.start || a.end - b.end);
   let noteIndex = 0;
   let runIndex = 0;
   const lines: {
@@ -81,10 +79,10 @@ export function annotatedLines(
       lines.push({ start: end, tokens: [] });
       continue;
     }
-    const tokenNotes: string[] = [];
+    const tokenNotes = new Set<string>();
     while (noteIndex < ordered.length && ordered[noteIndex].start < end) {
       const note = ordered[noteIndex++].note;
-      if (note) tokenNotes.push(note);
+      if (note) tokenNotes.add(note);
     }
     const tokenRuns: ReturnType<typeof textRuns> = [];
     while (runIndex < runs.length && runs[runIndex].start < end) {
@@ -104,7 +102,7 @@ export function annotatedLines(
     }
     lines[lines.length - 1].tokens.push({
       start,
-      notes: tokenNotes,
+      notes: [...tokenNotes],
       runs: tokenRuns,
     });
   }

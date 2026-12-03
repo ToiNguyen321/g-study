@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { View } from 'react-native';
 
 import { vocabularyTypes } from '@/domain/entities/vocabulary/vocabulary';
@@ -16,7 +17,9 @@ import { styles } from './styles';
 export function VocabularyEditor(props: VocabularyEditorProps) {
   const model = useVocabularyEditor(props);
   const { mode } = props;
+  const [showMore, setShowMore] = useState(false);
   const locked = model.saving || model.confirmDiscard || model.ai.loading;
+  const detailsExpanded = showMore || model.appliedSuggestion;
   const archived = model.match?.archived === true;
   const canEnterSense =
     mode.kind === 'sense' ||
@@ -62,24 +65,29 @@ export function VocabularyEditor(props: VocabularyEditorProps) {
             </Card>
           )}
           {mode.kind === 'word' && (
+            <Input
+              labelKey="vocabulary.lemma"
+              value={model.word.lemma ?? ''}
+              onChangeText={value => model.changeWord('lemma', value)}
+              disabled={locked}
+              testID="vocabulary.editor.lemma"
+            />
+          )}
+          {(mode.kind === 'word' || !model.match) && (
             <>
-              <Input
-                labelKey="vocabulary.lemma"
-                value={model.word.lemma ?? ''}
-                onChangeText={value => model.changeWord('lemma', value)}
-                disabled={locked}
-              />
               <Input
                 labelKey="vocabulary.phonetic"
                 value={model.word.phonetic ?? ''}
                 onChangeText={value => model.changeWord('phonetic', value)}
                 disabled={locked}
+                testID="vocabulary.editor.phonetic"
               />
               <Input
                 labelKey="vocabulary.partOfSpeech"
                 value={model.word.partOfSpeech ?? ''}
                 onChangeText={value => model.changeWord('partOfSpeech', value)}
                 disabled={locked}
+                testID="vocabulary.editor.partOfSpeech"
               />
             </>
           )}
@@ -169,8 +177,28 @@ export function VocabularyEditor(props: VocabularyEditorProps) {
             disabled={locked}
             testID="vocabulary.editor.meaning"
           />
-          {(mode.kind === 'sense' || model.appliedSuggestion) && (
+          {mode.kind === 'create' && !model.appliedSuggestion && (
+            <Button
+              t18n={
+                showMore ? 'vocabulary.hideMoreFields' : 'vocabulary.moreFields'
+              }
+              variant="ghost"
+              disabled={locked}
+              onPress={() => setShowMore(current => !current)}
+              testID="vocabulary.editor.more"
+            />
+          )}
+          {(mode.kind === 'sense' || detailsExpanded) && (
             <>
+              {mode.kind === 'create' && !model.match && (
+                <Input
+                  labelKey="vocabulary.lemma"
+                  value={model.word.lemma ?? ''}
+                  onChangeText={value => model.changeWord('lemma', value)}
+                  disabled={locked}
+                  testID="vocabulary.editor.lemma"
+                />
+              )}
               <Input
                 labelKey="vocabulary.definition"
                 value={model.sense.definition}
@@ -194,22 +222,6 @@ export function VocabularyEditor(props: VocabularyEditorProps) {
               />
             </>
           )}
-        </>
-      )}
-      {mode.kind === 'create' && !model.match && model.appliedSuggestion && (
-        <>
-          <Input
-            labelKey="vocabulary.phonetic"
-            value={model.word.phonetic ?? ''}
-            onChangeText={value => model.changeWord('phonetic', value)}
-            disabled={locked}
-          />
-          <Input
-            labelKey="vocabulary.partOfSpeech"
-            value={model.word.partOfSpeech ?? ''}
-            onChangeText={value => model.changeWord('partOfSpeech', value)}
-            disabled={locked}
-          />
         </>
       )}
       {canEnterSense && !model.confirmDiscard && (

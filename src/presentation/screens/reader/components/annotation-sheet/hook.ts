@@ -16,7 +16,10 @@ import type {
 } from '@/domain/repositories/reader-repository';
 import type { VocabularyError } from '@/domain/repositories/vocabulary-repository';
 import type { ReaderService } from '@/domain/use-cases/reader/reader';
-import { readerWords } from '@/domain/use-cases/reader/selection';
+import {
+  isSingleReaderWord,
+  readerWords,
+} from '@/domain/use-cases/reader/selection';
 import { useLearningSuggestion } from '@/presentation/hooks/use-learning-suggestion';
 import { useVocabulary } from '@/presentation/hooks/use-vocabulary';
 
@@ -56,6 +59,7 @@ export function useAnnotationSheet({
     new Set(original ? [original.start] : []),
   );
   const [note, setNote] = useState(original?.note ?? '');
+  const [saveWordNote, setSaveWordNote] = useState(true);
   const [color, setColor] = useState<HighlightColor>(
     original?.color ?? defaultHighlightColor,
   );
@@ -79,6 +83,10 @@ export function useAnnotationSheet({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<ReaderError | null>(null);
   const canSaveHighlightedVocabulary = !original && mode !== 'whole';
+  const canSaveWordNote =
+    mode !== 'whole' &&
+    selection !== null &&
+    isSingleReaderWord(selection.text);
   const pending = useRef(false);
   const words = useMemo(
     () => (original ? [] : readerWords(segment.text)),
@@ -215,6 +223,10 @@ export function useAnnotationSheet({
     setSaving(true);
     setError(null);
     try {
+      const wordNote =
+        action === 'note' && canSaveWordNote && saveWordNote
+          ? ({ saveWordNote: true } as const)
+          : undefined;
       let result: ReaderResult<Annotation | null>;
       if (action === 'delete' && original) {
         const deleted = await reader.deleteAnnotation(original);
@@ -225,6 +237,7 @@ export function useAnnotationSheet({
           original,
           action === 'highlight' ? null : note,
           color,
+          wordNote,
         );
       } else {
         const kind = action === 'highlight' ? 'highlight' : 'note';
@@ -236,18 +249,22 @@ export function useAnnotationSheet({
             note,
             color,
           },
-          action === 'highlight' && canSaveHighlightedVocabulary
-            ? {
-                phonetic: keywordMeaning?.phonetic,
-                partOfSpeech: keywordMeaning?.partOfSpeech,
-                suggestedSense: keywordSense ?? undefined,
-              }
-            : undefined,
+          wordNote ??
+            (action === 'highlight' && canSaveHighlightedVocabulary
+              ? {
+                  phonetic: keywordMeaning?.phonetic,
+                  partOfSpeech: keywordMeaning?.partOfSpeech,
+                  suggestedSense: keywordSense ?? undefined,
+                }
+              : undefined),
         );
       }
       onMutation(result);
       if (result.kind === 'right') {
-        if (action === 'highlight' && canSaveHighlightedVocabulary) {
+        if (
+          wordNote ||
+          (action === 'highlight' && canSaveHighlightedVocabulary)
+        ) {
           onVocabularySaved?.();
         }
         dismiss();
@@ -265,6 +282,9 @@ export function useAnnotationSheet({
     words,
     note,
     setNote,
+    canSaveWordNote,
+    saveWordNote,
+    setSaveWordNote,
     color,
     setColor,
     mode,

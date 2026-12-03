@@ -17,6 +17,10 @@ export type HighlightedVocabularySuggestion = {
   partOfSpeech?: string;
 };
 
+export type AnnotationVocabularyOptions =
+  | HighlightedVocabularySuggestion
+  | { saveWordNote: true };
+
 export type ReaderError =
   | CustomError
   | {
@@ -26,7 +30,8 @@ export type ReaderError =
         | 'stale'
         | 'conflict'
         | 'invalidSelection'
-        | 'noteRequired';
+        | 'noteRequired'
+        | 'vocabularyArchived';
     };
 export type ReaderResult<T> = ResultState<T, ReaderError>;
 
@@ -39,12 +44,13 @@ export interface ReaderRepository {
   setProgress(location: ReaderLocation): Promise<ReaderResult<void>>;
   addAnnotation(
     annotation: NewAnnotation,
-    highlightedVocabulary?: HighlightedVocabularySuggestion,
+    vocabulary?: AnnotationVocabularyOptions,
   ): Promise<ReaderResult<Annotation>>;
   updateAnnotation(
     original: Annotation,
     note: string | null,
     color?: HighlightColor,
+    vocabulary?: { saveWordNote: true },
   ): Promise<ReaderResult<Annotation>>;
   deleteAnnotation(original: Annotation): Promise<ReaderResult<void>>;
 }

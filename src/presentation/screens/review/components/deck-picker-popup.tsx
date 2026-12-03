@@ -73,6 +73,7 @@ export function DeckPickerPopup({
       <ScrollView
         style={styles.deckPopupList}
         contentContainerStyle={styles.deckPopupContent}
+        automaticallyAdjustsScrollIndicatorInsets={false}
       >
         {tab === 'all' && (
           <Pressable

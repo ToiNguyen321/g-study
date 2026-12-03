@@ -12,6 +12,10 @@ T04 bổ sung tab Từ vựng, chi tiết và form dùng chung với Reader. For
 
 Reader mặc định lưu từ hoặc cụm từ khi người dùng bấm **Tô màu và lưu từ**. Từ có nghĩa được liên kết với Flashcard của bài qua ngữ cảnh đã chọn. Nếu đã mở gợi ý nghĩa, nút này xác nhận luôn việc lưu nghĩa đang hiển thị. Từ chưa có nghĩa được lưu kèm ngữ cảnh và có thẻ khi bổ sung nghĩa. Gắn lại cùng đoạn chọn dùng lại ngữ cảnh và thẻ hiện có. Từ đã lưu trữ cần được khôi phục thủ công.
 
+Với ghi chú một từ trong Reader, ô **Lưu ghi chú này vào Từ vựng** mặc định bật. Lưu hoặc sửa khi ô được tick cập nhật ghi chú cá nhân của mục từ và nghĩa ôn tương ứng, giữ các nghĩa khác, lịch ôn và liên kết nghĩa đang có. Reader lưu chú thích và cập nhật Từ vựng trong cùng transaction. Sửa ghi chú từ vựng trực tiếp trong trình chỉnh sửa của mục từ chỉ cập nhật ghi chú cá nhân của mục đó.
+
+Delta theo yêu cầu chủ dự án 03/12/2026: ghi chú một từ có nội dung được lưu đồng thời thành một nghĩa có thể ôn; câu nguồn được dùng làm ví dụ. Sửa ghi chú cập nhật nghĩa liên quan thay vì tạo sense trùng. Từ vựng có thể lọc danh sách theo toàn bộ từ hoặc theo bài có occurrence, và có CTA học phạm vi đang chọn.
+
 ### Nghiệm thu
 - F03-A1: lưu thủ công offline; thêm nghĩa sau tạo đúng một thẻ.
 - F03-A2: cùng từ hai ngữ cảnh dùng lại vocabulary, occurrence riêng; nghĩa thứ hai giữ riêng.
@@ -30,7 +34,7 @@ Reader mặc định lưu từ hoặc cụm từ khi người dùng bấm **Tô 
 
 - Lưu từ, nghĩa, occurrence và thẻ đầu tiên trong cùng transaction khi phù hợp. Thẻ chiều ngôn ngữ học sang ngôn ngữ giải thích đến hạn ngay khi nghĩa được tạo. Từ chuẩn hóa trùng dùng lại Vocabulary; nghĩa khác tách sense, người dùng xác nhận gộp/thêm. Không tạo occurrence/thẻ trùng khi retry. Gợi ý AI/bản dịch chưa lưu không ghi đè dữ liệu thủ công.
 
-Index vocabulary(profile,normalizedForm), occurrence(segment,version). Tự lưu highlight và migration 15: xem F08; thẻ theo F07/T15.
+Index vocabulary(profile,normalizedForm), occurrence(segment,version). Tự lưu highlight và migration 15: xem F08; thẻ theo F07/T15. Migration 18 chuyển note Reader cũ chưa có sense (có occurrence chưa liên kết) thành sense và thẻ đầu; note nhập tay không có occurrence không bị chuyển.
 
 ## UI/UX riêng
 ### S05 — Từ vựng (Vocabulary)

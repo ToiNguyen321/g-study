@@ -5,7 +5,7 @@ import { ThemedSafeAreaView } from '@/presentation/components/themed-safe-area-v
 import { styles } from './styles';
 
 type SafeAreaEdge = 'top' | 'right' | 'bottom' | 'left';
-type ScreenPadding = 'none' | 'sm' | 'md' | 'lg';
+type ScreenPadding = 'none' | 'sm' | 'md' | 'lg' | 'vertical';
 
 /** Screen layout with safe areas on all edges and adaptive padding by default. Opt into scrolling for static content. */
 export function ScreenWrapper({
@@ -24,11 +24,14 @@ export function ScreenWrapper({
   keyboardVerticalOffset?: number;
   safeAreaEdges?: readonly SafeAreaEdge[];
   padding?: ScreenPadding;
-  contentWidth?: 'default' | 'reader';
+  contentWidth?: 'default' | 'reader' | 'full';
   testID?: string;
 }) {
-  const widthStyle =
-    contentWidth === 'reader' ? styles.readerWidth : styles.defaultWidth;
+  const widthStyle = {
+    default: styles.defaultWidth,
+    reader: styles.readerWidth,
+    full: undefined,
+  }[contentWidth];
   const paddingStyle = styles[padding ?? 'responsivePadding'];
   const content = scroll ? (
     <ScrollView
@@ -40,6 +43,7 @@ export function ScreenWrapper({
         paddingStyle,
       ]}
       contentInsetAdjustmentBehavior="never"
+      automaticallyAdjustsScrollIndicatorInsets={false}
       keyboardShouldPersistTaps="handled"
     >
       {children}

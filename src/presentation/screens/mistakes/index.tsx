@@ -2,35 +2,24 @@ import { FlatList, View } from 'react-native';
 
 import { assessmentErrorTypes } from '@/domain/entities/ai/ai';
 import type { AssessmentIssue } from '@/domain/entities/ai/ai';
-import {
-  mistakePracticeTypes,
-  mistakeStatuses,
-} from '@/domain/entities/mistake/mistake';
-import type {
-  MistakePracticeType,
-  MistakeStatus,
-} from '@/domain/entities/mistake/mistake';
-import { translate } from '@/locales/i18n';
+import { mistakePracticeTypes } from '@/domain/entities/mistake/mistake';
+import type { MistakePracticeType } from '@/domain/entities/mistake/mistake';
 import type { TranslationKey } from '@/locales/i18n';
 import { Block } from '@/presentation/components/block';
 import { Button } from '@/presentation/components/button';
-import { Card } from '@/presentation/components/card';
 import { EmptyState } from '@/presentation/components/empty-state';
 import { ErrorState } from '@/presentation/components/error-state';
 import { Header } from '@/presentation/components/header';
 import { Loading } from '@/presentation/components/loading';
 import { useOverlays } from '@/presentation/components/overlay-host/hook';
 import { ScreenWrapper } from '@/presentation/components/screen-wrapper';
-import { Text } from '@/presentation/components/text';
+import { styles as screenStyles } from '@/presentation/components/screen-wrapper/styles';
 import { mistakeErrorKey } from '@/presentation/utils/mistake-error';
 
+import { MistakeCard } from './components/mistake-card';
+import { MistakeFilters } from './components/mistake-filters';
 import { useMistakesViewModel } from './hook';
 import { styles } from './styles';
-
-const statusLabels = {
-  open: 'mistakes.status.open',
-  resolved: 'mistakes.status.resolved',
-} satisfies Record<MistakeStatus, TranslationKey>;
 
 const sourceLabels = {
   translation: 'mistakes.source.translation',
@@ -42,6 +31,11 @@ function issueTypeKey(type: AssessmentIssue['type']): TranslationKey {
   return `translation.issue.${type}`;
 }
 
+function sourceLabelKey(source: MistakePracticeType): TranslationKey {
+  return sourceLabels[source];
+}
+
+/** Mistake book screen for filtering and reviewing saved practice errors. */
 export function MistakesScreen() {
   const model = useMistakesViewModel();
   const { showPopup } = useOverlays();
@@ -128,56 +122,40 @@ export function MistakesScreen() {
       />
       <ScreenWrapper
         safeAreaEdges={['left', 'right', 'bottom']}
+        contentWidth="full"
+        padding="vertical"
         testID="mistakes.screen.root"
       >
-        <Block gap="sm">
-          <View style={styles.filters}>
-            {mistakeStatuses.map(status => (
-              <Button
-                key={status}
-                t18n={statusLabels[status]}
-                variant={model.status === status ? 'secondary' : 'outline'}
-                selected={model.status === status}
-                onPress={() => model.setStatus(status)}
-                testID={`mistakes.status.${status}`}
-              />
-            ))}
-          </View>
-          <View style={styles.filters}>
-            <Button
-              t18n={
-                model.type
-                  ? issueTypeKey(model.type)
-                  : 'mistakes.filter.allTypes'
-              }
-              variant="outline"
-              onPress={showTypeFilter}
-              testID="mistakes.filter.type"
-            />
-            <Button
-              t18n={
-                model.practiceType
-                  ? sourceLabels[model.practiceType]
-                  : 'mistakes.filter.allSources'
-              }
-              variant="outline"
-              onPress={showSourceFilter}
-              testID="mistakes.filter.source"
-            />
-          </View>
-        </Block>
-        {model.result === null ? (
-          <Loading testID="mistakes.loading" />
-        ) : model.result.kind === 'left' ? (
-          <ErrorState
-            titleKey={mistakeErrorKey(model.result.error)}
-            onRetry={model.refresh}
-            testID="mistakes.error"
+        <View style={screenStyles.column}>
+          <MistakeFilters
+            status={model.status}
+            onStatusChange={model.setStatus}
+            type={model.type}
+            practiceType={model.practiceType}
+            issueTypeKey={issueTypeKey}
+            sourceLabelKey={sourceLabelKey}
+            onOpenTypeFilter={showTypeFilter}
+            onOpenSourceFilter={showSourceFilter}
           />
-        ) : (
+          {model.result === null ? (
+            <View style={styles.statusSection}>
+              <Loading testID="mistakes.loading" />
+            </View>
+          ) : model.result.kind === 'left' ? (
+            <View style={styles.statusSection}>
+              <ErrorState
+                titleKey={mistakeErrorKey(model.result.error)}
+                onRetry={model.refresh}
+                testID="mistakes.error"
+              />
+            </View>
+          ) : null}
+        </View>
+        {model.result?.kind === 'right' && (
           <FlatList
             style={styles.list}
-            contentContainerStyle={styles.listContent}
+            contentContainerStyle={[screenStyles.column, styles.listContent]}
+            automaticallyAdjustsScrollIndicatorInsets={false}
             data={model.result.value}
             keyExtractor={item => item.id}
             ListEmptyComponent={
@@ -201,29 +179,12 @@ export function MistakesScreen() {
               />
             }
             renderItem={({ item }) => (
-              <Card>
-                <Block gap="xs">
-                  <Button
-                    text={translate(issueTypeKey(item.type))}
-                    variant="ghost"
-                    onPress={() => model.open(item.id)}
-                    testID={`mistakes.item.${item.id}`}
-                  />
-                  {item.original ? <Text>{item.original}</Text> : null}
-                  {item.correction ? (
-                    <Text tone="secondary">{`${translate(
-                      'mistakes.correction',
-                    )}: ${item.correction}`}</Text>
-                  ) : null}
-                  <Text variant="caption" tone="secondary">
-                    {`${translate(sourceLabels[item.practiceType])} · ${
-                      item.materialTitle
-                    } · ${new Date(item.createdAt).toLocaleDateString(
-                      'vi-VN',
-                    )}`}
-                  </Text>
-                </Block>
-              </Card>
+              <MistakeCard
+                item={item}
+                typeKey={issueTypeKey(item.type)}
+                sourceKey={sourceLabels[item.practiceType]}
+                onPress={model.open}
+              />
             )}
           />
         )}

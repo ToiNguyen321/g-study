@@ -67,12 +67,19 @@ export type VocabularyFilter = {
   query: string;
   archived: boolean;
   status?: VocabularyStatus;
+  materialId?: string;
 };
 
 export type ReaderVocabulary = {
-  terms: { normalizedForm: string; status: VocabularyStatus }[];
+  terms: {
+    vocabularyId?: string;
+    normalizedForm: string;
+    status: VocabularyStatus;
+  }[];
   occurrences: (ReaderSelection & {
     segmentId: string;
     status: VocabularyStatus;
+    vocabularyId?: string;
+    meaning?: string | null;
   })[];
 };

@@ -80,11 +80,17 @@ const AppTabs = createBottomTabNavigator({
     },
     Library: {
       screen: LibraryScreen,
-      options: tabOptions('library.title', 'navigation.tab.library'),
+      options: {
+        ...tabOptions('library.title', 'navigation.tab.library'),
+        headerShown: false,
+      },
     },
     Vocabulary: {
       screen: VocabularyScreen,
-      options: tabOptions('vocabulary.title', 'navigation.tab.vocabulary'),
+      options: {
+        ...tabOptions('vocabulary.title', 'navigation.tab.vocabulary'),
+        headerShown: false,
+      },
     },
     Practice: {
       screen: PracticeScreen,

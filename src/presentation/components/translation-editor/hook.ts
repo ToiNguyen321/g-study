@@ -26,7 +26,8 @@ export function useTranslationEditor(
   const translation = useTranslation();
   const { languageProfile } = useLocalWorkspace();
   const ai = useLearningSuggestion();
-  const [text, setText] = useState(original?.text ?? '');
+  const [initialText] = useState(() => original?.text ?? '');
+  const [text, setText] = useState(initialText);
   const [provenance, setProvenance] = useState<TranslationProvenance>(
     original?.origin === 'ai'
       ? { origin: 'ai', provider: original.provider, model: original.model }
@@ -35,7 +36,7 @@ export function useTranslationEditor(
   const [suggestion, setSuggestion] = useState<AiResponse<'translate'> | null>(
     null,
   );
-  const [dirty, setDirty] = useState(false);
+  const dirty = text !== initialText;
   const [discard, setDiscard] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<TranslationError | null>(null);
@@ -107,8 +108,8 @@ export function useTranslationEditor(
     suggest,
     dismissSuggestion: () => setSuggestion(null),
     change(value: string) {
+      if (value === text) return;
       setText(value);
-      setDirty(true);
       setError(null);
       setProvenance({ origin: 'manual' });
     },
@@ -120,7 +121,6 @@ export function useTranslationEditor(
         provider: suggestion.metadata.provider,
         model: suggestion.metadata.model,
       });
-      setDirty(true);
       setError(null);
       setSuggestion(null);
     },

@@ -63,7 +63,12 @@ export function useMaterialAudio(
   const pendingStart = useRef<string | null>(null);
   const [startSegmentId, setStartSegmentId] = useState<string>();
   const [quotaResume, setQuotaResume] = useState<QuotaResume | null>(null);
-  const [progress, setProgress] = useState<MaterialAudioProgress | null>(null);
+  const [playback, setPlayback] = useState<{
+    progress: MaterialAudioProgress;
+    lastPlayed: MaterialAudioProgress | null;
+  } | null>(null);
+  const progress = playback?.progress;
+  const lastPlayed = playback?.lastPlayed;
   const [complete, setComplete] = useState<{
     played: number;
     skipped: number;
@@ -71,6 +76,8 @@ export function useMaterialAudio(
   const [error, setError] = useState<AudioFailure | null>(null);
   const [speed, setSpeed] = useState<number>(1);
   const activeRate = useRef(1);
+  const [loop, setLoop] = useState(false);
+  const loopRef = useRef(false);
   const pausedRef = useRef(false);
   const [paused, setPaused] = useState(false);
   const [durationList, setDurationList] = useState<number[] | null>(null);
@@ -184,16 +191,19 @@ export function useMaterialAudio(
       ? segments.find(segment => segment.id === fromSegmentId)
       : segments[0];
     if (initialSource)
-      setProgress({
-        index: 0,
-        total: segments.length,
-        source: {
-          materialId,
-          contentVersion,
-          segmentId: initialSource.id,
-          text: initialSource.text,
+      setPlayback({
+        lastPlayed: null,
+        progress: {
+          index: 0,
+          total: segments.length,
+          source: {
+            materialId,
+            contentVersion,
+            segmentId: initialSource.id,
+            text: initialSource.text,
+          },
+          preparing: true,
         },
-        preparing: true,
       });
     const { signal } = controller;
     const sources: SampleAudioSource[] = [];
@@ -280,6 +290,7 @@ export function useMaterialAudio(
             signal,
             generateMissing: generateMissing && !offlineConfig && !trial,
             speed: () => activeRate.current,
+            loop: () => loopRef.current,
             stopAtGap: offlineConfig !== undefined || trial,
             requireFirstSource: fromSegmentId !== undefined,
             isPaused: () => pausedRef.current,
@@ -290,7 +301,15 @@ export function useMaterialAudio(
             },
             onProgress: update => {
               currentIndex = update.index;
-              if (mounted.current && !signal.aborted) setProgress(update);
+              if (mounted.current && !signal.aborted) {
+                setPlayback(previous => ({
+                  progress: update,
+                  // Keep the last native position visible while loading another file.
+                  lastPlayed: update.preparing
+                    ? previous?.lastPlayed ?? null
+                    : update,
+                }));
+              }
             },
             wait: () => new Promise(resolve => setTimeout(resolve, 300)),
           });
@@ -298,7 +317,7 @@ export function useMaterialAudio(
     if (!mounted.current) return;
     setPaused(false);
     setBusy(false);
-    setProgress(null);
+    setPlayback(null);
     const next = pendingStart.current;
     pendingStart.current = null;
     if (next) {
@@ -331,12 +350,12 @@ export function useMaterialAudio(
   }
 
   const timeline =
-    durationList && progress?.positionMs !== undefined
+    durationList && lastPlayed?.positionMs !== undefined
       ? {
           totalMs: durationList.reduce((sum, duration) => sum + duration, 0),
           elapsedMs: durationList
-            .slice(0, progress.index)
-            .reduce((sum, duration) => sum + duration, progress.positionMs),
+            .slice(0, lastPlayed.index)
+            .reduce((sum, duration) => sum + duration, lastPlayed.positionMs),
         }
       : null;
 
@@ -366,11 +385,13 @@ export function useMaterialAudio(
 
   return {
     progress,
+    lastPlayed,
     paused,
     timeline,
     complete,
     error,
     speed,
+    loop,
     busy,
     playingTrial,
     trialAvailable,
@@ -410,6 +431,11 @@ export function useMaterialAudio(
       setSpeed(value);
       if (progress && !progress.preparing)
         active.current?.command('speed', value);
+    },
+    toggleLoop() {
+      const next = !loopRef.current;
+      loopRef.current = next;
+      setLoop(next);
     },
     async togglePause() {
       const session = active.current;

@@ -12,13 +12,13 @@ import {
 
 import { reviewRatings } from '@/domain/entities/review/review';
 import type { ReviewRating } from '@/domain/entities/review/review';
-import { studyFilters } from '@/domain/entities/review/study';
 import { translate } from '@/locales/i18n';
 import type { TranslationKey } from '@/locales/i18n';
 import { Block } from '@/presentation/components/block';
 import { Button } from '@/presentation/components/button';
 import { Card } from '@/presentation/components/card';
 import { Header } from '@/presentation/components/header';
+import { Icon } from '@/presentation/components/icon';
 import { IconButton } from '@/presentation/components/icon-button';
 import { Loading } from '@/presentation/components/loading';
 import { useOverlays } from '@/presentation/components/overlay-host/hook';
@@ -28,6 +28,7 @@ import { reviewErrorKey } from '@/presentation/utils/review-error';
 
 import { DeckPickerPopup } from './components/deck-picker-popup';
 import { ReviewStatsPanel } from './components/review-stats-panel';
+import { StudySetup } from './components/study-setup';
 import { reviewMotion, useReviewViewModel } from './hook';
 import { styles } from './styles';
 
@@ -48,12 +49,26 @@ const ratingLabels = {
   easy: 'review.rating.easy',
 } satisfies Record<ReviewRating, TranslationKey>;
 
-const ratingStyles = {
+const ratingPressedStyles = {
   again: styles.ratingButtonAgain,
   hard: styles.ratingButtonHard,
   good: styles.ratingButtonGood,
   easy: styles.ratingButtonEasy,
 };
+
+const ratingAccentStyles = {
+  again: styles.ratingAccentAgain,
+  hard: styles.ratingAccentHard,
+  good: styles.ratingAccentGood,
+  easy: styles.ratingAccentEasy,
+};
+
+const ratingTones = {
+  again: 'error',
+  hard: 'warning',
+  good: 'action',
+  easy: 'success',
+} as const;
 
 export function ReviewScreen({ route }: ReviewRoute) {
   const { materialId, tag, vocabularyId, senseId } = route.params ?? {};
@@ -65,6 +80,8 @@ export function ReviewScreen({ route }: ReviewRoute) {
   const { state, attempt, config, preview, saving } = model;
   const inSession = state !== null && state.session.status !== 'ended';
   const card = attempt?.card;
+  const hasRemainingOrWaiting =
+    inSession && (Boolean(card) || Boolean(state.waitingUntil));
   const title =
     model.title ??
     translate(vocabularyId ? 'review.study.singleWord' : 'review.deck.all');
@@ -99,6 +116,10 @@ export function ReviewScreen({ route }: ReviewRoute) {
       exit();
       return;
     }
+    if (!hasRemainingOrWaiting) {
+      model.finishAndExit(exit);
+      return;
+    }
     if (saving) return;
     showPopup(
       ({ dismiss }) => (
@@ -126,7 +147,7 @@ export function ReviewScreen({ route }: ReviewRoute) {
     );
   }
 
-  usePreventRemove(inSession, ({ data }) => {
+  usePreventRemove(hasRemainingOrWaiting, ({ data }) => {
     confirmLeave(() => navigation.dispatch(data.action));
   });
 
@@ -155,12 +176,15 @@ export function ReviewScreen({ route }: ReviewRoute) {
       ({ dismiss }) => (
         <FlatList
           style={styles.deckPopupList}
+          contentContainerStyle={styles.deckPopupContent}
+          automaticallyAdjustsScrollIndicatorInsets={false}
           data={preview.entries}
           keyExtractor={item => item.id}
           renderItem={({ item }) => (
             <Pressable
               accessibilityRole="button"
               style={styles.deckItemButton}
+              testID="review.reader.word"
               onPress={() => {
                 dismiss();
                 navigation.navigate('WordDetail', {
@@ -187,17 +211,21 @@ export function ReviewScreen({ route }: ReviewRoute) {
   const header = (
     <Header
       title={title}
-      onBack={model.goBack}
+      onBack={
+        inSession && !hasRemainingOrWaiting
+          ? () => model.finishAndExit()
+          : model.goBack
+      }
       testID="review.header"
       rightAction={
-        inSession ? (
+        hasRemainingOrWaiting ? (
           <IconButton
             icon="more"
             labelKey="review.study.leave"
             onPress={model.goBack}
             disabled={saving}
           />
-        ) : (
+        ) : !inSession ? (
           <View style={styles.headerActions}>
             <IconButton
               icon="progress"
@@ -213,7 +241,7 @@ export function ReviewScreen({ route }: ReviewRoute) {
               />
             )}
           </View>
-        )
+        ) : undefined
       }
     />
   );
@@ -241,7 +269,6 @@ export function ReviewScreen({ route }: ReviewRoute) {
       )}
     </View>
   );
-  const available = preview?.eligible ?? 0;
   const mode = state?.session.mode ?? config.mode;
 
   if (model.statsVisible && model.stats) {
@@ -267,254 +294,30 @@ export function ReviewScreen({ route }: ReviewRoute) {
           <Block gap="md">
             {error}
             {model.loading && <Loading testID="review.loading" />}
-            {model.unfinished && (
-              <Card>
-                <Block gap="xs">
-                  <Text t18n="review.study.unfinished" variant="cardTitle" />
-                  <Text>
-                    {model.unfinished.reviewed +
-                      '/' +
-                      model.unfinished.totals +
-                      ' ' +
-                      translate('review.cardCount')}
-                  </Text>
-                  {((!materialId && !vocabularyId) ||
-                    (materialId &&
-                      model.unfinished.session.materialId === materialId) ||
-                    (vocabularyId &&
-                      model.unfinished.session.vocabularyId === vocabularyId &&
-                      model.unfinished.session.senseId === senseId)) && (
-                    <Button
-                      t18n="review.study.continue"
-                      onPress={() => model.resume(model.unfinished!.session.id)}
-                      loading={saving}
-                      testID="review.resume"
-                    />
-                  )}
-                  <Button
-                    t18n="review.finishEarly"
-                    variant="ghost"
-                    disabled={saving}
-                    onPress={() => confirmEnd(model.unfinished!.session.id)}
-                  />
-                </Block>
-              </Card>
-            )}
-            <Card>
-              <Block gap="sm">
-                <Text t18n="review.study.setup" variant="sectionTitle" />
-                <Text
-                  tone="secondary"
-                  t18n={
-                    config.mode === 'practice'
-                      ? 'review.study.practice'
-                      : 'review.study.scheduled'
-                  }
-                />
-                <Button
-                  t18n="review.study.start"
-                  loading={saving}
-                  disabled={!available || !!model.unfinished || model.loading}
-                  onPress={model.start}
-                  testID="review.start"
-                />
-                <Button
-                  t18n="review.study.options"
-                  variant="ghost"
-                  selected={showOptions}
-                  onPress={() => setShowOptions(value => !value)}
-                  testID="review.setup.options"
-                />
-                {showOptions && (
-                  <>
-                    <View style={styles.setupOptions}>
-                      {(['scheduled', 'practice'] as const).map(option => (
-                        <Button
-                          key={option}
-                          t18n={('review.study.' + option) as TranslationKey}
-                          selected={config.mode === option}
-                          variant={
-                            config.mode === option ? 'secondary' : 'outline'
-                          }
-                          onPress={() =>
-                            model.changeConfig({
-                              ...config,
-                              mode: option,
-                              filter:
-                                option === 'practice' ? 'all' : 'due_and_new',
-                            })
-                          }
-                          testID={'review.mode.' + option}
-                        />
-                      ))}
-                    </View>
-                    {config.mode === 'scheduled' && (
-                      <Text
-                        t18n="review.study.legacy"
-                        variant="caption"
-                        tone="secondary"
-                      />
-                    )}
-                    <View style={styles.setupOptions}>
-                      {(
-                        ['targetToExplanation', 'explanationToTarget'] as const
-                      ).map(direction => (
-                        <Button
-                          key={direction}
-                          t18n={
-                            direction === 'targetToExplanation'
-                              ? 'review.study.recognition'
-                              : 'review.study.production'
-                          }
-                          selected={config.direction === direction}
-                          variant={
-                            config.direction === direction
-                              ? 'secondary'
-                              : 'outline'
-                          }
-                          onPress={() =>
-                            model.changeConfig({ ...config, direction })
-                          }
-                          testID={'review.direction.' + direction}
-                        />
-                      ))}
-                      {(['quick', 'verified'] as const).map(reveal => (
-                        <Button
-                          key={reveal}
-                          t18n={('review.study.' + reveal) as TranslationKey}
-                          selected={config.reveal === reveal}
-                          variant={
-                            config.reveal === reveal ? 'secondary' : 'outline'
-                          }
-                          onPress={() =>
-                            model.changeConfig({ ...config, reveal })
-                          }
-                          testID={'review.revealPolicy.' + reveal}
-                        />
-                      ))}
-                    </View>
-                    <Text t18n="review.study.filter" variant="label" />
-                    <View style={styles.setupOptions}>
-                      {studyFilters
-                        .filter(
-                          filter =>
-                            config.mode === 'practice' || filter !== 'all',
-                        )
-                        .map(filter => (
-                          <Button
-                            key={filter}
-                            t18n={
-                              ('review.study.filter.' +
-                                filter) as TranslationKey
-                            }
-                            selected={config.filter === filter}
-                            variant={
-                              config.filter === filter ? 'secondary' : 'outline'
-                            }
-                            onPress={() =>
-                              model.changeConfig({ ...config, filter })
-                            }
-                          />
-                        ))}
-                    </View>
-                    {config.mode === 'practice' && (
-                      <Button
-                        t18n="review.study.shuffle"
-                        variant={config.shuffle ? 'secondary' : 'outline'}
-                        selected={config.shuffle}
-                        onPress={() =>
-                          model.changeConfig({
-                            ...config,
-                            shuffle: !config.shuffle,
-                          })
-                        }
-                      />
-                    )}
-                    <Text t18n="review.study.limit" variant="label" />
-                    <View style={styles.setupOptions}>
-                      {[5, 10, 20, null].map(limit => (
-                        <Button
-                          key={limit ?? 'all'}
-                          text={
-                            limit === null
-                              ? translate('review.study.unlimited')
-                              : String(limit)
-                          }
-                          selected={config.limit === limit}
-                          variant={
-                            config.limit === limit ? 'secondary' : 'outline'
-                          }
-                          onPress={() =>
-                            model.changeConfig({ ...config, limit })
-                          }
-                        />
-                      ))}
-                    </View>
-                  </>
-                )}
-                {!showOptions && config.mode === 'scheduled' && (
-                  <Text
-                    t18n="review.study.legacy"
-                    variant="caption"
-                    tone="secondary"
-                  />
-                )}
-                {preview && (
-                  <Block gap="xs">
-                    <Text
-                      accessibilityLiveRegion="polite"
-                      testID="review.eligible"
-                    >
-                      {available + ' ' + translate('review.study.eligible')}
-                    </Text>
-                    {config.materialId && (
-                      <Text tone="secondary">
-                        {preview.words +
-                          ' ' +
-                          translate('review.study.words') +
-                          ' · ' +
-                          preview.senses +
-                          ' ' +
-                          translate('review.study.senses')}
-                      </Text>
-                    )}
-                    {preview.entries.length > 0 && (
-                      <Button
-                        t18n="review.study.viewWords"
-                        variant="ghost"
-                        onPress={openWordList}
-                        testID="review.reader.words"
-                      />
-                    )}
-                    {preview.missing > 0 && (
-                      <>
-                        <Text tone="secondary">
-                          {preview.missing +
-                            ' ' +
-                            translate('review.study.missing')}
-                        </Text>
-                        <Button
-                          t18n="review.backToVocabulary"
-                          variant="ghost"
-                          onPress={() =>
-                            navigation.navigate('Tabs', {
-                              screen: 'Vocabulary',
-                            })
-                          }
-                        />
-                      </>
-                    )}
-                    {config.mode === 'scheduled' && (
-                      <Text variant="caption" tone="secondary">
-                        {translate('review.study.budget') +
-                          ' ' +
-                          preview.budget}
-                      </Text>
-                    )}
-                  </Block>
-                )}
-              </Block>
-            </Card>
+            <StudySetup
+              config={config}
+              preview={preview}
+              decks={model.decks}
+              unfinished={model.unfinished}
+              loading={model.loading}
+              saving={saving}
+              showOptions={showOptions}
+              hasRouteScope={Boolean(materialId || vocabularyId)}
+              materialId={materialId}
+              vocabularyId={vocabularyId}
+              senseId={senseId}
+              onChangeConfig={model.changeConfig}
+              onStart={model.start}
+              onStartPractice={model.startPractice}
+              onResume={model.resume}
+              onConfirmEnd={confirmEnd}
+              onToggleOptions={() => setShowOptions(value => !value)}
+              onOpenWordList={openWordList}
+              onOpenVocabulary={() =>
+                navigation.navigate('Tabs', { screen: 'Vocabulary' })
+              }
+              onSelectScope={model.selectScope}
+            />
           </Block>
         </ScreenWrapper>
       </>
@@ -526,6 +329,7 @@ export function ReviewScreen({ route }: ReviewRoute) {
       (sum, count) => sum + count,
       0,
     );
+    const waiting = inSession && Boolean(state.waitingUntil);
     return (
       <>
         {header}
@@ -536,11 +340,7 @@ export function ReviewScreen({ route }: ReviewRoute) {
               <Block gap="md">
                 <Text
                   t18n={
-                    state.session.status === 'ended'
-                      ? 'review.study.result'
-                      : state.waitingUntil
-                      ? 'review.study.waiting'
-                      : 'review.study.wrapUp'
+                    waiting ? 'review.study.waiting' : 'review.study.result'
                   }
                   variant="sectionTitle"
                   accessibilityRole="header"
@@ -584,7 +384,7 @@ export function ReviewScreen({ route }: ReviewRoute) {
                     </View>
                   ))}
                 </View>
-                {inSession ? (
+                {waiting ? (
                   <>
                     <Button
                       t18n="review.study.result"
@@ -599,17 +399,21 @@ export function ReviewScreen({ route }: ReviewRoute) {
                       onPress={() => model.undo(width)}
                       testID="review.undo"
                     />
-                    {state.waitingUntil && (
-                      <Button
-                        t18n="review.study.pause"
-                        variant="ghost"
-                        disabled={saving}
-                        onPress={model.goBack}
-                      />
-                    )}
+                    <Button
+                      t18n="review.study.pause"
+                      variant="ghost"
+                      disabled={saving}
+                      onPress={model.goBack}
+                    />
                   </>
                 ) : (
                   <>
+                    <Button
+                      t18n="review.finish"
+                      loading={saving}
+                      onPress={() => model.finishAndExit()}
+                      testID="review.finish"
+                    />
                     {state.forgotten > 0 && (
                       <Button
                         t18n="review.study.forgotten"
@@ -618,11 +422,15 @@ export function ReviewScreen({ route }: ReviewRoute) {
                         onPress={model.practiceForgotten}
                       />
                     )}
-                    <Button
-                      t18n="review.finish"
-                      onPress={model.goBack}
-                      testID="review.finish"
-                    />
+                    {inSession && state.undoAvailable && (
+                      <Button
+                        t18n="review.study.undo"
+                        variant="ghost"
+                        disabled={saving}
+                        onPress={() => model.undo(width)}
+                        testID="review.undo"
+                      />
+                    )}
                   </>
                 )}
               </Block>
@@ -692,7 +500,17 @@ export function ReviewScreen({ route }: ReviewRoute) {
           </View>
           <View style={styles.deckStack}>
             {state.reviewed + state.skipped + 1 < state.totals && (
-              <View style={styles.deckLayer} />
+              <Animated.View
+                style={[
+                  styles.deckLayer,
+                  {
+                    transform: [
+                      { translateY: model.deckLift },
+                      { scale: model.deckScale },
+                    ],
+                  },
+                ]}
+              />
             )}
             <Animated.View
               style={[
@@ -702,6 +520,7 @@ export function ReviewScreen({ route }: ReviewRoute) {
                   transform: [
                     { perspective: reviewMotion.perspective },
                     { translateX: model.slide },
+                    { translateY: model.lift },
                     { scale: model.scale },
                     { rotateY },
                     { rotateZ },
@@ -725,7 +544,9 @@ export function ReviewScreen({ route }: ReviewRoute) {
               >
                 {model.showingFront ? (
                   <ScrollView
+                    style={styles.cardFrontViewport}
                     contentContainerStyle={styles.cardFront}
+                    automaticallyAdjustsScrollIndicatorInsets={false}
                     keyboardShouldPersistTaps="handled"
                   >
                     <Text
@@ -765,6 +586,7 @@ export function ReviewScreen({ route }: ReviewRoute) {
                   <View style={styles.cardBack}>
                     <ScrollView
                       contentContainerStyle={styles.cardBackBody}
+                      automaticallyAdjustsScrollIndicatorInsets={false}
                       keyboardShouldPersistTaps="handled"
                     >
                       <Text variant="caption" tone="secondary">
@@ -797,7 +619,100 @@ export function ReviewScreen({ route }: ReviewRoute) {
               </Pressable>
             </Animated.View>
           </View>
-          <Block gap="xs">
+          <View style={styles.dockSection}>
+            <View style={styles.utilityBar}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={translate('review.study.undo')}
+                accessibilityState={{
+                  disabled: saving || !state.undoAvailable,
+                }}
+                disabled={saving || !state.undoAvailable}
+                onPress={() => model.undo(width)}
+                style={({ pressed }) => [
+                  styles.utilitySideButton(
+                    false,
+                    saving || !state.undoAvailable,
+                  ),
+                  !(saving || !state.undoAvailable) &&
+                    pressed &&
+                    styles.utilityPressed,
+                ]}
+                testID="review.undo"
+              >
+                <Icon
+                  name="restore"
+                  size="sm"
+                  tone={saving || !state.undoAvailable ? 'muted' : 'secondary'}
+                />
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={translate(
+                  model.showingFront ? 'review.reveal' : 'review.flipBack',
+                )}
+                accessibilityState={{ disabled: saving }}
+                disabled={saving}
+                onPress={model.flip}
+                style={({ pressed }) => [
+                  styles.utilityFlipButton(model.showingFront, saving),
+                  !saving && pressed && styles.utilityPressed,
+                ]}
+                testID={model.showingFront ? 'review.reveal' : 'review.flip'}
+              >
+                <Icon
+                  name="rotate"
+                  size="sm"
+                  tone={
+                    saving
+                      ? 'muted'
+                      : model.showingFront
+                      ? 'onPrimary'
+                      : 'primary'
+                  }
+                />
+                <Text
+                  t18n={
+                    model.showingFront ? 'review.reveal' : 'review.flipBack'
+                  }
+                  variant="label"
+                  tone={
+                    saving
+                      ? 'disabled'
+                      : model.showingFront
+                      ? 'onPrimary'
+                      : 'primary'
+                  }
+                />
+              </Pressable>
+              {model.showingFront ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={translate('review.card.hint')}
+                  accessibilityState={{
+                    disabled: saving,
+                    selected: model.hint,
+                  }}
+                  disabled={saving}
+                  onPress={() => model.setHint(!model.hint)}
+                  style={({ pressed }) => [
+                    styles.utilitySideButton(model.hint, saving),
+                    !saving && pressed && styles.utilityPressed,
+                  ]}
+                  testID="review.hint.toggle"
+                >
+                  <Icon
+                    name="eye"
+                    size="sm"
+                    tone={
+                      saving ? 'muted' : model.hint ? 'onSelected' : 'secondary'
+                    }
+                  />
+                </Pressable>
+              ) : (
+                <View style={styles.utilitySideSpacer} />
+              )}
+            </View>
             <View style={styles.ratingGrid}>
               {reviewRatings.map(rating => {
                 const interval = model.intervalPreviews?.[rating];
@@ -824,48 +739,34 @@ export function ReviewScreen({ route }: ReviewRoute) {
                     onPress={() => model.rate(rating, width)}
                     style={({ pressed }) => [
                       styles.ratingButton,
-                      ratingStyles[rating],
                       !canRate && styles.ratingButtonDisabled,
-                      pressed && styles.ratingPressed,
+                      canRate && pressed && ratingPressedStyles[rating],
+                      canRate && pressed && styles.ratingPressed,
                     ]}
                     testID={'review.rating.' + rating}
                   >
-                    <Text t18n={ratingLabels[rating]} variant="label" />
-                    {!!time && (
-                      <Text variant="caption" tone="secondary">
-                        {time}
-                      </Text>
-                    )}
+                    {canRate && <View style={ratingAccentStyles[rating]} />}
+                    <View style={styles.ratingButtonContent}>
+                      <Text
+                        t18n={ratingLabels[rating]}
+                        variant="label"
+                        tone={canRate ? ratingTones[rating] : 'disabled'}
+                      />
+                      {!!time && (
+                        <Text
+                          variant="caption"
+                          tone={canRate ? 'secondary' : 'disabled'}
+                          numberOfLines={1}
+                        >
+                          {time}
+                        </Text>
+                      )}
+                    </View>
                   </Pressable>
                 );
               })}
             </View>
-            <View style={styles.setupOptions}>
-              <Button
-                t18n="review.study.undo"
-                variant="ghost"
-                disabled={saving || !state.undoAvailable}
-                onPress={() => model.undo(width)}
-                testID="review.undo"
-              />
-              {model.showingFront && (
-                <Button
-                  t18n="review.card.hint"
-                  variant="ghost"
-                  disabled={saving}
-                  onPress={() => model.setHint(!model.hint)}
-                  testID="review.hint.toggle"
-                />
-              )}
-              <Button
-                t18n={model.showingFront ? 'review.reveal' : 'review.flipBack'}
-                variant="outline"
-                disabled={saving}
-                onPress={model.flip}
-                testID={model.showingFront ? 'review.reveal' : 'review.flip'}
-              />
-            </View>
-          </Block>
+          </View>
         </View>
       </ScreenWrapper>
     </>

@@ -1,0 +1,109 @@
+diff --git a/ios/OnnxruntimeModule.mm b/ios/OnnxruntimeModule.mm
+index 8155f92aa4770c2c13c6c7c3db2a38f7311282c1..a9d01e7810712da0408bd3e09bffa632ff4d0500 100644
+--- a/ios/OnnxruntimeModule.mm
++++ b/ios/OnnxruntimeModule.mm
+@@ -5,48 +5,58 @@
+ #include "JsiMain.h"
+ 
+ #import <Foundation/Foundation.h>
+-#import <React/RCTBridge+Private.h>
+-#import <React/RCTUtils.h>
++#import <React/RCTLog.h>
+ #import <ReactCommon/RCTTurboModule.h>
++#import <ReactCommon/RCTTurboModuleWithJSIBindings.h>
+ #import <jsi/jsi.h>
+ 
+-@implementation OnnxruntimeModule
++using namespace facebook;
+ 
+-@synthesize bridge = _bridge;
++namespace {
++class OnnxruntimeTurboModule final : public react::ObjCTurboModule {
++ public:
++  explicit OnnxruntimeTurboModule(const InitParams& params) : ObjCTurboModule(params) {
++    methodMap_["install"] = {0, [](jsi::Runtime& runtime, react::TurboModule& module,
++                                   const jsi::Value* args, size_t count) {
++      return static_cast<ObjCTurboModule&>(module).invokeObjCMethod(
++          runtime, react::BooleanKind, "install", @selector(install), args, count);
++    }};
++  }
++};
++}  // namespace
++
++@interface OnnxruntimeModule () <RCTTurboModule, RCTTurboModuleWithJSIBindings>
++- (NSNumber*)install;
++@end
++
++@implementation OnnxruntimeModule {
++  BOOL _installed;
++}
+ 
+ static std::shared_ptr<onnxruntimejsi::Env> env;
+ 
+ RCT_EXPORT_MODULE(Onnxruntime)
+ 
+-- (void)setBridge:(RCTBridge*)bridge {
+-  _bridge = bridge;
++- (std::shared_ptr<react::TurboModule>)getTurboModule:(const react::ObjCTurboModule::InitParams&)params {
++  return std::make_shared<OnnxruntimeTurboModule>(params);
+ }
+ 
+-/**
+- * React native binding API to install onnxruntime JSI API
+- */
+-RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(install) {
+-  @try {
+-    RCTCxxBridge* cxxBridge = (RCTCxxBridge*)_bridge;
+-    if (cxxBridge == nil) {
+-      return @false;
+-    }
+-
+-    auto jsiRuntime = (facebook::jsi::Runtime*)cxxBridge.runtime;
+-    if (jsiRuntime == nil) {
+-      return @false;
+-    }
+-    auto& runtime = *jsiRuntime;
+-    auto jsiInvoker = _bridge.jsCallInvoker;
+-
++// RN invokes this on the JS thread with the runtime that loads the module.
++// Keep the install/dealloc layout compatible with KittenTTS's debug reload patch.
++- (void)installJSIBindingsWithRuntime:(jsi::Runtime&)runtime
++                          callInvoker:(const std::shared_ptr<react::CallInvoker>&)jsiInvoker {
++  try {
+     env = onnxruntimejsi::install(runtime, jsiInvoker);
+-
+-    return @true;
+-  } @catch (...) {
+-    return @false;
++    _installed = YES;
++  } catch (const std::exception& error) {
++    RCTLogError(@"Failed to install ONNX Runtime JSI bindings: %s", error.what());
+   }
+ }
+ 
++- (NSNumber*)install {
++  return @(_installed);
++}
++
+ - (void)dealloc {
+   env.reset();
+ }
+diff --git a/lib/binding.ts b/lib/binding.ts
+index f5963a02e39c344a4de19d682c1b7c1e20ba8528..06f5a8abe5003a4d4c26520a99bd0880505cf8ac 100644
+--- a/lib/binding.ts
++++ b/lib/binding.ts
+@@ -1,10 +1,12 @@
+ // Copyright (c) Microsoft Corporation. All rights reserved.
+ // Licensed under the MIT License.
+ 
+-import { NativeModules } from 'react-native';
++import { NativeModules, Platform, TurboModuleRegistry } from 'react-native';
+ import type { OrtApi as OrtApiType } from './api';
+ 
+-export const Module = NativeModules.Onnxruntime;
++// Resolving the iOS TurboModule installs the bindings in the current runtime.
++export const Module =
++  Platform.OS === 'ios' ? TurboModuleRegistry.getEnforcing('Onnxruntime') : NativeModules.Onnxruntime;
+ 
+ declare global {
+   var OrtApi: OrtApiType; // eslint-disable-line no-var

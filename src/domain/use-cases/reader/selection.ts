@@ -12,6 +12,11 @@ export function readerWords(source: string): ReaderSelection[] {
   );
 }
 
+/** Only an entire token is eligible for saving a Reader note as a vocabulary word. */
+export function isSingleReaderWord(text: string) {
+  return readerWords(text)[0]?.text === text;
+}
+
 function splitsSurrogate(source: string, offset: number) {
   const previous = source.charCodeAt(offset - 1);
   const next = source.charCodeAt(offset);

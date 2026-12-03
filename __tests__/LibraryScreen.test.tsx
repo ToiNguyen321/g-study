@@ -101,6 +101,17 @@ test('từ Thư viện mở editor, lưu xem trước, tìm lại và xác nhậ
 
   await enter(root, 'library.input.search', 'TIẾNG ANH');
   expect(hasText(root, 'Tài liệu thử')).toBe(true);
+  const openMenu = () => {
+    const menu = findByRole(root, 'button').find(
+      node =>
+        node.props.accessibilityLabel === translate('library.moreActions'),
+    );
+    if (menu === undefined) {
+      throw new Error('Expected a material actions button.');
+    }
+    return press(menu);
+  };
+  await openMenu();
   const edit = findByRole(root, 'button').find(
     node => node.props.accessibilityLabel === translate('library.edit'),
   );
@@ -118,6 +129,7 @@ test('từ Thư viện mở editor, lưu xem trước, tìm lại và xác nhậ
   await press(findNative(root, 'library.editor.discard')[0]);
   expect(findNative(root, 'library.editor.root')).toHaveLength(0);
 
+  await openMenu();
   const archive = findByRole(root, 'button').find(
     node => node.props.accessibilityLabel === translate('library.archive'),
   );
@@ -126,8 +138,9 @@ test('từ Thư viện mở editor, lưu xem trước, tìm lại và xác nhậ
   }
   await press(archive);
   expect(hasText(root, 'Tài liệu thử')).toBe(false);
-  await press(findNative(root, 'library.button.filter')[0]);
+  await press(findNative(root, 'library.filter.archived')[0]);
   expect(hasText(root, 'Tài liệu thử')).toBe(true);
+  await openMenu();
   const restore = findByRole(root, 'button').find(
     node => node.props.accessibilityLabel === translate('library.restore'),
   );
@@ -137,7 +150,8 @@ test('từ Thư viện mở editor, lưu xem trước, tìm lại và xác nhậ
   await press(restore);
   expect(hasText(root, 'Tài liệu thử')).toBe(false);
 
-  await press(findNative(root, 'library.button.filter')[0]);
+  await press(findNative(root, 'library.filter.active')[0]);
+  await openMenu();
   const deleteButton = findByRole(root, 'button').find(
     node => node.props.accessibilityLabel === translate('library.delete'),
   );
@@ -146,10 +160,15 @@ test('từ Thư viện mở editor, lưu xem trước, tìm lại và xác nhậ
   await press(findNative(root, 'library.delete.cancel')[0]);
   expect(hasText(root, 'Tài liệu thử')).toBe(true);
 
-  await press(deleteButton);
+  await openMenu();
+  const deleteConfirmTrigger = findByRole(root, 'button').find(
+    node => node.props.accessibilityLabel === translate('library.delete'),
+  );
+  if (!deleteConfirmTrigger) throw new Error('Expected a delete action.');
+  await press(deleteConfirmTrigger);
   await press(findNative(root, 'library.delete.confirm')[0]);
   expect(hasText(root, 'Tài liệu thử')).toBe(false);
-  await press(findNative(root, 'library.button.filter')[0]);
+  await press(findNative(root, 'library.filter.archived')[0]);
   expect(hasText(root, 'Tài liệu thử')).toBe(false);
   const {
     rows: [material],

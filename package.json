@@ -22,7 +22,7 @@
     "@react-navigation/bottom-tabs": "^7",
     "@react-navigation/native": "^7",
     "@react-navigation/native-stack": "^7",
-    "onnxruntime-react-native": "1.24.3",
+    "onnxruntime-react-native": "patch:onnxruntime-react-native@npm%3A1.24.3#~/.yarn/patches/onnxruntime-react-native-npm-1.24.3-ac3e341e40.patch",
     "react": "19.3.0",
     "react-native": "0.88.1",
     "react-native-fs": "npm:@dr.pogodin/react-native-fs@2.41.0",
@@ -74,5 +74,8 @@
         "GStudyMedia": "GStudyMedia"
       }
     }
+  },
+  "resolutions": {
+    "onnxruntime-react-native@npm:^1.24.3": "patch:onnxruntime-react-native@npm%3A1.24.3#~/.yarn/patches/onnxruntime-react-native-npm-1.24.3-ac3e341e40.patch"
   }
 }

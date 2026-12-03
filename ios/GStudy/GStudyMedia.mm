@@ -237,8 +237,9 @@ RCT_EXPORT_MODULE(GStudyMedia)
     } else if ([action isEqualToString:@"seek"]) {
       player.currentTime = MIN(MAX(0, value / 1000), player.duration);
       self->_ended = player.currentTime >= player.duration;
-    } else if ([action isEqualToString:@"speed"] && (value == 0.75 || value == 1 || value == 1.25)) {
-      player.rate = value;
+    } else if ([action isEqualToString:@"speed"] && value >= 0.849 && value <= 1.251) {
+      double snapped = std::round(value * 20.0) / 20.0;
+      player.rate = (float)snapped;
     } else if ([action isEqualToString:@"loop"]) {
       player.numberOfLoops = value == 1 ? -1 : 0;
     } else if (![action isEqualToString:@"snapshot"]) {
@@ -259,10 +260,11 @@ RCT_EXPORT_MODULE(GStudyMedia)
 
 - (NSString *)snapshot
 {
+  double roundedRate = std::round((double)_player.rate * 20.0) / 20.0;
   return AudioJSON(@{
     @"durationMs" : @(std::llround(_player.duration * 1000)),
     @"positionMs" : @(std::llround((_ended ? _player.duration : _player.currentTime) * 1000)),
-    @"playing" : @(_player.playing), @"speed" : @(_player.rate), @"looping" : @(_player.numberOfLoops < 0)
+    @"playing" : @(_player.playing), @"speed" : @(roundedRate), @"looping" : @(_player.numberOfLoops < 0)
   });
 }
 

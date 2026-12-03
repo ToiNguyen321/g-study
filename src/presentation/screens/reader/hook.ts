@@ -37,36 +37,11 @@ import type { SegmentTranslation } from '@/domain/entities/translation/translati
 import { studyAiErrorKey } from '@/presentation/utils/study-ai-error';
 
 import { AnnotationSheet } from './components/annotation-sheet';
+import { runArticleTranslation } from './translate-all';
 
 export type ReaderSource = Pick<ReaderLocation, 'segmentId' | 'contentVersion'>;
 
 export type ReaderTranslationMode = 'manual' | 'current' | 'notes' | 'all';
-
-function chunkSegmentsForBatch(
-  segments: ReaderSegment[],
-  maxItems = 12,
-  maxChars = 2800,
-): ReaderSegment[][] {
-  const batches: ReaderSegment[][] = [];
-  let current: ReaderSegment[] = [];
-  let charCount = 0;
-  for (const segment of segments) {
-    if (
-      current.length > 0 &&
-      (current.length >= maxItems || charCount + segment.text.length > maxChars)
-    ) {
-      batches.push(current);
-      current = [];
-      charCount = 0;
-    }
-    current.push(segment);
-    charCount += segment.text.length;
-  }
-  if (current.length > 0) {
-    batches.push(current);
-  }
-  return batches;
-}
 
 export function useReaderViewModel(materialId: string, source?: ReaderSource) {
   const vocabulary = useVocabulary();
@@ -92,8 +67,10 @@ export function useReaderViewModel(materialId: string, source?: ReaderSource) {
   } | null>(null);
   const showVocabularyEditor = useVocabularyEditorOverlay();
   const [vocabularyRevision, setVocabularyRevision] = useState(0);
-  const [vocabularyEvidence, setVocabularyEvidence] =
-    useState<ReaderVocabulary | null>(null);
+  const [vocabularyEvidence, setVocabularyEvidence] = useState<{
+    version: number;
+    value: ReaderVocabulary;
+  } | null>(null);
   const initialSource = useRef(source);
   const { profile, languageProfile } = useLocalWorkspace();
   const reader = useReader();
@@ -187,8 +164,7 @@ export function useReaderViewModel(materialId: string, source?: ReaderSource) {
   }, [focused, materialId, version, attempt, translation, showToast]);
 
   useEffect(() => {
-    setVocabularyEvidence(null);
-    if (version === undefined) {
+    if (!focused || version === undefined) {
       return;
     }
     let active = true;
@@ -197,7 +173,7 @@ export function useReaderViewModel(materialId: string, source?: ReaderSource) {
         return;
       }
       if (response.kind === 'right') {
-        setVocabularyEvidence(response.value);
+        setVocabularyEvidence({ version, value: response.value });
       } else {
         showToast(vocabularyErrorKey(response.error), { tone: 'error' });
       }
@@ -205,10 +181,13 @@ export function useReaderViewModel(materialId: string, source?: ReaderSource) {
     return () => {
       active = false;
     };
-  }, [vocabulary, materialId, version, vocabularyRevision, showToast]);
+  }, [focused, vocabulary, materialId, version, vocabularyRevision, showToast]);
   const readerMarks = useMemo(
-    () => vocabularyEvidence && createReaderMarkLookup(vocabularyEvidence),
-    [vocabularyEvidence],
+    () =>
+      vocabularyEvidence && vocabularyEvidence.version === version
+        ? createReaderMarkLookup(vocabularyEvidence.value)
+        : null,
+    [vocabularyEvidence, version],
   );
 
   function reconcile(error: ReaderError) {
@@ -240,9 +219,17 @@ export function useReaderViewModel(materialId: string, source?: ReaderSource) {
       if (saved.kind === 'left') {
         reconcile(saved.error);
       } else {
-        setResult({
-          kind: 'right',
-          value: { ...document, currentSegmentId: segmentId },
+        setResult(previous => {
+          if (
+            previous?.kind !== 'right' ||
+            previous.value.contentVersion !== document.contentVersion
+          )
+            return previous;
+          // Playback can save the position while a note editor updates the document.
+          return {
+            kind: 'right',
+            value: { ...previous.value, currentSegmentId: segmentId },
+          };
         });
       }
     } finally {
@@ -404,6 +391,19 @@ export function useReaderViewModel(materialId: string, source?: ReaderSource) {
 
   const translations =
     translated?.version === version ? translated?.entries : undefined;
+
+  async function editVocabularyNote(vocabularyId: string) {
+    const word = await vocabulary.get(vocabularyId);
+    if (!mounted.current) return;
+    if (word.kind === 'left') {
+      showToast(vocabularyErrorKey(word.error), { tone: 'error' });
+      return;
+    }
+    overlay.current = showVocabularyEditor(
+      { kind: 'word', original: word.value },
+      () => setVocabularyRevision(value => value + 1),
+    );
+  }
 
   function editTranslation(segment: ReaderSegment) {
     if (version === undefined || !translations || refreshing || saving) return;
@@ -596,7 +596,6 @@ export function useReaderViewModel(materialId: string, source?: ReaderSource) {
     setVisibilityOverrides(new Map());
     setMode('all');
 
-    let done = 0;
     try {
       const service = await personalGemini.service(profile.id);
       if (controller.signal.aborted || !mounted.current) return;
@@ -605,110 +604,26 @@ export function useReaderViewModel(materialId: string, source?: ReaderSource) {
         return;
       }
 
-      const batches = chunkSegmentsForBatch(targets);
-      for (const batch of batches) {
-        if (controller.signal.aborted || !mounted.current) break;
-
-        const batchResponse = await service.generate(
-          {
-            task: 'translateBatch',
-            input: {
-              items: batch.map(item => ({ id: item.id, text: item.text })),
-              sourceLanguage: languageProfile.targetLanguage,
-              targetLanguage: languageProfile.explanationLanguage,
-            },
-          },
-          {
-            signal: controller.signal,
-            consent: { discloseExternalProcessing: true },
-          },
-        );
-        if (controller.signal.aborted || !mounted.current) break;
-
-        const translatedMap = new Map<
-          string,
-          { text: string; metadata: AiMetadata }
-        >();
-
-        if (batchResponse.kind === 'right') {
-          for (const entry of batchResponse.value.output.translations) {
-            translatedMap.set(entry.id, {
-              text: entry.translatedText,
-              metadata: batchResponse.value.metadata,
-            });
-          }
-        } else if (batchResponse.error.code !== 'unsupported') {
-          if (batchResponse.error.code !== 'cancelled') {
-            showToast(studyAiErrorKey(batchResponse.error.code), {
-              tone: 'error',
-            });
-          }
-          break;
-        }
-
-        // Fallback to single-sentence translate when batch task is unsupported or omits an id.
-        let abortedOrFailed = false;
-        for (const segment of batch) {
-          if (controller.signal.aborted || !mounted.current) {
-            abortedOrFailed = true;
-            break;
-          }
-          let entry = translatedMap.get(segment.id);
-          if (!entry) {
-            const single = await service.generate(
-              {
-                task: 'translate',
-                input: {
-                  text: segment.text,
-                  sourceLanguage: languageProfile.targetLanguage,
-                  targetLanguage: languageProfile.explanationLanguage,
-                },
-              },
-              {
-                signal: controller.signal,
-                consent: { discloseExternalProcessing: true },
-              },
-            );
-            if (controller.signal.aborted || !mounted.current) {
-              abortedOrFailed = true;
-              break;
-            }
-            if (single.kind === 'left') {
-              if (single.error.code !== 'cancelled') {
-                showToast(studyAiErrorKey(single.error.code), {
-                  tone: 'error',
-                });
-              }
-              abortedOrFailed = true;
-              break;
-            }
-            entry = {
-              text: single.value.output.translatedText,
-              metadata: single.value.metadata,
-            };
-          }
-
-          const savedOk = await persistSegmentTranslation(
-            segment.id,
-            entry.text,
-            entry.metadata,
-          );
-          if (!savedOk) {
-            abortedOrFailed = true;
-            break;
-          }
-          done += 1;
+      const outcome = await runArticleTranslation({
+        targets,
+        sourceLanguage: languageProfile.targetLanguage,
+        targetLanguage: languageProfile.explanationLanguage,
+        service,
+        signal: controller.signal,
+        persist: persistSegmentTranslation,
+        onProgress: (completed, total) => {
           if (mounted.current) {
-            setTranslateProgress({ done, total: targets.length });
+            setTranslateProgress({ done: completed, total });
           }
-        }
-        if (abortedOrFailed) break;
-      }
+        },
+      });
 
-      if (
+      if (outcome.error && outcome.error !== 'cancelled' && mounted.current) {
+        showToast(studyAiErrorKey(outcome.error), { tone: 'error' });
+      } else if (
         !controller.signal.aborted &&
         mounted.current &&
-        done === targets.length
+        outcome.completed === targets.length
       ) {
         showToast('reader.translateAllDone', { tone: 'success' });
       }
@@ -798,6 +713,7 @@ export function useReaderViewModel(materialId: string, source?: ReaderSource) {
     selectSegment,
     quickHighlight,
     showAnnotation,
+    editVocabularyNote,
     setReadingPreference,
     editMaterial,
     readerMarks,

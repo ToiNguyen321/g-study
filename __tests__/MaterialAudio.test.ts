@@ -186,3 +186,50 @@ test('Gemini chỉ tạo hậu tố đoạn đầu khi bắt đầu giữa đo�
   expect(jumped[0].source).toMatchObject({ segmentId: 'b', text: first });
   expect(jumped.slice(1)).toEqual(full.slice(1));
 });
+
+test('lặp cả bài phát lại từ đầu khi loop bật và dừng sau lượt hiện tại khi tắt', async () => {
+  const options = fixture();
+  let loopEnabled = true;
+  let plays = 0;
+  options.player.command.mockImplementation(async (_session, action) => {
+    if (action === 'play') {
+      plays++;
+      if (plays >= 4) loopEnabled = false;
+    }
+    return success({
+      durationMs: 1000,
+      positionMs: action === 'snapshot' ? 1000 : 0,
+      playing: action === 'play',
+      speed: 1,
+      looping: false,
+    });
+  });
+
+  const result = await playMaterial({
+    ...options,
+    generateMissing: false,
+    loop: () => loopEnabled,
+  });
+
+  expect(result).toEqual(success({ played: 4, skipped: 1 }));
+  expect(options.player.load.mock.calls).toEqual([
+    ['audio', 'first'],
+    ['audio', 'third'],
+    ['audio', 'first'],
+    ['audio', 'third'],
+  ]);
+});
+
+test('loop bật nhưng cả bài chưa có audio thì thoát an toàn không lặp vô hạn', async () => {
+  const options = fixture();
+  options.audio.read.mockResolvedValue(success(null));
+
+  const result = await playMaterial({
+    ...options,
+    generateMissing: false,
+    loop: true,
+  });
+
+  expect(result).toEqual(success({ played: 0, skipped: 3 }));
+  expect(options.player.load).not.toHaveBeenCalled();
+});

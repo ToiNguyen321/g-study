@@ -12,7 +12,11 @@ import {
   readerWords,
 } from '@/domain/use-cases/reader/selection';
 
-export type VocabularyMark = ReaderSelection & { status: VocabularyStatus };
+export type VocabularyMark = ReaderSelection & {
+  status: VocabularyStatus;
+  vocabularyId?: string;
+  meaning?: string | null;
+};
 type Term = ReaderVocabulary['terms'][number] & { wordCount: number };
 
 /** Uses exact normalized word/phrase matches and preserves explicitly saved offsets. */
@@ -66,6 +70,7 @@ export function createReaderMarkLookup(evidence: ReaderVocabulary) {
             end: last.end,
             text,
             status: term.status,
+            vocabularyId: term.vocabularyId,
           });
           index += term.wordCount - 1;
           break;

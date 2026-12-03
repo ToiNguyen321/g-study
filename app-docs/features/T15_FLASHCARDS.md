@@ -99,6 +99,8 @@ UI không gọi trực tiếp scheduler library hoặc DB; không ghi rating tro
 - Nếu Reader đánh dấu cùng từ ba lần trong cùng nghĩa, đếm một từ trong Reader; giữ nhiều occurrence nếu Reader cần highlight.
 - Không bắt buộc IPA, audio, POS, example để học EN→VI/VI→EN. Bắt buộc có từ và nghĩa hợp lệ. Thiếu nghĩa đưa vào nhóm “Cần bổ sung”, mở Vocabulary editor; không tự tạo answer giả. Cloze chỉ khi có câu và span xác định; Listening chỉ khi đủ điều kiện audio.
 
+Delta được chủ dự án yêu cầu 03/12/2026: ghi chú nghĩa một từ ngay trong Reader là nghĩa hợp lệ để tạo thẻ; câu nguồn được lưu làm ví dụ. Các trường khác như IPA, từ loại, definition và bản dịch ví dụ là tùy chọn, người học tự bổ sung trong Từ vựng. Màn Từ vựng cho xem tất cả hoặc lọc theo bài và mở học flashcard trong phạm vi đang chọn.
+
 ### BR-T15-002 — Đồng bộ bookmark và vòng đời
 
 - Tạo/ensure card idempotent khi lưu Vocabulary hợp lệ, hoặc khi lần đầu mở T15/migration; không tạo một bản card riêng cho mỗi Reader/deck.

@@ -17,6 +17,7 @@ import { annotationColorMigration } from './migrations/014-annotation-color';
 import { autoSaveHighlightedVocabularyMigration } from './migrations/015-auto-save-highlighted-vocabulary';
 import { offlineTtsMigration } from './migrations/016-offline-tts';
 import { smartFlashcardsMigration } from './migrations/017-smart-flashcards';
+import { readerNoteSensesMigration } from './migrations/018-reader-note-senses';
 
 const migrations = [
   localProfileMigration,
@@ -36,6 +37,7 @@ const migrations = [
   autoSaveHighlightedVocabularyMigration,
   offlineTtsMigration,
   smartFlashcardsMigration,
+  readerNoteSensesMigration,
 ];
 
 /** Enables connection constraints and upgrades to the current schema without dropping data. */

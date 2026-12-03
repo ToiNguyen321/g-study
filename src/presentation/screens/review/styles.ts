@@ -137,7 +137,6 @@ export const styles = StyleSheet.create(theme => ({
     minHeight: 0,
     justifyContent: 'center',
     paddingVertical: theme.spacing.xs,
-    overflow: 'hidden',
   },
   setupOptions: {
     flexDirection: 'row',
@@ -151,12 +150,12 @@ export const styles = StyleSheet.create(theme => ({
   },
   deckLayer: {
     position: 'absolute',
-    left: theme.spacing.md,
-    right: theme.spacing.md,
+    left: theme.spacing.sm,
+    right: theme.spacing.sm,
     bottom: 0,
-    top: theme.spacing.md,
+    top: theme.spacing.xs,
     borderRadius: theme.radius.xl,
-    backgroundColor: theme.colors.bg.surfaceMuted,
+    backgroundColor: theme.colors.bg.surface,
     borderWidth: theme.borderWidths.default,
     borderColor: theme.colors.border.default,
   },
@@ -164,11 +163,13 @@ export const styles = StyleSheet.create(theme => ({
     flex: 1,
     borderRadius: theme.radius.xl,
   },
-  cardFront: {
-    flex: 1,
-    minHeight: 0,
+  cardFrontViewport: {
     borderRadius: theme.radius.xl,
     backgroundColor: theme.colors.action.primary,
+    overflow: 'hidden',
+  },
+  cardFront: {
+    flexGrow: 1,
     padding: theme.spacing.lg,
     justifyContent: 'space-between',
     gap: theme.spacing.md,
@@ -273,66 +274,110 @@ export const styles = StyleSheet.create(theme => ({
   },
   dockSection: {
     flexShrink: 0,
-    gap: theme.spacing.xs,
-  },
-  dockRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: theme.spacing.md,
-  },
-  dockSecondaryButton: {
-    minWidth: 56,
-    minHeight: 56,
-    paddingHorizontal: theme.spacing.md,
-    borderRadius: theme.radius.lg,
-    backgroundColor: theme.colors.bg.surface,
-    borderWidth: theme.borderWidths.default,
-    borderColor: theme.colors.border.default,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dockSecondaryButtonActive: {
-    backgroundColor: theme.colors.action.selected,
-    borderColor: theme.colors.action.primary,
-  },
-  dockRevealButton: {
-    flex: 1,
-    maxWidth: 240,
-    minHeight: 56,
-    paddingHorizontal: theme.spacing.xl,
-    borderRadius: theme.radius.lg,
-    backgroundColor: theme.colors.action.primary,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
     gap: theme.spacing.sm,
+    paddingTop: theme.spacing.xs,
   },
-  backControlsBar: {
+  utilityBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: theme.spacing.sm,
   },
+  utilitySideButton: (active = false, disabled = false) => ({
+    minWidth: theme.dimensions.minTouchTarget,
+    minHeight: theme.dimensions.minTouchTarget,
+    paddingHorizontal: theme.spacing.md,
+    borderRadius: theme.radius.pill,
+    backgroundColor: disabled
+      ? theme.colors.bg.disabled
+      : active
+      ? theme.colors.action.selected
+      : theme.colors.bg.surface,
+    borderWidth: theme.borderWidths.default,
+    borderColor: disabled
+      ? theme.colors.border.default
+      : active
+      ? theme.colors.action.primary
+      : theme.colors.border.default,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: theme.spacing.xs,
+  }),
+  utilitySideSpacer: {
+    minWidth: theme.dimensions.minTouchTarget,
+    minHeight: theme.dimensions.minTouchTarget,
+  },
+  utilityFlipButton: (primary: boolean, disabled: boolean) => ({
+    flex: 1,
+    minHeight: theme.dimensions.minTouchTarget,
+    paddingHorizontal: theme.spacing.lg,
+    borderRadius: theme.radius.pill,
+    backgroundColor: disabled
+      ? theme.colors.bg.disabled
+      : primary
+      ? theme.colors.action.primary
+      : theme.colors.bg.surface,
+    borderWidth: theme.borderWidths.default,
+    borderColor: disabled
+      ? theme.colors.border.default
+      : primary
+      ? theme.colors.action.primary
+      : theme.colors.border.default,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: theme.spacing.sm,
+  }),
+  utilityPressed: {
+    opacity: 0.85,
+    transform: [{ scale: 0.98 }],
+  },
   ratingGrid: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     gap: theme.spacing.sm,
   },
   ratingButton: {
-    width: '48.5%',
-    flexGrow: 1,
+    flex: 1,
+    minWidth: 0,
     minHeight: 56,
     borderRadius: theme.radius.lg,
     borderWidth: theme.borderWidths.default,
-    paddingHorizontal: theme.spacing.md,
+    borderColor: theme.colors.border.default,
+    backgroundColor: theme.colors.bg.surface,
+    overflow: 'hidden',
+  },
+  ratingAccentAgain: {
+    height: 3,
+    width: '100%',
+    backgroundColor: theme.colors.status.error,
+  },
+  ratingAccentHard: {
+    height: 3,
+    width: '100%',
+    backgroundColor: theme.colors.status.warning,
+  },
+  ratingAccentGood: {
+    height: 3,
+    width: '100%',
+    backgroundColor: theme.colors.action.primary,
+  },
+  ratingAccentEasy: {
+    height: 3,
+    width: '100%',
+    backgroundColor: theme.colors.status.success,
+  },
+  ratingButtonContent: {
+    flex: 1,
+    paddingHorizontal: theme.spacing.xs,
     paddingVertical: theme.spacing.sm,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,
   },
   ratingButtonDisabled: {
-    opacity: 0.5,
+    backgroundColor: theme.colors.bg.disabled,
+    borderColor: theme.colors.border.default,
   },
   ratingPressed: {
     transform: [{ scale: 0.96 }],
@@ -361,6 +406,8 @@ export const styles = StyleSheet.create(theme => ({
   },
   deckPopupContent: {
     gap: theme.spacing.sm,
+    paddingEnd: theme.spacing.sm,
+    paddingBottom: theme.spacing.sm,
   },
   deckItemButton: {
     minHeight: theme.dimensions.minTouchTarget,

@@ -15,6 +15,8 @@ export function readerErrorKey(error: ReaderError): TranslationKey {
       return 'reader.error.selection';
     case 'noteRequired':
       return 'reader.error.noteRequired';
+    case 'vocabularyArchived':
+      return 'reader.error.vocabularyArchived';
     case 'storage':
       return 'localApp.storageUnavailable';
   }

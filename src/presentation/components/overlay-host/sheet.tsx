@@ -81,7 +81,10 @@ export function Sheet({
       onClose={handle.dismiss}
     >
       {options.scroll ? (
-        <BottomSheetScrollView keyboardShouldPersistTaps="handled">
+        <BottomSheetScrollView
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustsScrollIndicatorInsets={false}
+        >
           {header}
           {body}
         </BottomSheetScrollView>

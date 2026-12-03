@@ -10,6 +10,7 @@ export const styles = StyleSheet.create(({ colors, typography }) => ({
   onPrimary: { color: colors.action.onPrimary },
   action: { color: colors.action.primary },
   success: { color: colors.status.success },
+  warning: { color: colors.status.warning },
   error: { color: colors.status.error },
   alignLeft: { textAlign: 'left' },
   alignCenter: { textAlign: 'center' },

@@ -19,7 +19,10 @@ import type {
   VocabularyRepository,
 } from '@/domain/repositories/vocabulary-repository';
 import type { LanguageProcessor } from '@/domain/services/language-processor';
-import { readerWords } from '@/domain/use-cases/reader/selection';
+import {
+  isSingleReaderWord,
+  readerWords,
+} from '@/domain/use-cases/reader/selection';
 
 function rejected(
   code: Exclude<VocabularyError['code'], 'storage' | 'duplicateWord'>,
@@ -115,6 +118,66 @@ export function createVocabulary(
 
   return {
     ...service,
+    /** Copies an explicitly saved Reader note without replacing the word's senses or source link. */
+    async saveNotedWord(source: VocabularySource, personalNote: string) {
+      if (!isSingleReaderWord(source.text)) return rejected('invalidSelection');
+      const found = await service.find(source.text, 'word');
+      if (found.kind === 'left') return found;
+      const original = found.value;
+      if (original?.archived) return rejected('archived');
+
+      const word = original
+        ? { ...original, personalNote }
+        : { surfaceForm: source.text, type: 'word' as const, personalNote };
+      if (original && original.personalNote !== personalNote) {
+        const updated = await service.updateWord(original, word);
+        if (updated.kind === 'left') return updated;
+      }
+      let existingSense = original?.senses.find(
+        sense =>
+          processor.normalize(sense.meaning) ===
+          processor.normalize(personalNote),
+      );
+      const previousNoteSense = original?.personalNote
+        ? original.senses.find(
+            sense =>
+              processor.normalize(sense.meaning) ===
+              processor.normalize(original.personalNote),
+          )
+        : undefined;
+      if (
+        original &&
+        previousNoteSense &&
+        personalNote.trim() &&
+        !existingSense
+      ) {
+        const updatedSense = await service.saveSense(
+          previousNoteSense.id,
+          { ...previousNoteSense, meaning: personalNote },
+          previousNoteSense,
+        );
+        if (updatedSense.kind === 'left') return updatedSense;
+        existingSense = updatedSense.value;
+      }
+      return service.save({
+        source,
+        word,
+        existingId: original?.id,
+        sense: personalNote.trim()
+          ? existingSense
+            ? { kind: 'existing', id: existingSense.id }
+            : {
+                kind: 'new',
+                draft: {
+                  meaning: personalNote,
+                  definition: '',
+                  example: '',
+                  exampleTranslation: '',
+                },
+              }
+          : { kind: 'none' },
+      });
+    },
     async saveHighlightedSelection(
       source: VocabularySource,
       suggestion: {

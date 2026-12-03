@@ -17,6 +17,9 @@ end
 target 'GStudy' do
   config = use_native_modules!
 
+  # Keep the autolinked React Native wrapper and replace its pod's unavailable archive.
+  pod 'onnxruntime-c', :podspec => 'podspecs/onnxruntime-c.podspec'
+
   use_react_native!(
     :path => config[:reactNativePath],
     # An absolute path to your application root.

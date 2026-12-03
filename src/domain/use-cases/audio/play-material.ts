@@ -51,6 +51,7 @@ export async function playMaterial({
   signal,
   generateMissing,
   speed,
+  loop = false,
   stopAtGap = false,
   requireFirstSource = false,
   isPaused,
@@ -65,6 +66,7 @@ export async function playMaterial({
   signal: AbortSignal;
   generateMissing: boolean;
   speed: number | (() => number);
+  loop?: boolean | (() => boolean);
   stopAtGap?: boolean;
   requireFirstSource?: boolean;
   isPaused?: () => boolean;
@@ -73,86 +75,94 @@ export async function playMaterial({
   wait(): Promise<void>;
 }): Promise<AudioResult<{ played: number; skipped: number }>> {
   let skipped = 0;
-  const played = new Set<number>();
+  let totalPlayed = 0;
   let position: MaterialAudioPosition = { index: 0, positionMs: 0 };
   try {
-    while (position.index < sources.length) {
-      const { index, positionMs } = position;
-      const source = sources[index];
-      position = { index: index + 1, positionMs: 0 };
-      if (signal.aborted) return audioFailure('cancelled');
-      onProgress({ index, total: sources.length, source, preparing: true });
-      const cached = await audio.read(source);
-      if (signal.aborted) return audioFailure('cancelled');
-      if (cached.kind === 'left') return cached;
-      let asset = cached.value;
-      if (!asset && generateMissing) {
-        const generated = await audio.generate(source, signal, true);
+    while (!signal.aborted) {
+      let passPlayed = 0;
+      skipped = 0;
+      position = { index: 0, positionMs: 0 };
+      while (position.index < sources.length) {
+        const { index, positionMs } = position;
+        const source = sources[index];
+        position = { index: index + 1, positionMs: 0 };
         if (signal.aborted) return audioFailure('cancelled');
-        if (generated.kind === 'left') return generated;
-        asset = generated.value;
-      }
-      if (!asset) {
-        if (stopAtGap || (requireFirstSource && index === 0))
-          return audioFailure('missing');
-        skipped++;
-        continue;
-      }
-      const loaded = await player.load(session, asset.fileId);
-      if (signal.aborted) return audioFailure('cancelled');
-      if (loaded.kind === 'left') return loaded;
-      const rate = typeof speed === 'function' ? speed() : speed;
-      if (rate !== 1) {
-        const adjusted = await player.command(session, 'speed', rate);
+        onProgress({ index, total: sources.length, source, preparing: true });
+        const cached = await audio.read(source);
         if (signal.aborted) return audioFailure('cancelled');
-        if (adjusted.kind === 'left') return adjusted;
-      }
-      let current = loaded.value;
-      if (positionMs > 0) {
-        const moved = await player.command(session, 'seek', positionMs);
+        if (cached.kind === 'left') return cached;
+        let asset = cached.value;
+        if (!asset && generateMissing) {
+          const generated = await audio.generate(source, signal, true);
+          if (signal.aborted) return audioFailure('cancelled');
+          if (generated.kind === 'left') return generated;
+          asset = generated.value;
+        }
+        if (!asset) {
+          if (stopAtGap || (requireFirstSource && index === 0))
+            return audioFailure('missing');
+          skipped++;
+          continue;
+        }
+        const loaded = await player.load(session, asset.fileId);
         if (signal.aborted) return audioFailure('cancelled');
-        if (moved.kind === 'left') return moved;
-        current = moved.value;
-      }
-      if (!isPaused?.()) {
-        const started = await player.command(session, 'play');
+        if (loaded.kind === 'left') return loaded;
+        const rate = typeof speed === 'function' ? speed() : speed;
+        if (rate !== 1) {
+          const adjusted = await player.command(session, 'speed', rate);
+          if (signal.aborted) return audioFailure('cancelled');
+          if (adjusted.kind === 'left') return adjusted;
+        }
+        let current = loaded.value;
+        if (positionMs > 0) {
+          const moved = await player.command(session, 'seek', positionMs);
+          if (signal.aborted) return audioFailure('cancelled');
+          if (moved.kind === 'left') return moved;
+          current = moved.value;
+        }
+        if (!isPaused?.()) {
+          const started = await player.command(session, 'play');
+          if (signal.aborted) return audioFailure('cancelled');
+          if (started.kind === 'left') return started;
+          current = started.value;
+        }
+        function reportPlayback() {
+          onProgress({
+            index,
+            total: sources.length,
+            source,
+            preparing: false,
+            positionMs: current.positionMs,
+            durationMs: current.durationMs,
+          });
+        }
+        reportPlayback();
+        // A user pause preserves the loaded file and its native position. Other playback
+        // interruptions still leave the queue unless the native player reached the end.
+        let jump = takeSeek?.();
+        while (!jump && (current.playing || isPaused?.()) && !signal.aborted) {
+          await wait();
+          if (signal.aborted) return audioFailure('cancelled');
+          const snapshot = await player.command(session, 'snapshot');
+          if (snapshot.kind === 'left') return snapshot;
+          current = snapshot.value;
+          jump = takeSeek?.();
+          if (isPaused) reportPlayback();
+        }
         if (signal.aborted) return audioFailure('cancelled');
-        if (started.kind === 'left') return started;
-        current = started.value;
+        if (jump) {
+          position = jump;
+          continue;
+        }
+        if (current.positionMs < current.durationMs)
+          return audioFailure('cancelled');
+        totalPlayed++;
+        passPlayed++;
       }
-      function reportPlayback() {
-        onProgress({
-          index,
-          total: sources.length,
-          source,
-          preparing: false,
-          positionMs: current.positionMs,
-          durationMs: current.durationMs,
-        });
-      }
-      reportPlayback();
-      // A user pause preserves the loaded file and its native position. Other playback
-      // interruptions still leave the queue unless the native player reached the end.
-      let jump = takeSeek?.();
-      while (!jump && (current.playing || isPaused?.()) && !signal.aborted) {
-        await wait();
-        if (signal.aborted) return audioFailure('cancelled');
-        const snapshot = await player.command(session, 'snapshot');
-        if (snapshot.kind === 'left') return snapshot;
-        current = snapshot.value;
-        jump = takeSeek?.();
-        if (isPaused) reportPlayback();
-      }
-      if (signal.aborted) return audioFailure('cancelled');
-      if (jump) {
-        position = jump;
-        continue;
-      }
-      if (current.positionMs < current.durationMs)
-        return audioFailure('cancelled');
-      played.add(index);
+      const shouldLoop = typeof loop === 'function' ? loop() : loop;
+      if (!shouldLoop || passPlayed === 0 || signal.aborted) break;
     }
-    return { kind: 'right', value: { played: played.size, skipped } };
+    return { kind: 'right', value: { played: totalPlayed, skipped } };
   } catch {
     return audioFailure('unavailable');
   } finally {

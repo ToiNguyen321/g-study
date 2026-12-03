@@ -328,7 +328,7 @@ export function createSqliteVocabularyRepository(
   }
 
   return {
-    list({ archived, status, query }) {
+    list({ archived, status, query, materialId }) {
       return transact(async tx => {
         const { rows } = await tx.execute(
           `SELECT ${columns} FROM vocabulary word WHERE ${wordScope}
@@ -337,6 +337,10 @@ export function createSqliteVocabularyRepository(
              SELECT 1 FROM vocabulary_senses sense WHERE sense.owner_id = word.owner_id
               AND sense.vocabulary_id = word.id AND sense.deleted_at IS NULL
               AND instr(sense.normalized_meaning, ?) > 0
+           )) AND (? IS NULL OR EXISTS (
+             SELECT 1 FROM vocabulary_occurrences occurrence
+             WHERE occurrence.owner_id = word.owner_id AND occurrence.vocabulary_id = word.id
+              AND occurrence.material_id = ? AND occurrence.deleted_at IS NULL
            )) ORDER BY word.updated_at DESC, word.id`,
           [
             ...scopeParams,
@@ -345,6 +349,8 @@ export function createSqliteVocabularyRepository(
             status ?? null,
             query,
             query,
+            materialId ?? null,
+            materialId ?? null,
             query,
           ],
         );
@@ -396,14 +402,17 @@ export function createSqliteVocabularyRepository(
             rows: [inserted],
           } = await tx.execute(
             `INSERT INTO vocabulary
-             (owner_id, language_profile_id, surface_form, normalized_form, type, personal_note, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+             (owner_id, language_profile_id, surface_form, normalized_form, type, personal_note, lemma, phonetic, part_of_speech, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
             [
               ...scopeParams,
               word.surfaceForm,
               word.normalizedForm,
               word.type,
               word.personalNote,
+              word.lemma ?? null,
+              word.phonetic ?? null,
+              word.partOfSpeech ?? null,
               timestamp,
               timestamp,
             ],
@@ -415,7 +424,18 @@ export function createSqliteVocabularyRepository(
         }
         let senseId = sense.kind === 'existing' ? sense.id : null;
         if (sense.kind === 'new') {
-          const result = await saveSense(tx, wordId, sense.draft, timestamp);
+          const result = await saveSense(
+            tx,
+            wordId,
+            {
+              ...sense.draft,
+              // Reader-originated senses use the exact saved sentence as their example.
+              example:
+                sense.draft.example ||
+                (context?.kind === 'right' ? context.value : ''),
+            },
+            timestamp,
+          );
           if (result.kind === 'left') {
             if (!duplicate) {
               throw new Error('Initial vocabulary sense could not be created.');
@@ -498,20 +518,24 @@ export function createSqliteVocabularyRepository(
       return transact<ReaderVocabulary>(async tx => {
         const terms = (
           await tx.execute(
-            `SELECT word.normalized_form, word.status FROM vocabulary word
+            `SELECT word.id AS vocabulary_id, word.normalized_form, word.status FROM vocabulary word
            WHERE ${wordScope} AND word.archived = 0 ORDER BY word.id`,
             scopeParams,
           )
         ).rows.map(row => ({
           normalizedForm: text(row, 'normalized_form'),
+          vocabularyId: text(row, 'vocabulary_id'),
           status: wordStatus(row),
         }));
         const occurrences = (
           await tx.execute(
             `SELECT occurrence.segment_id, occurrence.start_offset, occurrence.end_offset,
-             occurrence.selected_text, word.status
+             occurrence.selected_text, word.id AS vocabulary_id, word.status, sense.meaning AS linked_meaning
            FROM vocabulary_occurrences occurrence JOIN vocabulary word
              ON word.owner_id = occurrence.owner_id AND word.id = occurrence.vocabulary_id
+           LEFT JOIN vocabulary_senses sense ON sense.owner_id = occurrence.owner_id
+             AND sense.vocabulary_id = occurrence.vocabulary_id
+             AND sense.id = occurrence.sense_id AND sense.deleted_at IS NULL
            WHERE ${wordScope} AND word.archived = 0 AND occurrence.deleted_at IS NULL
              AND occurrence.material_id = ? AND occurrence.content_version = ?
            ORDER BY occurrence.start_offset, occurrence.end_offset, occurrence.id`,
@@ -519,10 +543,12 @@ export function createSqliteVocabularyRepository(
           )
         ).rows.map(row => ({
           segmentId: text(row, 'segment_id'),
+          vocabularyId: text(row, 'vocabulary_id'),
           start: integer(row, 'start_offset'),
           end: integer(row, 'end_offset'),
           text: text(row, 'selected_text'),
           status: wordStatus(row),
+          meaning: optionalText(row, 'linked_meaning'),
         }));
         return saved({ terms, occurrences });
       });

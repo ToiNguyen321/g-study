@@ -26,6 +26,7 @@ export function useSampleAudioPlayer(
   { materialId, segmentId, contentVersion, text }: SampleAudioSource,
   cacheOnly = false,
   provider?: SampleAudioProvider,
+  autoPlay = false,
 ) {
   const { profile, languageProfile } = useLocalWorkspace();
   const { updateLanguageProfile } = useLocalWorkspaceActions();
@@ -104,11 +105,54 @@ export function useSampleAudioPlayer(
         setError({ code: 'offlineModelMissing' });
         return;
       }
-      setOfflineConfig(settings.value);
-      const result = await readSelected(source, settings.value, cacheOnly);
+      let resolvedConfig = settings.value;
+      let result = await readSelected(source, resolvedConfig, cacheOnly);
       if (signal.aborted) return;
-      if (result.kind === 'left') setError(result.error);
-      else setAsset(result.value);
+      // When no explicit provider is locked in the session, fall back from an uncached
+      // KittenTTS configuration to an existing cached Gemini clip before asking to generate.
+      if (
+        provider === undefined &&
+        resolvedConfig !== null &&
+        result.kind === 'right' &&
+        result.value === null
+      ) {
+        const geminiCached = await readSelected(source, null, cacheOnly);
+        if (signal.aborted) return;
+        if (geminiCached.kind === 'right' && geminiCached.value !== null) {
+          resolvedConfig = null;
+          result = geminiCached;
+        }
+      }
+      setOfflineConfig(resolvedConfig);
+      if (result.kind === 'left') {
+        setError(result.error);
+        return;
+      }
+      setAsset(result.value);
+      if (autoPlay && result.value !== null) {
+        current.pending = true;
+        current.action++;
+        try {
+          const loaded = await player.load(current.id, result.value.fileId);
+          if (signal.aborted) return;
+          if (loaded.kind === 'left') {
+            if (loaded.error.code === 'missing') setAsset(null);
+            if (loaded.error.code !== 'cancelled') setError(loaded.error);
+            return;
+          }
+          setState(loaded.value);
+          const started = await player.command(current.id, 'play');
+          if (signal.aborted) return;
+          if (started.kind === 'left') {
+            setState(null);
+            if (started.error.code !== 'cancelled') setError(started.error);
+          } else {
+            setState(started.value);
+          }
+        } finally {
+          current.pending = false;
+        }
+      }
     }
     read();
     return () => {
@@ -128,6 +172,7 @@ export function useSampleAudioPlayer(
     cacheOnly,
     offlineSettings,
     provider,
+    autoPlay,
   ]);
 
   const playing = state?.playing === true;

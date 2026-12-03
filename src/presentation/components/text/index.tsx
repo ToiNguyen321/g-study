@@ -17,6 +17,7 @@ type Tone =
   | 'onSelected'
   | 'action'
   | 'success'
+  | 'warning'
   | 'error';
 
 type TextAlign = 'left' | 'center' | 'right';

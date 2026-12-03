@@ -145,7 +145,9 @@ test('mở Reader từ preview, chọn từ thứ hai và giữ tiến độ khi
 
   await press(findNative(root, 'reader.header.back')[0]);
   const open = findByRole(root, 'button').find(
-    node => node.props.accessibilityLabel === translate('library.read'),
+    node =>
+      typeof node.props.accessibilityLabel === 'string' &&
+      node.props.accessibilityLabel.includes(translate('library.read')),
   );
   if (!open) {
     throw new Error('Expected Reader action.');

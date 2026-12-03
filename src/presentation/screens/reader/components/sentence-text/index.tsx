@@ -24,7 +24,12 @@ export function SentenceText({
   lineSpacing: ReadingLineSpacing;
 }) {
   const runs = textRuns(text, annotations, marks);
-  const notes = annotations.filter(item => item.note);
+  const notes = [
+    ...annotations.filter(item => item.note),
+    ...marks.flatMap(({ start, end, meaning }) =>
+      meaning ? [{ start, end, note: meaning }] : [],
+    ),
+  ];
   const readingStyle = styles.reading(fontSize, lineSpacing);
   function renderRuns(items: typeof runs) {
     return items.map(run => (

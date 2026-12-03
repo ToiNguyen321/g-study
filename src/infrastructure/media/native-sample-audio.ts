@@ -1,4 +1,7 @@
-import { audioFailure } from '@/domain/entities/audio/sample-audio';
+import {
+  audioFailure,
+  normalizePlaybackSpeed,
+} from '@/domain/entities/audio/sample-audio';
 import type { PlayerSnapshot } from '@/domain/entities/audio/sample-audio';
 import type {
   SampleAudioFiles,
@@ -20,14 +23,17 @@ function code(error: unknown) {
 function snapshot(value: unknown): value is PlayerSnapshot {
   if (!value || typeof value !== 'object') return false;
   const item = value as Partial<PlayerSnapshot>;
+  const speed =
+    typeof item.speed === 'number' ? normalizePlaybackSpeed(item.speed) : null;
+  if (speed === null) return false;
+  item.speed = speed;
   return (
     Number.isSafeInteger(item.durationMs) &&
     (item.durationMs ?? 0) > 0 &&
     Number.isSafeInteger(item.positionMs) &&
     (item.positionMs ?? -1) >= 0 &&
     typeof item.playing === 'boolean' &&
-    typeof item.looping === 'boolean' &&
-    (item.speed === 0.75 || item.speed === 1 || item.speed === 1.25)
+    typeof item.looping === 'boolean'
   );
 }
 

@@ -1,6 +1,7 @@
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core';
 import {
   faArrowDown,
+  faBackwardStep,
   faBoxArchive,
   faBookOpen,
   faChartColumn,
@@ -27,6 +28,7 @@ import {
   faPenToSquare,
   faPlay,
   faPlus,
+  faRepeat,
   faRotate,
   faTextHeight,
   faStop,
@@ -72,7 +74,9 @@ const iconDefinitions = {
   play: faPlay,
   practice: faHeadphones,
   progress: faChartColumn,
+  repeat: faRepeat,
   restore: faClockRotateLeft,
+  rewind: faBackwardStep,
   rotate: faRotate,
   search: faMagnifyingGlass,
   settings: faGear,

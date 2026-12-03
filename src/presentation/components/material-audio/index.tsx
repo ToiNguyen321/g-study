@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { View } from 'react-native';
+import type { ReactNode } from 'react';
+import { Pressable, View } from 'react-native';
 
+import { formatPlaybackSpeed } from '@/domain/entities/audio/sample-audio';
 import type { OfflineConfig } from '@/domain/entities/audio/offline-tts';
 import { translate } from '@/locales/i18n';
 import { Block } from '@/presentation/components/block';
@@ -9,6 +11,7 @@ import { Card } from '@/presentation/components/card';
 import { Icon } from '@/presentation/components/icon';
 import { IconButton } from '@/presentation/components/icon-button';
 import { useOverlays } from '@/presentation/components/overlay-host/hook';
+import { PlaybackSpeedPicker } from '@/presentation/components/playback-speed-picker';
 import { Text } from '@/presentation/components/text';
 import { offlineTtsErrorKey } from '@/presentation/utils/offline-tts-error';
 
@@ -18,8 +21,6 @@ import { PlaybackTimeline } from './playback-timeline';
 import { SentencePicker } from './sentence-picker';
 import { styles } from './styles';
 
-const speeds = [0.75, 1, 1.25] as const;
-
 /** Displays the current sentence or Gemini section and exposes exact sentence entry points. */
 export function MaterialAudio({
   document,
@@ -28,6 +29,8 @@ export function MaterialAudio({
   selectedSegmentId,
   onPlaybackSegment,
   onPrepareOffline,
+  embedded = false,
+  headerActions,
 }: {
   document: MaterialAudioDocument;
   onClose?: () => void;
@@ -35,6 +38,8 @@ export function MaterialAudio({
   selectedSegmentId?: string | null;
   onPlaybackSegment?: (segmentId: string) => void;
   onPrepareOffline?: () => void;
+  embedded?: boolean;
+  headerActions?: ReactNode;
 }) {
   const model = useMaterialAudio(document, offlineConfig);
   const { showPopup } = useOverlays();
@@ -64,8 +69,8 @@ export function MaterialAudio({
   const resumeNumber = segmentNumber(model.quotaResumeSegmentId);
   const head = segmentNumber(source?.segmentId);
   const tail = segmentNumber(source?.article?.lastSegmentId);
-  const elapsed = timeline?.elapsedMs ?? progress?.positionMs;
-  const duration = timeline?.totalMs ?? progress?.durationMs;
+  const elapsed = timeline?.elapsedMs ?? model.lastPlayed?.positionMs;
+  const duration = timeline?.totalMs ?? model.lastPlayed?.durationMs;
 
   function showSentencePicker() {
     showPopup(
@@ -83,33 +88,27 @@ export function MaterialAudio({
     );
   }
 
-  function showSpeedOptions() {
+  function showSpeedPicker() {
     showPopup(
-      ({ dismiss }) => (
-        <View style={styles.actions}>
-          {speeds.map(value => (
-            <Button
-              key={value}
-              text={`${value}×`}
-              selected={model.speed === value}
-              variant={model.speed === value ? 'secondary' : 'outline'}
-              onPress={() => {
-                dismiss();
-                model.setSpeed(value);
-              }}
-            />
-          ))}
-        </View>
+      () => (
+        <PlaybackSpeedPicker
+          initialSpeed={model.speed}
+          onChange={model.setSpeed}
+        />
       ),
       { titleKey: 'sampleAudio.speed' },
     );
   }
 
+  const Panel = embedded ? View : Card;
   return (
-    <Card testID="reader.audio.material.panel">
+    <Panel
+      testID="reader.audio.material.panel"
+      {...(embedded ? { style: styles.embedded } : {})}
+    >
       <Block gap="sm">
         <View style={styles.header}>
-          <Block gap="xs">
+          <View style={styles.headerTitle}>
             <Text t18n="reader.audio.material.title" variant="label" />
             <Text
               t18n={
@@ -120,15 +119,18 @@ export function MaterialAudio({
               variant="caption"
               tone="secondary"
             />
-          </Block>
-          {onClose && (
-            <IconButton
-              icon="close"
-              labelKey="common.dismiss"
-              onPress={onClose}
-              testID="reader.audio.material.close"
-            />
-          )}
+          </View>
+          <View style={styles.actions}>
+            {headerActions}
+            {onClose && (
+              <IconButton
+                icon="close"
+                labelKey="common.dismiss"
+                onPress={onClose}
+                testID="reader.audio.material.close"
+              />
+            )}
+          </View>
         </View>
         {model.playingTrial && (
           <Text
@@ -138,13 +140,14 @@ export function MaterialAudio({
           />
         )}
         {progress && source && (
-          <View style={styles.nowPlaying}>
+          <View style={embedded ? undefined : styles.nowPlaying}>
             <Block gap="xs">
               <Text
                 variant="caption"
                 tone="action"
                 accessibilityLiveRegion="polite"
                 testID="reader.audio.material.progress"
+                numberOfLines={embedded ? 1 : undefined}
               >
                 {`${translate(
                   progress.preparing
@@ -154,52 +157,119 @@ export function MaterialAudio({
                   tail > head ? `–${tail}` : ''
                 }/${document.segments.length}`}
               </Text>
-              <Text
-                variant="bodySmall"
-                tone="secondary"
-                numberOfLines={2}
-                testID={
-                  offlineConfig
-                    ? 'offlineTts.playback.sentence'
-                    : 'reader.audio.material.section'
-                }
-              >
-                {source.text}
-              </Text>
+              {!embedded && (
+                <Text
+                  variant="bodySmall"
+                  tone="secondary"
+                  numberOfLines={2}
+                  testID={
+                    offlineConfig
+                      ? 'offlineTts.playback.sentence'
+                      : 'reader.audio.material.section'
+                  }
+                >
+                  {source.text}
+                </Text>
+              )}
             </Block>
           </View>
         )}
-        {playingSection && elapsed !== undefined && duration !== undefined && (
+        {busy && (
           <PlaybackTimeline
-            elapsed={elapsed}
+            elapsed={elapsed ?? 0}
             duration={duration}
+            disabled={!playingSection || !duration}
             onSeek={model.seekElapsed}
           />
         )}
         {busy && (
           <View style={styles.transport}>
-            <IconButton
-              icon="rotate"
-              labelKey="reader.audio.material.rewind"
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={translate('reader.audio.material.loop')}
+              accessibilityState={{ selected: model.loop }}
+              onPress={model.toggleLoop}
+              style={({ pressed }) => [
+                styles.secondaryControl(model.loop, false),
+                !model.loop && pressed && styles.secondaryPressed,
+              ]}
+              testID="reader.audio.material.loop"
+            >
+              <Icon
+                name="repeat"
+                size="sm"
+                tone={model.loop ? 'onSelected' : 'secondary'}
+              />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={translate('reader.audio.material.rewind')}
+              accessibilityState={{ disabled: !playingSection }}
               disabled={!playingSection}
               onPress={model.rewindSection}
-            />
-            <Button
-              iconOnly
-              icon={
-                <Icon name={model.paused ? 'play' : 'pause'} tone="onPrimary" />
-              }
-              t18n={model.paused ? 'sampleAudio.play' : 'sampleAudio.pause'}
+              style={({ pressed }) => [
+                styles.secondaryControl(false, !playingSection),
+                playingSection && pressed && styles.secondaryPressed,
+              ]}
+            >
+              <Icon
+                name="rewind"
+                size="sm"
+                tone={playingSection ? 'secondary' : 'muted'}
+              />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={translate(
+                model.paused ? 'sampleAudio.play' : 'sampleAudio.pause',
+              )}
+              accessibilityState={{ disabled: !playingSection }}
               disabled={!playingSection}
               onPress={model.togglePause}
+              style={({ pressed }) => [
+                styles.playButton(!playingSection),
+                playingSection && pressed && styles.playButtonPressed,
+              ]}
               testID="reader.audio.material.playPause"
-            />
-            <IconButton
-              icon="stop"
-              labelKey="reader.audio.material.stop"
+            >
+              <Icon
+                name={model.paused ? 'play' : 'pause'}
+                size="md"
+                tone={playingSection ? 'onPrimary' : 'muted'}
+              />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={translate('reader.audio.material.stop')}
               onPress={model.stop}
+              style={({ pressed }) => [
+                styles.secondaryControl(false, false),
+                pressed && styles.secondaryPressed,
+              ]}
               testID="reader.audio.material.stop"
-            />
+            >
+              <Icon name="stop" size="sm" tone="secondary" />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${translate(
+                'sampleAudio.speed',
+              )} ${formatPlaybackSpeed(model.speed)}`}
+              accessibilityState={{ selected: model.speed !== 1 }}
+              onPress={showSpeedPicker}
+              style={({ pressed }) => [
+                styles.secondaryControl(model.speed !== 1, false),
+                model.speed === 1 && pressed && styles.secondaryPressed,
+              ]}
+              testID="reader.audio.material.speed"
+            >
+              <Text
+                variant="label"
+                tone={model.speed !== 1 ? 'onSelected' : 'secondary'}
+              >
+                {formatPlaybackSpeed(model.speed)}
+              </Text>
+            </Pressable>
           </View>
         )}
         {complete && (
@@ -233,25 +303,85 @@ export function MaterialAudio({
           />
         )}
         <View style={styles.actions}>
-          <Button
-            t18n="reader.audio.material.jump"
-            variant="outline"
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={translate('reader.audio.material.jump')}
             onPress={showSentencePicker}
+            style={({ pressed }) => [
+              styles.pillChip,
+              pressed && styles.secondaryPressed,
+            ]}
             testID="reader.audio.material.jump"
-          />
+          >
+            <Text variant="label" tone="action">
+              {translate('reader.audio.material.jump')}
+            </Text>
+          </Pressable>
           {selectedSegmentId && (
-            <Button
-              t18n="reader.audio.material.fromCurrent"
-              variant="ghost"
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={translate(
+                'reader.audio.material.fromCurrent',
+              )}
               onPress={() => model.jumpToSentence(selectedSegmentId)}
+              style={({ pressed }) => [
+                styles.pillChip,
+                pressed && styles.secondaryPressed,
+              ]}
               testID="reader.audio.material.jumpCurrent"
-            />
+            >
+              <Text variant="label" tone="secondary">
+                {translate('reader.audio.material.fromCurrent')}
+              </Text>
+            </Pressable>
           )}
-          <Button
-            text={`${translate('sampleAudio.speed')} · ${model.speed}×`}
-            variant="ghost"
-            onPress={showSpeedOptions}
-          />
+          {!busy && (
+            <>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${translate(
+                  'sampleAudio.speed',
+                )} ${formatPlaybackSpeed(model.speed)}`}
+                accessibilityState={{ selected: model.speed !== 1 }}
+                onPress={showSpeedPicker}
+                style={({ pressed }) => [
+                  styles.secondaryControl(model.speed !== 1, false),
+                  model.speed === 1 && pressed && styles.secondaryPressed,
+                ]}
+                testID="reader.audio.material.speed"
+              >
+                <Text
+                  variant="label"
+                  tone={model.speed !== 1 ? 'onSelected' : 'secondary'}
+                >
+                  {formatPlaybackSpeed(model.speed)}
+                </Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={translate('reader.audio.material.loop')}
+                accessibilityState={{ selected: model.loop }}
+                onPress={model.toggleLoop}
+                style={({ pressed }) => [
+                  styles.secondaryControl(model.loop, false),
+                  !model.loop && pressed && styles.secondaryPressed,
+                ]}
+                testID="reader.audio.material.loop"
+              >
+                <Icon
+                  name="repeat"
+                  size="xs"
+                  tone={model.loop ? 'onSelected' : 'secondary'}
+                />
+                <Text
+                  variant="label"
+                  tone={model.loop ? 'onSelected' : 'secondary'}
+                >
+                  {translate('reader.audio.material.loop')}
+                </Text>
+              </Pressable>
+            </>
+          )}
         </View>
         {!busy && (
           <Block gap="xs">
@@ -333,6 +463,6 @@ export function MaterialAudio({
           </Block>
         )}
       </Block>
-    </Card>
+    </Panel>
   );
 }

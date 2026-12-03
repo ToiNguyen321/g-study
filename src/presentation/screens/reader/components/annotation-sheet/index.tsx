@@ -90,6 +90,8 @@ export function AnnotationSheet(props: AnnotationSheetProps) {
           {model.words.length > 0 && model.mode !== 'whole' && (
             <FlatList
               horizontal
+              contentContainerStyle={styles.wordListContent}
+              automaticallyAdjustsScrollIndicatorInsets={false}
               data={model.words}
               extraData={[model.selection, model.selectedWords, busy]}
               keyboardShouldPersistTaps="handled"
@@ -248,6 +250,26 @@ export function AnnotationSheet(props: AnnotationSheetProps) {
         renderInput={inputProps => <BottomSheetTextInput {...inputProps} />}
         testID="reader.annotation.note"
       />
+      {model.canSaveWordNote && (
+        <Pressable
+          accessibilityRole="checkbox"
+          accessibilityLabel={translate('reader.annotation.saveWordNote')}
+          accessibilityState={{ checked: model.saveWordNote, disabled: busy }}
+          disabled={busy}
+          onPress={() => model.setSaveWordNote(checked => !checked)}
+          style={styles.noteOption}
+          testID="reader.annotation.saveWordNote"
+        >
+          <View style={styles.noteCheckbox(model.saveWordNote)}>
+            {model.saveWordNote && (
+              <Icon name="check" size="xs" tone="action" />
+            )}
+          </View>
+          <View style={styles.noteOptionLabel}>
+            <Text t18n="reader.annotation.saveWordNote" />
+          </View>
+        </Pressable>
+      )}
       {model.error && model.error.code !== 'noteRequired' && (
         <Text
           t18n={readerErrorKey(model.error)}

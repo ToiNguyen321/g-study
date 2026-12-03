@@ -124,14 +124,31 @@ test('Reader chỉ tạo audio khi yêu cầu, phát cache và dừng khi đổi
   expect(mockRequest).not.toHaveBeenCalled();
   await click(root, 'sampleAudio.generate');
   expect(mockRequest).toHaveBeenCalledTimes(1);
+  expect(findNative(root, 'sampleAudio.elapsed')[0].props.children).toBe(
+    '0:00',
+  );
   expect(findNative(root, 'sampleAudio.duration')[0].props.children).toBe(
-    '0:00 / 0:01',
+    '0:01',
   );
 
   await click(root, 'sampleAudio.playPause');
   expect(mockPlayer.playing).toBe(true);
-  await click(root, 'sampleAudio.speed.0.75');
-  expect(mockPlayer.speed).toBe(0.75);
+  await act(async () => {
+    findNative(root, 'sampleAudio.timeline')[0].props.onAccessibilityAction({
+      nativeEvent: { actionName: 'increment' },
+    });
+  });
+  expect(mockPlayer.positionMs).toBe(1000);
+  await click(root, 'sampleAudio.speed');
+  await click(root, 'playbackSpeed.decrease');
+  expect(mockPlayer.speed).toBe(0.95);
+  await click(root, 'playbackSpeed.preset.0.85');
+  expect(mockPlayer.speed).toBe(0.85);
+  await click(root, 'playbackSpeed.increase');
+  expect(mockPlayer.speed).toBe(0.9);
+  await click(root, 'playbackSpeed.preset.1');
+  expect(mockPlayer.speed).toBe(1);
+  await click(root, 'app.popup.dismiss');
   await click(root, 'sampleAudio.loop');
   expect(mockPlayer.looping).toBe(true);
   await click(root, 'sampleAudio.playPause');

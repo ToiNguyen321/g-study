@@ -136,7 +136,7 @@ export function createLocalApp(
           database,
           scope,
           now,
-          async (transaction, annotation, suggestion, explanationLanguage) => {
+          async (transaction, annotation, options, explanationLanguage) => {
             const vocabulary = createVocabulary(
               createSqliteVocabularyRepository(
                 {
@@ -150,11 +150,17 @@ export function createLocalApp(
               ),
               englishLanguageProcessor,
             );
-            const saved = await vocabulary.saveHighlightedSelection(
-              annotation,
-              suggestion,
-              explanationLanguage,
-            );
+            const saved =
+              'saveWordNote' in options
+                ? await vocabulary.saveNotedWord(
+                    annotation,
+                    annotation.note ?? '',
+                  )
+                : await vocabulary.saveHighlightedSelection(
+                    annotation,
+                    options,
+                    explanationLanguage,
+                  );
             if (saved.kind === 'left') throw saved.error;
           },
         ),

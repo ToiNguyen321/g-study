@@ -71,18 +71,33 @@ export function useVocabularyEditor({
     AiOutputs['explainVocabulary'] | null
   >(null);
   const [appliedSuggestion, setAppliedSuggestion] = useState(false);
-  const [word, setWord] = useState(() => initialWord(mode));
-  const [sense, setSense] = useState<SenseDraft>(() =>
+  const [baselineWord] = useState(() => initialWord(mode));
+  const [baselineSense] = useState<SenseDraft>(() =>
     mode.kind === 'sense' && mode.original ? mode.original : emptySense,
   );
+  const [word, setWord] = useState(baselineWord);
+  const [sense, setSense] = useState<SenseDraft>(baselineSense);
   const [duplicate, setDuplicate] = useState<Duplicate | null>(null);
   const [choice, setChoice] = useState<EditorChoice | null>(null);
-  const [dirty, setDirty] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [error, setError] = useState<VocabularyError | null>(null);
   const [saving, setSaving] = useState(false);
   const pending = useRef(false);
   const { surfaceForm, type } = word;
+
+  // Compare against the initial snapshot so no-op inputs, re-selected chips, or cleared text do not prompt.
+  const dirty =
+    word.surfaceForm !== baselineWord.surfaceForm ||
+    word.type !== baselineWord.type ||
+    word.personalNote !== baselineWord.personalNote ||
+    (word.lemma ?? '') !== (baselineWord.lemma ?? '') ||
+    (word.phonetic ?? '') !== (baselineWord.phonetic ?? '') ||
+    (word.partOfSpeech ?? '') !== (baselineWord.partOfSpeech ?? '') ||
+    sense.meaning !== baselineSense.meaning ||
+    sense.definition !== baselineSense.definition ||
+    sense.example !== baselineSense.example ||
+    sense.exampleTranslation !== baselineSense.exampleTranslation ||
+    choice !== null;
 
   useEffect(() => {
     if (mode.kind !== 'create' || !surfaceForm.trim()) {
@@ -120,7 +135,7 @@ export function useVocabularyEditor({
       : null;
 
   function changeWord<T extends keyof WordDraft>(key: T, value: WordDraft[T]) {
-    setDirty(true);
+    if ((word[key] ?? '') === (value ?? '')) return;
     setError(null);
     if (key === 'surfaceForm' || key === 'type') {
       setChoice(null);
@@ -132,7 +147,7 @@ export function useVocabularyEditor({
   }
 
   function changeSense(key: keyof SenseDraft, value: string) {
-    setDirty(true);
+    if (sense[key] === value) return;
     setError(null);
     setSense(current => ({ ...current, [key]: value }));
   }
@@ -229,7 +244,6 @@ export function useVocabularyEditor({
         partOfSpeech: suggestion.partOfSpeech ?? current.partOfSpeech,
       }));
     }
-    setDirty(true);
     setError(null);
     setAppliedSuggestion(true);
     setSuggestion(null);
@@ -256,7 +270,6 @@ export function useVocabularyEditor({
     save,
     choose(value: EditorChoice) {
       setChoice(value);
-      setDirty(true);
       setError(null);
     },
   };

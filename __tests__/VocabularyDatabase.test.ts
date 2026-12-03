@@ -338,7 +338,7 @@ test('nhận diện từ và cụm nguyên vẹn ở bài khác và ưu tiên of
       await vocabulary.save({
         word,
         existingId: id,
-        sense: none,
+        sense: { kind: 'new', draft: meaning },
         source: {
           materialId: material.id,
           contentVersion: 1,
@@ -353,6 +353,10 @@ test('nhận diện từ và cụm nguyên vẹn ở bài khác và ưu tiên of
     expect(withOccurrence.map(item => [item.text, item.status])).toEqual([
       ['Café', 'learning'],
       ['CAFE\u0301', 'learning'],
+    ]);
+    expect(withOccurrence.map(item => item.meaning)).toEqual([
+      undefined,
+      meaning.meaning,
     ]);
   } finally {
     close();

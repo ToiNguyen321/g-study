@@ -25,7 +25,7 @@ export function ReaderArticleAudio({ provider, ...props }: Props) {
   return provider === 'kitten' ? (
     <KittenArticleAudio {...props} />
   ) : (
-    <MaterialAudio {...props} />
+    <MaterialAudio {...props} embedded />
   );
 }
 
@@ -52,6 +52,7 @@ function KittenArticleAudio(props: Omit<Props, 'provider'>) {
       <MaterialAudio
         key={`${config.model}:${config.voice}`}
         {...props}
+        embedded
         offlineConfig={config}
       />
     );
@@ -88,6 +89,7 @@ function KittenArticleAudio(props: Omit<Props, 'provider'>) {
             onPress={props.onClose}
           />
         )}
+        {props.headerActions}
       </Block>
     </Card>
   );

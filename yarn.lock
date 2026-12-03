@@ -2944,7 +2944,7 @@ __metadata:
     "@types/react-test-renderer": "npm:^19.1.0"
     eslint: "npm:^8.19.0"
     jest: "npm:^29.6.3"
-    onnxruntime-react-native: "npm:1.24.3"
+    onnxruntime-react-native: "patch:onnxruntime-react-native@npm%3A1.24.3#~/.yarn/patches/onnxruntime-react-native-npm-1.24.3-ac3e341e40.patch"
     prettier: "npm:2.8.8"
     react: "npm:19.3.0"
     react-native: "npm:0.88.1"
@@ -7255,7 +7255,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"onnxruntime-react-native@npm:1.24.3, onnxruntime-react-native@npm:^1.24.3":
+"onnxruntime-react-native@npm:1.24.3":
   version: 1.24.3
   resolution: "onnxruntime-react-native@npm:1.24.3"
   dependencies:
@@ -7264,6 +7264,18 @@ __metadata:
     react: "*"
     react-native: "*"
   checksum: 10c0/980f376ec3996385de45e194fee1dc8ab885b70fe5c90ac25ad19f52d0fe27c465d0e68db1024fefe5e36346eebe8d462d468df5d8f642a0c26cb92ff6373640
+  languageName: node
+  linkType: hard
+
+"onnxruntime-react-native@patch:onnxruntime-react-native@npm%3A1.24.3#~/.yarn/patches/onnxruntime-react-native-npm-1.24.3-ac3e341e40.patch":
+  version: 1.24.3
+  resolution: "onnxruntime-react-native@patch:onnxruntime-react-native@npm%3A1.24.3#~/.yarn/patches/onnxruntime-react-native-npm-1.24.3-ac3e341e40.patch::version=1.24.3&hash=0909fc"
+  dependencies:
+    onnxruntime-common: "npm:1.24.3"
+  peerDependencies:
+    react: "*"
+    react-native: "*"
+  checksum: 10c0/e72975ed4fa1ff20d63a79df689bbada7f081763b989937712059d06ca1573f67d05028c56782dc1f70ee7b05da517d372b448fd45076b4e5efbaa560d04d002
   languageName: node
   linkType: hard
 

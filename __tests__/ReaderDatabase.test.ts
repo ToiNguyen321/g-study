@@ -52,6 +52,71 @@ test('lấy đúng lần xuất hiện thứ hai, giữ Unicode và từ chối 
   expect(isExactSelection(source, { ...last, text: 'wrong' })).toBe(false);
 });
 
+test('lưu ghi chú từ giữ nghĩa đã liên kết và rollback khi từ đang lưu trữ', async () => {
+  const { database, close } = openTestDatabase();
+  try {
+    const { app, scope, reader, library } = await start(database);
+    const vocabulary = app.vocabulary(scope, 'vi');
+    const material = value(
+      await library.save(
+        { title: 'Word note', sourceText: 'Echo.', tags: [] },
+        null,
+      ),
+    );
+    const [segment] = value(await reader.read(material.id)).segments;
+    const source = {
+      materialId: material.id,
+      contentVersion: material.contentVersion,
+      segmentId: segment.id,
+      ...readerWords(segment.text)[0],
+    };
+    const id = value(
+      await vocabulary.save({
+        word: { surfaceForm: 'Echo', type: 'word', personalNote: '' },
+        sense: {
+          kind: 'new',
+          draft: {
+            meaning: 'tiếng vang',
+            definition: '',
+            example: '',
+            exampleTranslation: '',
+          },
+        },
+        source,
+      }),
+    );
+    const existing = value(await vocabulary.get(id));
+    const selected = { saveWordNote: true } as const;
+    const note = value(
+      await reader.addAnnotation(
+        { ...source, kind: 'note', note: 'First note' },
+        selected,
+      ),
+    );
+    const saved = value(await vocabulary.get(id));
+    expect(saved.personalNote).toBe('First note');
+    expect(saved.senses).toEqual(existing.senses);
+    expect(saved.occurrences).toEqual(existing.occurrences);
+
+    value(await vocabulary.setArchived(saved, true));
+    expect(
+      await reader.updateAnnotation(
+        note,
+        'Should not be saved',
+        undefined,
+        selected,
+      ),
+    ).toMatchObject({
+      kind: 'left',
+      error: { code: 'vocabularyArchived' },
+    });
+    expect(value(await reader.read(material.id)).annotations).toEqual([note]);
+    expect(value(await vocabulary.get(id)).personalNote).toBe('First note');
+  } finally {
+    close();
+  }
+});
+
 test('tô màu liên kết Flashcard theo bài, lưu từ chưa có nghĩa và áp dụng tùy chọn ngay', async () => {
   const { database, close } = openTestDatabase();
   try {

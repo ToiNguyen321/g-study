@@ -8,9 +8,19 @@ import type { OfflineSpeechProvider } from '@/domain/services/offline-tts-ports'
 
 type QueuedOperation = () => Promise<void>;
 const success = <T>(value: T) => ({ kind: 'right', value } as const);
+const nativeModules = {
+  loadSdk: (): Promise<typeof import('@kittentts/react-native')> =>
+    import('@kittentts/react-native'),
+  loadFileSystem: () => import('react-native-fs'),
+};
 
-/** Serializes engine access and retains the installed model until a replacement loads. */
-export function createKittenSpeechProvider(): OfflineSpeechProvider {
+/**
+ * Serializes engine access and retains the installed model until a replacement loads.
+ * Native modules load on demand. Tests can supply loaders for the SDK and file system.
+ */
+export function createKittenSpeechProvider(
+  modules = nativeModules,
+): OfflineSpeechProvider {
   let engine: { model: OfflineModelId; value: KittenTTS } | undefined;
   let running = false;
   const interactive: QueuedOperation[] = [];
@@ -52,8 +62,8 @@ export function createKittenSpeechProvider(): OfflineSpeechProvider {
     location: 'installed' | 'previous' | 'staging' | 'legacy',
   ) {
     const [sdk, fs] = await Promise.all([
-      import('@kittentts/react-native'),
-      import('react-native-fs'),
+      modules.loadSdk(),
+      modules.loadFileSystem(),
     ]);
     const model = sdk.KittenModel[id];
     const root = `${fs.DocumentDirectoryPath}/KittenTTS`;
@@ -195,7 +205,8 @@ export function createKittenSpeechProvider(): OfflineSpeechProvider {
           const legacy = await sdkFiles(id, 'legacy');
           const destination = installed.config.storageDirectory;
           const recovery = previous.config.storageDirectory;
-          if (current.location === 'installed') {
+          // An empty cache also resolves to the installed path on first use.
+          if (current.location === 'installed' && current.ready) {
             await removeDirectory(fs, recovery);
             await fs.moveFile(destination, recovery);
           } else {
@@ -207,7 +218,10 @@ export function createKittenSpeechProvider(): OfflineSpeechProvider {
           // Reclaim replaced files after promotion. Removal or the next repair can retry cleanup.
           await Promise.allSettled([
             removeDirectory(fs, recovery),
-            sdk.KittenTTS.clearModelCache(legacy.config),
+            // First install has no legacy directory for the SDK to clean up.
+            fs.exists(legacy.cache.directory).then(exists => {
+              if (exists) return sdk.KittenTTS.clearModelCache(legacy.config);
+            }),
           ]);
           return success(undefined);
         } catch {
@@ -241,7 +255,7 @@ export function createKittenSpeechProvider(): OfflineSpeechProvider {
         const ready = await open(config.model);
         if (ready.kind === 'left') return ready;
         if (signal.aborted) return audioFailure('cancelled');
-        const { KittenVoice } = await import('@kittentts/react-native');
+        const { KittenVoice } = await modules.loadSdk();
         try {
           const result = await ready.value.generate(
             text,
@@ -258,7 +272,7 @@ export function createKittenSpeechProvider(): OfflineSpeechProvider {
     },
     async hasAudioSpace(bytes) {
       try {
-        const { getFSInfo } = await import('react-native-fs');
+        const { getFSInfo } = await modules.loadFileSystem();
         const { freeSpace } = await getFSInfo();
         return success(freeSpace >= bytes);
       } catch {

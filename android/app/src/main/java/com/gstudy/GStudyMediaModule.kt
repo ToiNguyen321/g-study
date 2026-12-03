@@ -225,9 +225,10 @@ class GStudyMediaModule(private val context: ReactApplicationContext) :
             ended = position == current.duration
           }
           "speed" -> {
-            require(value == 0.75 || value == 1.0 || value == 1.25)
-            if (current.isPlaying) current.playbackParams = current.playbackParams.setSpeed(value.toFloat())
-            speed = value.toFloat()
+            require(value in 0.849..1.251)
+            val snapped = (Math.round(value * 20.0) / 20.0).toFloat()
+            if (current.isPlaying) current.playbackParams = current.playbackParams.setSpeed(snapped)
+            speed = snapped
           }
           "loop" -> current.isLooping = value == 1.0
           "snapshot" -> Unit
@@ -254,7 +255,7 @@ class GStudyMediaModule(private val context: ReactApplicationContext) :
   private fun snapshot(current: MediaPlayer): String =
     JSONObject().put("durationMs", current.duration)
       .put("positionMs", if (ended) current.duration else pendingSeek ?: current.currentPosition)
-      .put("playing", current.isPlaying).put("speed", speed.toDouble())
+      .put("playing", current.isPlaying).put("speed", Math.round(speed.toDouble() * 20.0) / 20.0)
       .put("looping", current.isLooping).toString()
 
   @Suppress("DEPRECATION")

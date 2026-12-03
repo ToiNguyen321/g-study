@@ -23,7 +23,7 @@ import type {
   ReaderSegment,
 } from '@/domain/entities/reader/reader';
 import type {
-  HighlightedVocabularySuggestion,
+  AnnotationVocabularyOptions,
   ReaderRepository,
   ReaderResult,
 } from '@/domain/repositories/reader-repository';
@@ -36,10 +36,10 @@ export function createSqliteReaderRepository(
   database: SqliteDatabase,
   scope: MaterialScope,
   now: () => Date,
-  saveHighlightedVocabulary?: (
+  saveVocabulary?: (
     transaction: SqliteExecutor,
     annotation: Annotation,
-    suggestion: HighlightedVocabularySuggestion,
+    options: AnnotationVocabularyOptions,
     explanationLanguage: string,
   ) => Promise<void>,
 ): ReaderRepository {
@@ -56,7 +56,59 @@ export function createSqliteReaderRepository(
       }
       return result;
     } catch (cause) {
+      if (
+        cause &&
+        typeof cause === 'object' &&
+        'code' in cause &&
+        cause.code === 'archived'
+      ) {
+        return { kind: 'left', error: { code: 'vocabularyArchived' } };
+      }
       return { kind: 'left', error: { code: 'storage', cause } };
+    }
+  }
+
+  async function saveAnnotationVocabulary(
+    transaction: SqliteExecutor,
+    annotation: Annotation,
+    options?: AnnotationVocabularyOptions,
+  ) {
+    if (!options) return;
+    const saveNote = 'saveWordNote' in options;
+    if (saveNote ? !annotation.note : annotation.kind !== 'highlight') return;
+    if (!saveVocabulary) {
+      if (saveNote) throw new Error('Vocabulary storage is unavailable.');
+      return;
+    }
+
+    const {
+      rows: [settings],
+    } = await transaction.execute(
+      `SELECT settings.auto_save_highlighted_vocabulary, profile.explanation_language
+       FROM app_settings settings
+       JOIN language_profiles profile ON profile.owner_id = settings.owner_id
+       WHERE settings.owner_id = ? AND settings.singleton = 1 AND profile.id = ?
+         AND settings.deleted_at IS NULL AND profile.deleted_at IS NULL`,
+      [scope.ownerId, scope.languageProfileId],
+    );
+    if (!settings) {
+      if (saveNote)
+        throw new Error(
+          'Cannot save a word note without its vocabulary profile.',
+        );
+      return;
+    }
+    if (
+      saveNote ||
+      readerInteger(settings, 'auto_save_highlighted_vocabulary') === 1
+    ) {
+      // Both the Reader note and the optional vocabulary change commit together.
+      await saveVocabulary(
+        transaction,
+        annotation,
+        options,
+        readerText(settings, 'explanation_language'),
+      );
     }
   }
 
@@ -121,6 +173,7 @@ export function createSqliteReaderRepository(
     mutation:
       | { deleted: true }
       | { note: string | null; color: HighlightColor },
+    vocabulary?: { saveWordNote: true },
   ) {
     return forSegment<Annotation>(original, async transaction => {
       const timestamp = now().toISOString();
@@ -153,9 +206,11 @@ export function createSqliteReaderRepository(
           original.revision,
         ],
       );
-      return updated === undefined
-        ? { kind: 'left', error: { code: 'conflict' } }
-        : { kind: 'right', value: mapAnnotation(updated) };
+      if (updated === undefined)
+        return { kind: 'left', error: { code: 'conflict' } };
+      const annotation = mapAnnotation(updated);
+      await saveAnnotationVocabulary(transaction, annotation, vocabulary);
+      return { kind: 'right', value: annotation };
     });
   }
 
@@ -273,7 +328,7 @@ export function createSqliteReaderRepository(
         return { kind: 'right', value: undefined };
       });
     },
-    addAnnotation(annotation, highlightedVocabulary) {
+    addAnnotation(annotation, vocabulary) {
       return forSegment<Annotation>(
         annotation,
         async (transaction, segment) => {
@@ -309,43 +364,21 @@ export function createSqliteReaderRepository(
           if (inserted === undefined) {
             throw new Error('Annotation was not created.');
           }
-          const highlight = mapAnnotation(inserted);
-          if (
-            highlight.kind === 'highlight' &&
-            highlightedVocabulary &&
-            saveHighlightedVocabulary
-          ) {
-            const {
-              rows: [settings],
-            } = await transaction.execute(
-              `SELECT settings.auto_save_highlighted_vocabulary, profile.explanation_language
-               FROM app_settings settings
-               JOIN language_profiles profile ON profile.owner_id = settings.owner_id
-               WHERE settings.owner_id = ? AND settings.singleton = 1 AND profile.id = ?
-                 AND settings.deleted_at IS NULL AND profile.deleted_at IS NULL`,
-              [scope.ownerId, scope.languageProfileId],
-            );
-            if (
-              settings &&
-              readerInteger(settings, 'auto_save_highlighted_vocabulary') === 1
-            ) {
-              await saveHighlightedVocabulary(
-                transaction,
-                highlight,
-                highlightedVocabulary,
-                readerText(settings, 'explanation_language'),
-              );
-            }
-          }
-          return { kind: 'right', value: highlight };
+          const saved = mapAnnotation(inserted);
+          await saveAnnotationVocabulary(transaction, saved, vocabulary);
+          return { kind: 'right', value: saved };
         },
       );
     },
-    updateAnnotation(original, note, color) {
-      return changeAnnotation(original, {
-        note,
-        color: isHighlightColor(color) ? color : original.color,
-      });
+    updateAnnotation(original, note, color, vocabulary) {
+      return changeAnnotation(
+        original,
+        {
+          note,
+          color: isHighlightColor(color) ? color : original.color,
+        },
+        vocabulary,
+      );
     },
     async deleteAnnotation(original) {
       const result = await changeAnnotation(original, { deleted: true });

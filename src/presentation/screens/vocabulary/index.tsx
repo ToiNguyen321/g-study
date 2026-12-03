@@ -1,31 +1,45 @@
-import { FlatList, Text as NativeText, View } from 'react-native';
+import { FlatList, View } from 'react-native';
 
 import { vocabularyStatuses } from '@/domain/entities/vocabulary/vocabulary';
 import { translate } from '@/locales/i18n';
 import { Block } from '@/presentation/components/block';
 import { Button } from '@/presentation/components/button';
-import { Card } from '@/presentation/components/card';
 import { EmptyState } from '@/presentation/components/empty-state';
 import { ErrorState } from '@/presentation/components/error-state';
+import { Header } from '@/presentation/components/header';
 import { Icon } from '@/presentation/components/icon';
-import { Input } from '@/presentation/components/input';
+import { IconButton } from '@/presentation/components/icon-button';
 import { Loading } from '@/presentation/components/loading';
 import { useOverlays } from '@/presentation/components/overlay-host/hook';
 import { ScreenWrapper } from '@/presentation/components/screen-wrapper';
-import { Text } from '@/presentation/components/text';
+import { styles as screenStyles } from '@/presentation/components/screen-wrapper/styles';
 import {
   vocabularyErrorKey,
   vocabularyStatusLabels,
 } from '@/presentation/components/vocabulary-editor/labels';
 
+import { VocabularyCard } from './components/vocabulary-card';
+import { VocabularyFilters } from './components/vocabulary-filters';
+import { VocabularyStudyBar } from './components/vocabulary-study-bar';
 import { useVocabularyViewModel } from './hook';
 import { styles } from './styles';
 
+/** Vocabulary tab screen for searching, filtering, reviewing, and managing saved words. */
 export function VocabularyScreen() {
   const model = useVocabularyViewModel();
   const { showPopup } = useOverlays();
   const { result } = model;
-  const filtered = model.query.trim().length > 0 || model.status !== undefined;
+  const filtered =
+    model.query.trim().length > 0 ||
+    model.status !== undefined ||
+    model.materialId !== undefined;
+  const selectedMaterial = model.materialId
+    ? model.materials.find(item => item.id === model.materialId)
+    : undefined;
+  const selectedMaterialTitle = model.materialId
+    ? selectedMaterial?.title ?? translate('vocabulary.byMaterial')
+    : undefined;
+  const studyCounts = selectedMaterial ?? model.decks.all;
 
   function showStatuses() {
     showPopup(
@@ -59,138 +73,145 @@ export function VocabularyScreen() {
     );
   }
 
-  return (
-    <ScreenWrapper
-      safeAreaEdges={['left', 'right']}
-      testID="vocabulary.screen.root"
-    >
-      <Block gap="sm">
-        <View style={styles.filters}>
+  function showMaterials() {
+    showPopup(
+      ({ dismiss }) => (
+        <Block gap="sm">
           <Button
-            t18n="vocabulary.add"
-            icon={<Icon name="add" size="sm" tone="onPrimary" />}
-            onPress={model.add}
-            testID="vocabulary.add"
+            t18n="vocabulary.allMaterials"
+            selected={!model.materialId}
+            variant={!model.materialId ? 'secondary' : 'outline'}
+            onPress={() => {
+              model.setMaterialId(undefined);
+              dismiss();
+            }}
           />
-          <Button
-            t18n="review.open"
-            variant="outline"
-            icon={<Icon name="flashcard" size="sm" tone="action" />}
-            onPress={model.openReview}
-            testID="vocabulary.review"
-          />
-          <Button
-            t18n="mistakes.title"
-            variant="outline"
-            icon={<Icon name="mistakes" size="sm" tone="action" />}
-            onPress={model.openMistakes}
-            testID="vocabulary.mistakes"
-          />
-        </View>
-        <Input
-          labelKey="vocabulary.search"
-          value={model.query}
-          onChangeText={model.setQuery}
-          testID="vocabulary.search"
-        />
-        <View style={styles.filters}>
-          <Button
-            t18n="vocabulary.active"
-            variant={!model.archived ? 'secondary' : 'outline'}
-            selected={!model.archived}
-            onPress={() => model.setArchived(false)}
-            testID="vocabulary.activeFilter"
-          />
-          <Button
-            t18n="vocabulary.archived"
-            variant={model.archived ? 'secondary' : 'outline'}
-            selected={model.archived}
-            onPress={() => model.setArchived(true)}
-            testID="vocabulary.archiveFilter"
-          />
-          <Button
-            t18n={
-              model.status
-                ? vocabularyStatusLabels[model.status]
-                : 'vocabulary.allStatuses'
-            }
-            variant="outline"
-            onPress={showStatuses}
-            testID="vocabulary.statusFilter"
-          />
-        </View>
-      </Block>
-      {result === null ? (
-        <Loading testID="vocabulary.loading" />
-      ) : result.kind === 'left' ? (
-        <ErrorState
-          titleKey={vocabularyErrorKey(result.error)}
-          onRetry={model.refresh}
-          testID="vocabulary.error"
-        />
-      ) : (
-        <FlatList
-          style={styles.list}
-          contentContainerStyle={styles.listContent}
-          data={result.value}
-          keyExtractor={item => item.id}
-          keyboardShouldPersistTaps="handled"
-          ListEmptyComponent={
-            <EmptyState
-              titleKey={
-                filtered
-                  ? 'vocabulary.emptyFilter'
-                  : model.archived
-                  ? 'vocabulary.emptyArchived'
-                  : 'vocabulary.empty'
+          {model.materials.map(material => (
+            <Button
+              key={material.id}
+              text={`${material.title} (${material.totalCount})`}
+              selected={model.materialId === material.id}
+              variant={
+                model.materialId === material.id ? 'secondary' : 'outline'
               }
-              action={
-                filtered
-                  ? {
-                      labelKey: 'vocabulary.clearFilters',
-                      onPress: model.clearFilters,
-                    }
-                  : undefined
-              }
-              testID="vocabulary.empty"
+              onPress={() => {
+                model.setMaterialId(material.id);
+                dismiss();
+              }}
             />
-          }
-          renderItem={({ item }) => (
-            <Card testID={`vocabulary.entry.${item.id}`}>
-              <Block gap="xs">
-                <View style={styles.itemRow}>
-                  <View style={styles.itemMain}>
-                    <Button
-                      text={item.surfaceForm}
-                      variant="ghost"
-                      icon={
-                        <Icon name="chevronRight" size="xs" tone="action" />
+          ))}
+        </Block>
+      ),
+      { titleKey: 'vocabulary.byMaterial', scroll: true },
+    );
+  }
+
+  return (
+    <>
+      <Header
+        titleKey="vocabulary.title"
+        testID="vocabulary.header"
+        rightAction={
+          <View style={styles.headerActions}>
+            <IconButton
+              icon="mistakes"
+              labelKey="mistakes.title"
+              onPress={model.openMistakes}
+              testID="vocabulary.mistakes"
+            />
+            <Button
+              iconOnly
+              t18n="vocabulary.add"
+              variant="primary"
+              icon={<Icon name="add" size="sm" tone="onPrimary" />}
+              onPress={model.add}
+              testID="vocabulary.add"
+            />
+          </View>
+        }
+      />
+      <ScreenWrapper
+        safeAreaEdges={['left', 'right']}
+        contentWidth="full"
+        padding="vertical"
+        testID="vocabulary.screen.root"
+      >
+        <View style={screenStyles.column}>
+          <VocabularyFilters
+            query={model.query}
+            onQueryChange={model.setQuery}
+            archived={model.archived}
+            onArchivedChange={model.setArchived}
+            selectedMaterialTitle={selectedMaterialTitle}
+            status={model.status}
+            onOpenMaterials={showMaterials}
+            onOpenStatuses={showStatuses}
+          />
+          {result === null ? (
+            <View style={styles.statusSection}>
+              <Loading testID="vocabulary.loading" />
+            </View>
+          ) : result.kind === 'left' ? (
+            <View style={styles.statusSection}>
+              <ErrorState
+                titleKey={vocabularyErrorKey(result.error)}
+                onRetry={model.refresh}
+                testID="vocabulary.error"
+              />
+            </View>
+          ) : null}
+        </View>
+        {result?.kind === 'right' && (
+          <FlatList
+            style={styles.list}
+            contentContainerStyle={[screenStyles.column, styles.listContent]}
+            automaticallyAdjustsScrollIndicatorInsets={false}
+            data={result.value}
+            keyExtractor={item => item.id}
+            keyboardShouldPersistTaps="handled"
+            ListHeaderComponent={
+              !model.archived ? (
+                <VocabularyStudyBar
+                  scopeTitle={selectedMaterialTitle}
+                  dueCount={studyCounts.dueCount}
+                  totalCount={studyCounts.totalCount}
+                  onPress={model.openReview}
+                />
+              ) : undefined
+            }
+            ListEmptyComponent={
+              <EmptyState
+                titleKey={
+                  filtered
+                    ? 'vocabulary.emptyFilter'
+                    : model.archived
+                    ? 'vocabulary.emptyArchived'
+                    : 'vocabulary.empty'
+                }
+                action={
+                  filtered
+                    ? {
+                        labelKey: 'vocabulary.clearFilters',
+                        onPress: model.clearFilters,
+                        testID: 'vocabulary.clearFilters',
                       }
-                      onPress={() => model.open(item.id)}
-                      testID="vocabulary.open"
-                    />
-                  </View>
-                  <View style={styles.statusBadge(item.status)}>
-                    <NativeText style={styles.statusText(item.status)}>
-                      {translate(vocabularyStatusLabels[item.status])}
-                    </NativeText>
-                  </View>
-                </View>
-                {item.senseCount > 1 && (
-                  <Text variant="caption" tone="secondary">{`${
-                    item.senseCount
-                  } ${translate('vocabulary.meaningCount')}`}</Text>
-                )}
-                {item.firstMeaning ? (
-                  <Text tone="secondary">{item.firstMeaning}</Text>
-                ) : (
-                  <Text tone="secondary" t18n="vocabulary.noMeaning" />
-                )}
-              </Block>
-            </Card>
-          )}
-        />
-      )}
-    </ScreenWrapper>
+                    : !model.archived
+                    ? {
+                        labelKey: 'vocabulary.add',
+                        onPress: model.add,
+                        testID: 'vocabulary.empty.add',
+                      }
+                    : undefined
+                }
+                testID="vocabulary.empty"
+              />
+            }
+            renderItem={({ item }) => (
+              <VocabularyCard item={item} onPress={model.open} />
+            )}
+          />
+        )}
+      </ScreenWrapper>
+    </>
   );
 }

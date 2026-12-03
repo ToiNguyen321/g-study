@@ -54,6 +54,7 @@ export function Dialog({
               contentContainerStyle={styles.content}
               keyboardShouldPersistTaps="handled"
               contentInsetAdjustmentBehavior="never"
+              automaticallyAdjustsScrollIndicatorInsets={false}
             >
               {contentNode}
             </ScrollView>

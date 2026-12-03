@@ -12,9 +12,11 @@ import { useOverlays } from '@/presentation/components/overlay-host/hook';
 import { ScreenWrapper } from '@/presentation/components/screen-wrapper';
 import { Text } from '@/presentation/components/text';
 
+import { PracticeModeCard } from './components/practice-mode-card';
 import { usePracticeViewModel } from './hook';
 import { styles } from './styles';
 
+/** Practice hub screen for selecting a sentence and launching a practice mode. */
 export function PracticeScreen() {
   const model = usePracticeViewModel();
   const { showPopup } = useOverlays();
@@ -82,6 +84,41 @@ export function PracticeScreen() {
     );
   }
 
+  const modes = [
+    {
+      icon: 'translate',
+      titleKey: 'practice.mode.translation',
+      descriptionKey: 'practice.mode.translationDesc',
+      disabled: !canPracticeSegment,
+      onPress: model.openTranslation,
+      testID: 'practice.mode.translation',
+    },
+    {
+      icon: 'listening',
+      titleKey: 'practice.mode.listening',
+      descriptionKey: 'practice.mode.listeningDesc',
+      disabled: !canPracticeSegment,
+      onPress: model.openListening,
+      testID: 'practice.mode.listening',
+    },
+    {
+      icon: 'microphone',
+      titleKey: 'practice.mode.speaking',
+      descriptionKey: 'practice.mode.speakingDesc',
+      disabled: !canPracticeSegment,
+      onPress: model.openSpeaking,
+      testID: 'practice.mode.speaking',
+    },
+    {
+      icon: 'flashcard',
+      titleKey: 'practice.mode.review',
+      descriptionKey: 'practice.mode.reviewDesc',
+      disabled: false,
+      onPress: model.openReview,
+      testID: 'practice.mode.review',
+    },
+  ] as const;
+
   return (
     <ScreenWrapper
       scroll
@@ -139,105 +176,23 @@ export function PracticeScreen() {
             </Card>
           )}
 
-          <Card>
-            <Block gap="md">
-              <View style={styles.modeHeader}>
-                <View style={styles.iconBadge}>
-                  <Icon name="translate" size="sm" tone="onSelected" />
-                </View>
-                <View style={styles.modeText}>
-                  <Text t18n="practice.mode.translation" variant="cardTitle" />
-                  <Text
-                    t18n="practice.mode.translationDesc"
-                    variant="bodySmall"
-                    tone="secondary"
-                  />
-                </View>
-              </View>
-              <Button
-                t18n="practice.mode.translation"
-                disabled={!canPracticeSegment}
-                onPress={model.openTranslation}
-                testID="practice.mode.translation"
+          <View style={styles.modes}>
+            {modes.map(mode => (
+              <PracticeModeCard
+                key={mode.testID}
+                icon={mode.icon}
+                titleKey={mode.titleKey}
+                descriptionKey={mode.descriptionKey}
+                disabled={mode.disabled}
+                onPress={mode.onPress}
+                testID={mode.testID}
               />
-            </Block>
-          </Card>
-
-          <Card>
-            <Block gap="md">
-              <View style={styles.modeHeader}>
-                <View style={styles.iconBadge}>
-                  <Icon name="listening" size="sm" tone="onSelected" />
-                </View>
-                <View style={styles.modeText}>
-                  <Text t18n="practice.mode.listening" variant="cardTitle" />
-                  <Text
-                    t18n="practice.mode.listeningDesc"
-                    variant="bodySmall"
-                    tone="secondary"
-                  />
-                </View>
-              </View>
-              <Button
-                t18n="practice.mode.listening"
-                disabled={!canPracticeSegment}
-                onPress={model.openListening}
-                testID="practice.mode.listening"
-              />
-            </Block>
-          </Card>
-
-          <Card>
-            <Block gap="md">
-              <View style={styles.modeHeader}>
-                <View style={styles.iconBadge}>
-                  <Icon name="microphone" size="sm" tone="onSelected" />
-                </View>
-                <View style={styles.modeText}>
-                  <Text t18n="practice.mode.speaking" variant="cardTitle" />
-                  <Text
-                    t18n="practice.mode.speakingDesc"
-                    variant="bodySmall"
-                    tone="secondary"
-                  />
-                </View>
-              </View>
-              <Button
-                t18n="practice.mode.speaking"
-                disabled={!canPracticeSegment}
-                onPress={model.openSpeaking}
-                testID="practice.mode.speaking"
-              />
-            </Block>
-          </Card>
-
-          <Card>
-            <Block gap="md">
-              <View style={styles.modeHeader}>
-                <View style={styles.iconBadge}>
-                  <Icon name="flashcard" size="sm" tone="onSelected" />
-                </View>
-                <View style={styles.modeText}>
-                  <Text t18n="practice.mode.review" variant="cardTitle" />
-                  <Text
-                    t18n="practice.mode.reviewDesc"
-                    variant="bodySmall"
-                    tone="secondary"
-                  />
-                </View>
-              </View>
-              <Button
-                t18n="practice.mode.review"
-                variant="outline"
-                onPress={model.openReview}
-                testID="practice.mode.review"
-              />
-            </Block>
-          </Card>
+            ))}
+          </View>
 
           <Button
             t18n="mistakes.open"
-            variant="ghost"
+            variant="outline"
             icon={<Icon name="mistakes" size="sm" tone="action" />}
             onPress={model.openMistakes}
             testID="practice.mistakes"

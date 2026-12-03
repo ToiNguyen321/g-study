@@ -26,13 +26,13 @@ export type ReviewDeckScope =
   | { kind: 'topic'; tag: string };
 
 export const reviewMotion = {
-  flipHalf: 150,
-  exit: 210,
-  enter: 240,
-  progress: 250,
-  perspective: 1200,
+  flipHalf: 115,
+  exit: 170,
+  enter: 190,
+  progress: 240,
+  perspective: 1100,
   edge: 90,
-  tilt: 12,
+  tilt: 8,
 } as const;
 const emptyDecks: ReviewDecksSummary = {
   all: { dueCount: 0, totalCount: 0 },
@@ -95,8 +95,11 @@ export function useReviewViewModel(
   const flipping = useRef(false);
   const angle = useRef(new Animated.Value(0)).current;
   const slide = useRef(new Animated.Value(0)).current;
+  const lift = useRef(new Animated.Value(0)).current;
   const fade = useRef(new Animated.Value(1)).current;
   const scale = useRef(new Animated.Value(1)).current;
+  const deckScale = useRef(new Animated.Value(0.94)).current;
+  const deckLift = useRef(new Animated.Value(10)).current;
   const progress = useRef(new Animated.Value(0)).current;
   const allowMotion = useRef(false);
   const attempt = state?.current;
@@ -119,10 +122,13 @@ export function useReviewViewModel(
       appListener.remove();
       angle.stopAnimation();
       slide.stopAnimation();
+      lift.stopAnimation();
       fade.stopAnimation();
       scale.stopAnimation();
+      deckScale.stopAnimation();
+      deckLift.stopAnimation();
     };
-  }, [angle, slide, fade, scale]);
+  }, [angle, slide, lift, fade, scale, deckScale, deckLift]);
 
   useEffect(() => {
     allowMotion.current = focused && foreground && !reduced;
@@ -130,9 +136,23 @@ export function useReviewViewModel(
     angle.stopAnimation();
     angle.setValue(0);
     slide.stopAnimation();
+    lift.stopAnimation();
     fade.stopAnimation();
     scale.stopAnimation();
-  }, [angle, fade, focused, foreground, reduced, scale, slide]);
+    deckScale.stopAnimation();
+    deckLift.stopAnimation();
+  }, [
+    angle,
+    deckLift,
+    deckScale,
+    fade,
+    focused,
+    foreground,
+    lift,
+    reduced,
+    scale,
+    slide,
+  ]);
 
   const percentage = state?.totals ? (100 * state.reviewed) / state.totals : 0;
   useEffect(() => {
@@ -170,6 +190,7 @@ export function useReviewViewModel(
   }, [focused, request, review, repository]);
 
   useEffect(() => {
+    if (!focused) return;
     let active = true;
     setPreview(null);
     repository.preview(config).then(result => {
@@ -180,7 +201,7 @@ export function useReviewViewModel(
     return () => {
       active = false;
     };
-  }, [config, repository, request]);
+  }, [config, focused, repository, request]);
 
   const resetCard = useCallback(() => {
     angle.stopAnimation();
@@ -231,8 +252,13 @@ export function useReviewViewModel(
     try {
       const result = await operation();
       if (!mounted.current) return;
-      if (result.kind === 'left') setError(result.error);
-      else await onSuccess(result.value);
+      if (result.kind === 'left') {
+        setSaving(false);
+        setError(result.error);
+      } else {
+        setSaving(false);
+        await onSuccess(result.value);
+      }
     } finally {
       pending.current = false;
       if (mounted.current) setSaving(false);
@@ -245,11 +271,25 @@ export function useReviewViewModel(
     setUnfinished(next.session.status === 'ended' ? null : next);
   }
 
-  function timing(value: Animated.Value, toValue: number, duration: number) {
+  function timing(
+    value: Animated.Value,
+    toValue: number,
+    duration: number,
+    easing = Easing.inOut(Easing.cubic),
+  ) {
     return Animated.timing(value, {
       toValue,
       duration,
-      easing: Easing.inOut(Easing.cubic),
+      easing,
+      useNativeDriver: true,
+    });
+  }
+
+  function settleSpring(value: Animated.Value, toValue: number) {
+    return Animated.spring(value, {
+      toValue,
+      tension: 240,
+      friction: 22,
       useNativeDriver: true,
     });
   }
@@ -258,6 +298,7 @@ export function useReviewViewModel(
     next: StudyState,
     direction: number,
     distance: number,
+    isUndo = false,
   ) {
     // The transaction already moved the durable cursor. Motion only transitions the committed snapshot.
     if (!allowMotion.current) {
@@ -265,25 +306,63 @@ export function useReviewViewModel(
       return;
     }
     await new Promise<void>(resolve => {
-      Animated.parallel([
-        timing(slide, distance * direction, reviewMotion.exit),
-        timing(fade, 0, reviewMotion.exit),
-      ]).start(() => resolve());
+      if (isUndo) {
+        Animated.parallel([
+          timing(
+            slide,
+            distance * 0.35,
+            reviewMotion.exit,
+            Easing.out(Easing.cubic),
+          ),
+          timing(fade, 0, reviewMotion.exit, Easing.out(Easing.cubic)),
+        ]).start(() => resolve());
+      } else {
+        Animated.parallel([
+          timing(
+            slide,
+            distance * 1.05 * direction,
+            reviewMotion.exit,
+            Easing.out(Easing.cubic),
+          ),
+          timing(lift, -8, reviewMotion.exit, Easing.out(Easing.cubic)),
+          timing(fade, 0.15, reviewMotion.exit, Easing.in(Easing.cubic)),
+          timing(deckScale, 1, reviewMotion.exit, Easing.out(Easing.cubic)),
+          timing(deckLift, 0, reviewMotion.exit, Easing.out(Easing.cubic)),
+        ]).start(() => resolve());
+      }
     });
     if (!mounted.current) return;
     showState(next);
-    slide.setValue(0);
+    deckScale.setValue(0.94);
+    deckLift.setValue(10);
     if (!allowMotion.current) {
+      slide.setValue(0);
+      lift.setValue(0);
       fade.setValue(1);
       scale.setValue(1);
       return;
     }
-    fade.setValue(0);
-    scale.setValue(0.94);
-    Animated.parallel([
-      timing(fade, 1, reviewMotion.enter),
-      timing(scale, 1, reviewMotion.enter),
-    ]).start();
+    if (isUndo) {
+      slide.setValue(-distance * 0.35);
+      lift.setValue(0);
+      scale.setValue(0.96);
+      fade.setValue(0.5);
+      Animated.parallel([
+        settleSpring(slide, 0),
+        settleSpring(scale, 1),
+        timing(fade, 1, reviewMotion.enter, Easing.out(Easing.cubic)),
+      ]).start();
+    } else {
+      slide.setValue(0);
+      lift.setValue(6);
+      scale.setValue(0.96);
+      fade.setValue(0.85);
+      Animated.parallel([
+        settleSpring(lift, 0),
+        settleSpring(scale, 1),
+        timing(fade, 1, reviewMotion.enter, Easing.out(Easing.cubic)),
+      ]).start();
+    }
   }
 
   function flip() {
@@ -293,20 +372,27 @@ export function useReviewViewModel(
       setShowingFront(!showBack);
       if (showBack) setRevealed(true);
     }
-    if (reduced) {
+    if (!allowMotion.current) {
       apply();
       return;
     }
     flipping.current = true;
     const edge = showBack ? reviewMotion.edge : -reviewMotion.edge;
-    timing(angle, edge, reviewMotion.flipHalf).start(({ finished }) => {
+    Animated.parallel([
+      timing(angle, edge, reviewMotion.flipHalf, Easing.in(Easing.cubic)),
+      timing(scale, 0.96, reviewMotion.flipHalf, Easing.in(Easing.cubic)),
+    ]).start(({ finished }) => {
       if (!finished || !mounted.current) {
         flipping.current = false;
+        scale.setValue(1);
         return;
       }
       apply();
       angle.setValue(-edge);
-      timing(angle, 0, reviewMotion.flipHalf).start(() => {
+      Animated.parallel([
+        timing(angle, 0, reviewMotion.flipHalf, Easing.out(Easing.cubic)),
+        timing(scale, 1, reviewMotion.flipHalf, Easing.out(Easing.cubic)),
+      ]).start(() => {
         flipping.current = false;
       });
     });
@@ -350,8 +436,11 @@ export function useReviewViewModel(
     flip,
     angle,
     slide,
+    lift,
     fade,
     scale,
+    deckScale,
+    deckLift,
     progress,
     intervalPreviews: attempt?.intervalPreviews ?? null,
     currentHint: currentCard
@@ -370,6 +459,15 @@ export function useReviewViewModel(
       );
     },
     start: () => mutate(() => repository.start(config), showState),
+    startPractice() {
+      const next: StudyConfig = {
+        ...config,
+        mode: 'practice',
+        filter: 'all',
+      };
+      setConfig(next);
+      return mutate(() => repository.start(next), showState);
+    },
     resume: (id: string) => mutate(() => repository.resume(id), showState),
     rate(rating: ReviewRating, distance: number) {
       if (
@@ -403,7 +501,7 @@ export function useReviewViewModel(
       if (!state) return;
       return mutate(
         () => repository.undo(state.session.id),
-        next => transition(next, -1, distance * 0.25),
+        next => transition(next, -1, distance, true),
       );
     },
     end(id: string, showResult = true) {
@@ -423,8 +521,23 @@ export function useReviewViewModel(
       }
       return mutate(() => repository.pause(id), exit);
     },
+    finishAndExit(exit: () => void = navigation.goBack) {
+      const id = state?.session.id;
+      if (!id || state.session.status === 'ended') {
+        exit();
+        return;
+      }
+      return mutate(
+        () => repository.end(id),
+        next => {
+          showState(next);
+          exit();
+        },
+      );
+    },
     practiceForgotten() {
-      if (state?.session.status !== 'ended' || !state.forgotten) return;
+      if (!state || !state.forgotten || state.current || state.waitingUntil)
+        return;
       const {
         materialId: source,
         tag: topic,
@@ -433,25 +546,28 @@ export function useReviewViewModel(
         direction,
         reveal,
         id,
+        status,
       } = state.session;
-      return mutate(
-        () =>
-          repository.start(
-            {
-              materialId: source,
-              tag: topic,
-              vocabularyId: word,
-              senseId: sense,
-              mode: 'practice',
-              direction,
-              reveal,
-              filter: 'all',
-              limit: null,
-            },
-            id,
-          ),
-        showState,
-      );
+      return mutate(async () => {
+        if (status !== 'ended') {
+          const ended = await repository.end(id);
+          if (ended.kind === 'left') return ended;
+        }
+        return repository.start(
+          {
+            materialId: source,
+            tag: topic,
+            vocabularyId: word,
+            senseId: sense,
+            mode: 'practice',
+            direction,
+            reveal,
+            filter: 'all',
+            limit: null,
+          },
+          id,
+        );
+      }, showState);
     },
     retry: () => {
       setError(null);
