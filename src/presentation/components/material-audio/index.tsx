@@ -69,6 +69,17 @@ export function MaterialAudio({
   const resumeNumber = segmentNumber(model.quotaResumeSegmentId);
   const head = segmentNumber(source?.segmentId);
   const tail = segmentNumber(source?.article?.lastSegmentId);
+  const sentenceRange =
+    head > 0
+      ? `${translate('reader.sentence')} ${head}${
+          tail > head ? `–${tail}` : ''
+        }/${document.segments.length}`
+      : null;
+  const playbackPhase = !playingSection
+    ? 'reader.audio.material.preparingPart'
+    : model.paused
+    ? 'reader.audio.material.paused'
+    : 'reader.audio.material.playingPart';
   const elapsed = timeline?.elapsedMs ?? model.lastPlayed?.positionMs;
   const duration = timeline?.totalMs ?? model.lastPlayed?.durationMs;
 
@@ -102,10 +113,7 @@ export function MaterialAudio({
 
   const Panel = embedded ? View : Card;
   return (
-    <Panel
-      testID="reader.audio.material.panel"
-      {...(embedded ? { style: styles.embedded } : {})}
-    >
+    <Panel testID="reader.audio.material.panel">
       <Block gap="sm">
         <View style={styles.header}>
           <View style={styles.headerTitle}>
@@ -139,39 +147,33 @@ export function MaterialAudio({
             tone="secondary"
           />
         )}
-        {progress && source && (
-          <View style={embedded ? undefined : styles.nowPlaying}>
-            <Block gap="xs">
-              <Text
-                variant="caption"
-                tone="action"
-                accessibilityLiveRegion="polite"
-                testID="reader.audio.material.progress"
-                numberOfLines={embedded ? 1 : undefined}
-              >
-                {`${translate(
-                  progress.preparing
-                    ? 'reader.audio.material.preparingPart'
-                    : 'reader.audio.material.position',
-                )} · ${translate('reader.sentence')} ${head}${
-                  tail > head ? `–${tail}` : ''
-                }/${document.segments.length}`}
-              </Text>
-              {!embedded && (
+        {busy && (
+          <View style={styles.nowPlaying}>
+            {/* Keep the same status row as each section prepares and starts. */}
+            <View
+              style={styles.playbackStatus}
+              accessibilityLiveRegion="polite"
+            >
+              <View style={styles.playbackPhase}>
                 <Text
-                  variant="bodySmall"
+                  t18n={playbackPhase}
+                  variant="caption"
                   tone="secondary"
-                  numberOfLines={2}
-                  testID={
-                    offlineConfig
-                      ? 'offlineTts.playback.sentence'
-                      : 'reader.audio.material.section'
-                  }
+                  numberOfLines={1}
+                  testID="reader.audio.material.phase"
+                />
+              </View>
+              {sentenceRange && (
+                <Text
+                  variant="caption"
+                  tone="action"
+                  numberOfLines={1}
+                  testID="reader.audio.material.progress"
                 >
-                  {source.text}
+                  {sentenceRange}
                 </Text>
               )}
-            </Block>
+            </View>
           </View>
         )}
         {busy && (
@@ -461,6 +463,21 @@ export function MaterialAudio({
               </>
             )}
           </Block>
+        )}
+        {busy && !embedded && source && (
+          <View style={styles.nowPlaying}>
+            <Text
+              variant="bodySmall"
+              tone="secondary"
+              testID={
+                offlineConfig
+                  ? 'offlineTts.playback.sentence'
+                  : 'reader.audio.material.section'
+              }
+            >
+              {source.text}
+            </Text>
+          </View>
         )}
       </Block>
     </Panel>

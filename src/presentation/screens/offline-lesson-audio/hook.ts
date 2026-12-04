@@ -127,6 +127,7 @@ export function useOfflineLessonAudio(materialId: string) {
     }
     pending.current = true;
     setBusy(true);
+    setProgress(null);
     setError(null);
     try {
       const result = await tts.run(

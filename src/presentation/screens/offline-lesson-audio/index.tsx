@@ -223,10 +223,14 @@ export function OfflineLessonAudioScreen({ route }: Route) {
                     )}`}
                   </Text>
                 )}
-                {busy && progress?.currentIndex !== undefined && (
-                  <Text tone="secondary">{`${translate(
-                    'offlineTts.generatingSentence',
-                  )} ${progress.currentIndex + 1}`}</Text>
+                {busy && (
+                  <Text tone="secondary" testID="offlineTts.generatingSentence">
+                    {progress?.currentIndex !== undefined
+                      ? `${translate('offlineTts.generatingSentence')} ${
+                          progress.currentIndex + 1
+                        }`
+                      : translate('offlineTts.checking')}
+                  </Text>
                 )}
                 {model.stopping && <Text t18n="offlineTts.stopping" />}
                 {busy ? (

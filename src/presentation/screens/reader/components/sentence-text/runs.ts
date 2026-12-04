@@ -4,6 +4,19 @@ import type {
 } from '@/domain/entities/reader/reader';
 import type { VocabularyMark } from '@/domain/use-cases/vocabulary/reader-marks';
 
+/** Keep personal notes as the only gloss where their range overlaps a saved meaning. */
+export function visibleVocabularyGlosses(
+  annotations: readonly Annotation[],
+  vocabulary: readonly VocabularyMark[],
+) {
+  const notes = annotations.filter(item => item.note?.trim());
+  return vocabulary.filter(
+    mark =>
+      mark.meaning?.trim() &&
+      !notes.some(note => note.start < mark.end && mark.start < note.end),
+  );
+}
+
 export function textRuns(
   text: string,
   annotations: readonly Annotation[],

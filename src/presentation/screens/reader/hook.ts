@@ -27,6 +27,7 @@ import { useVocabularyEditorOverlay } from '@/presentation/components/vocabulary
 import { vocabularyErrorKey } from '@/presentation/components/vocabulary-editor/labels';
 import type { ReaderVocabulary } from '@/domain/entities/vocabulary/vocabulary';
 import { createReaderMarkLookup } from '@/domain/use-cases/vocabulary/reader-marks';
+import { isSingleReaderWord } from '@/domain/use-cases/reader/selection';
 
 import { useReader } from '@/presentation/hooks/use-reader';
 import { useLearningSuggestion } from '@/presentation/hooks/use-learning-suggestion';
@@ -328,6 +329,9 @@ export function useReaderViewModel(materialId: string, source?: ReaderSource) {
           location,
           segment,
           original,
+          sentenceAnnotations: document.annotations.filter(
+            item => item.segmentId === segment.id,
+          ),
           reader,
           onVocabularySaved() {
             setVocabularyRevision(value => value + 1);
@@ -350,7 +354,10 @@ export function useReaderViewModel(materialId: string, source?: ReaderSource) {
           registerClose: close => {
             requestClose = close;
           },
-          onMutation(mutation: ReaderResult<Annotation | null>) {
+          onMutation(
+            mutation: ReaderResult<Annotation | null>,
+            replaced?: Annotation,
+          ) {
             if (!mounted.current) {
               return;
             }
@@ -366,7 +373,7 @@ export function useReaderViewModel(materialId: string, source?: ReaderSource) {
                 return previous;
               }
               const annotations = previous.value.annotations.filter(
-                item => item.id !== original?.id,
+                item => item.id !== (mutation.value?.id ?? replaced?.id),
               );
               const changed = mutation.value;
               if (changed !== null) {
@@ -377,12 +384,24 @@ export function useReaderViewModel(materialId: string, source?: ReaderSource) {
                 value: { ...previous.value, annotations },
               };
             });
+            if (
+              mutation.value?.note &&
+              isSingleReaderWord(mutation.value.text) &&
+              translations?.get(segment.id)?.origin === 'ai'
+            ) {
+              setVisibilityOverrides(previous => {
+                if (!previous.get(segment.id)) return previous;
+                const next = new Map(previous);
+                next.delete(segment.id);
+                return next;
+              });
+            }
           },
         }),
       {
         titleKey: original
           ? 'reader.annotation.edit'
-          : 'reader.annotation.selection',
+          : 'reader.annotation.noteWord',
         scroll: true,
         onRequestClose: dismiss => (requestClose ? requestClose() : dismiss()),
       },
@@ -509,19 +528,33 @@ export function useReaderViewModel(materialId: string, source?: ReaderSource) {
     setVisibilityOverrides(new Map());
   }
 
-  function isTranslationVisible(segmentId: string, hasNote: boolean) {
+  function isTranslationVisible(
+    segmentId: string,
+    items: readonly Annotation[],
+  ) {
     const override = visibilityOverrides.get(segmentId);
     if (override !== undefined) return override;
+    const notes = items.filter(item => item.note?.trim());
+    // A personal word gloss replaces the automatic AI sentence translation.
+    if (
+      translations?.get(segmentId)?.origin !== 'manual' &&
+      notes.some(item => isSingleReaderWord(item.text))
+    ) {
+      return false;
+    }
     return (
       translationMode === 'all' ||
       (translationMode === 'current' &&
         document?.currentSegmentId === segmentId) ||
-      (translationMode === 'notes' && hasNote)
+      (translationMode === 'notes' && notes.length > 0)
     );
   }
 
-  function toggleTranslationVisibility(segmentId: string, hasNote: boolean) {
-    const visible = isTranslationVisible(segmentId, hasNote);
+  function toggleTranslationVisibility(
+    segmentId: string,
+    items: readonly Annotation[],
+  ) {
+    const visible = isTranslationVisible(segmentId, items);
     setVisibilityOverrides(previous =>
       new Map(previous).set(segmentId, !visible),
     );

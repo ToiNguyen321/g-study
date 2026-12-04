@@ -12,7 +12,7 @@ type CurvePoint = {
   retentionPercent: number;
 };
 
-const chartWidth = 280;
+const chartWidth = 320;
 const chartHeight = 132;
 const padX = 12;
 const padY = 12;
@@ -88,11 +88,13 @@ export function ForgettingCurveChart({
       </Svg>
       <View style={styles.chartDaysRow}>
         {points.map(pt => (
-          <Text key={pt.day} variant="caption" tone="secondary">
-            {`${translate('review.curve.dayPrefix')}${pt.day} (${
-              pt.retentionPercent
-            }%)`}
-          </Text>
+          <View key={pt.day} style={styles.chartPointChip}>
+            <Text variant="caption" tone="secondary">
+              {`${translate('review.curve.dayPrefix')}${pt.day} (${
+                pt.retentionPercent
+              }%)`}
+            </Text>
+          </View>
         ))}
       </View>
       <Text t18n="review.curve.target" variant="caption" tone="success" />

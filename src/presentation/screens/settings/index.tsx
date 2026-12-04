@@ -13,6 +13,7 @@ import { ScreenWrapper } from '@/presentation/components/screen-wrapper';
 import { Text } from '@/presentation/components/text';
 
 import { GeminiSettings } from './components/gemini-settings';
+import { WidgetSettings } from './components/widget-settings';
 import {
   appearanceLabels,
   supportedLocales,
@@ -218,6 +219,21 @@ export function SettingsScreen() {
               </Card>
 
               <GeminiSettings />
+
+              {model.widgetPrivacy && (
+                <WidgetSettings
+                  privacy={model.widgetPrivacy}
+                  saving={model.savingWidget}
+                  error={model.widgetError}
+                  onSelectLiveActivity={model.selectLiveActivity}
+                  onSelectLockContent={enabled =>
+                    model.selectLockContent(enabled, false)
+                  }
+                  onConfirmLockContent={() =>
+                    model.selectLockContent(true, true)
+                  }
+                />
+              )}
 
               <Card>
                 <Button

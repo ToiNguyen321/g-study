@@ -44,6 +44,9 @@ test('Reader saves checked word notes to Vocabulary, edits existing words, and r
   await click('library.editor.save');
   await click('library.preview.read');
 
+  expect(findNative(root, 'reader.select')[0].props.accessibilityLabel).toBe(
+    translate('reader.annotation.noteWord'),
+  );
   await click('reader.select');
   await click('reader.annotation.word.5');
   const checkbox = 'reader.annotation.saveWordNote';
@@ -54,9 +57,30 @@ test('Reader saves checked word notes to Vocabulary, edits existing words, and r
   await click('reader.annotation.save');
 
   await click('reader.sentenceTools.open');
-  await click('reader.annotation.open');
+  await click('reader.annotation.create');
+  function noteValue() {
+    return root
+      .findAllByType(TextInput)
+      .find(item => item.props.testID === 'reader.annotation.note')?.props
+      .value;
+  }
+  await click('reader.annotation.word.0');
+  expect(noteValue()).toBe('');
+  await click('reader.annotation.word.5');
+  expect(noteValue()).toBe('First note');
   await enter('reader.annotation.note', 'Edited in Reader');
+  await click('reader.annotation.word.0');
+  expect(noteValue()).toBe('');
+  await click('reader.annotation.word.5');
+  expect(noteValue()).toBe('Edited in Reader');
   await click('reader.annotation.save');
+  expect(
+    (
+      await mockConnection.database.execute(
+        'SELECT note FROM annotations WHERE start_offset = 5 AND deleted_at IS NULL',
+      )
+    ).rows,
+  ).toEqual([{ note: 'Edited in Reader' }]);
   const query = `SELECT word.normalized_form, word.personal_note, occurrence.start_offset
     FROM vocabulary word JOIN vocabulary_occurrences occurrence ON occurrence.vocabulary_id = word.id
     WHERE word.deleted_at IS NULL AND occurrence.deleted_at IS NULL`;
@@ -97,13 +121,37 @@ test('Reader saves checked word notes to Vocabulary, edits existing words, and r
     ).rows,
   ).toEqual([{ note: 'Reader only' }]);
 
+  await click('reader.select');
+  await click('reader.annotation.word.0');
+  await enter('reader.annotation.note', 'Nghĩa của từ đầu');
+  await click('reader.annotation.save');
+  await click('reader.select');
+  await click('reader.annotation.word.5');
+  expect(noteValue()).toBe('Edited in Reader');
+  await enter('reader.annotation.note', 'Nghĩa của từ sau');
+  await click('reader.annotation.save');
+  expect(
+    (
+      await mockConnection.database.execute(
+        `SELECT occurrence.start_offset, sense.meaning
+         FROM vocabulary_occurrences occurrence
+         JOIN vocabulary_senses sense ON sense.id = occurrence.sense_id
+         WHERE occurrence.deleted_at IS NULL
+         ORDER BY occurrence.start_offset`,
+      )
+    ).rows,
+  ).toEqual([
+    { start_offset: 0, meaning: 'Nghĩa của từ đầu' },
+    { start_offset: 5, meaning: 'Nghĩa của từ sau' },
+  ]);
+
   await click('reader.controls.toggle');
   await click('reader.study.flashcards');
   expect(
     findNative(root, 'review.start')[0].props.accessibilityState.disabled,
-  ).toBe(true);
+  ).toBe(false);
   await click('review.reader.words');
-  expect(findNative(root, 'review.reader.word')).toHaveLength(1);
+  expect(findNative(root, 'review.reader.word')).toHaveLength(2);
   await click('review.reader.word');
   await click('vocabulary.detail.addSense');
   await enter('vocabulary.editor.meaning', 'tiếng vang');

@@ -18,6 +18,7 @@ const mockRequest = jest.fn();
 const mockStop = jest.fn(async (_session: string) => {});
 let mockNextFile = 7;
 let mockPlayer: PlayerSnapshot;
+let mockDurationMs = 1000;
 
 jest.mock('@/infrastructure/storage/open-local-database', () => ({
   openLocalDatabase: async () => mockConnection.database,
@@ -45,7 +46,7 @@ jest.mock('@/specs/NativeGStudyMedia', () => ({
   stop: (session: string) => mockStop(session),
   load: async () => {
     mockPlayer = {
-      durationMs: 1000,
+      durationMs: mockDurationMs,
       positionMs: 0,
       playing: false,
       speed: 1,
@@ -69,6 +70,9 @@ jest.mock('@/specs/NativeGStudyMedia', () => ({
 }));
 
 afterAll(() => mockConnection.close());
+afterEach(() => {
+  mockDurationMs = 1000;
+});
 
 async function click(root: ReactTestInstance, id: string) {
   const [node] = findNative(root, id);
@@ -131,14 +135,33 @@ test('Reader chỉ tạo audio khi yêu cầu, phát cache và dừng khi đổi
     '0:01',
   );
 
+  mockDurationMs = 20_000;
   await click(root, 'sampleAudio.playPause');
   expect(mockPlayer.playing).toBe(true);
+  const [timeline] = findNative(root, 'sampleAudio.timeline');
+  const adjust = (actionName: 'increment' | 'decrement') =>
+    timeline.props.onAccessibilityAction({ nativeEvent: { actionName } });
   await act(async () => {
-    findNative(root, 'sampleAudio.timeline')[0].props.onAccessibilityAction({
-      nativeEvent: { actionName: 'increment' },
-    });
+    adjust('increment');
+    adjust('increment');
+    adjust('increment');
+    adjust('increment');
   });
-  expect(mockPlayer.positionMs).toBe(1000);
+  expect(mockPlayer.positionMs).toBe(20_000);
+  await act(async () => {
+    adjust('decrement');
+    adjust('decrement');
+    adjust('decrement');
+  });
+  expect(mockPlayer.positionMs).toBe(5000);
+  expect(findNative(root, 'sampleAudio.elapsed')[0].props.children).toBe(
+    '0:05',
+  );
+  await act(async () => {
+    adjust('decrement');
+    adjust('decrement');
+  });
+  expect(mockPlayer.positionMs).toBe(0);
   await click(root, 'sampleAudio.speed');
   await click(root, 'playbackSpeed.decrease');
   expect(mockPlayer.speed).toBe(0.95);

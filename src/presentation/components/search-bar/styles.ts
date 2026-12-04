@@ -19,11 +19,14 @@ export const styles = StyleSheet.create(
       borderWidth: borderWidths.focus,
     },
     input: {
-      ...typography.body,
+      // Omit lineHeight on single-line TextInput so iOS centers text vertically instead of pushing it down.
+      fontSize: typography.body.fontSize,
+      fontWeight: typography.body.fontWeight,
       flex: 1,
       minWidth: 0,
       color: colors.text.primary,
       paddingVertical: spacing.sm,
+      textAlignVertical: 'center',
     },
   }),
 );

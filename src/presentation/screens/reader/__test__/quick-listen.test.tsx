@@ -1,7 +1,8 @@
 /// <reference types="node" />
 
 import { createHash as mockCreateHash } from 'node:crypto';
-import { FlatList, TextInput } from 'react-native';
+import { AppState, FlatList, TextInput } from 'react-native';
+import type { AppStateStatus } from 'react-native';
 import { act } from 'react-test-renderer';
 
 import type { PlayerSnapshot } from '@/domain/entities/audio/sample-audio';
@@ -69,9 +70,11 @@ jest.mock('@/specs/NativeGStudyMedia', () => ({
 }));
 
 afterAll(() => mockConnection.close());
+afterEach(() => jest.restoreAllMocks());
 
 describe('[Reader] One-tap sentence audio playback', () => {
-  it('opens ready-to-generate when uncached and auto-plays immediately when cached', async () => {
+  it('opens cached sentence audio and retains the playing article on iOS background/return', async () => {
+    const subscriptions = jest.spyOn(AppState, 'addEventListener');
     mockRequest.mockResolvedValue(
       JSON.stringify({
         status: 200,
@@ -169,6 +172,36 @@ describe('[Reader] One-tap sentence audio playback', () => {
       expect(scrollSpy).toHaveBeenCalledWith(
         expect.objectContaining({ index: 1, animated: true }),
       );
+
+      const articleStop = 'reader.audio.material.stop';
+      expect(findNative(root, articleStop)).toHaveLength(1);
+      const stopsBeforeBackground = mockStop.mock.calls.length;
+      async function changeAppState(state: AppStateStatus) {
+        await act(async () => {
+          for (const [event, listener] of subscriptions.mock.calls) {
+            if (event === 'change') listener(state);
+          }
+        });
+      }
+      await changeAppState('inactive');
+      await changeAppState('background');
+      await changeAppState('active');
+      expect(findNative(root, articleStop)).toHaveLength(1);
+      expect(mockPlayer.playing).toBe(true);
+      expect(mockStop).toHaveBeenCalledTimes(stopsBeforeBackground);
+
+      await press(findNative(root, articleStop)[0]);
+      expect(mockStop).toHaveBeenLastCalledWith(
+        expect.stringMatching(/^material-audio-background-/),
+      );
+
+      // Selecting a provider in "Choose how to listen" and dismissing with X applies it immediately.
+      await press(findNative(root, 'reader.audio.open')[0]);
+      await press(findNative(root, 'reader.audio.provider.kitten')[0]);
+      await press(findNative(root, 'app.popup.dismiss')[0]);
+      expect(
+        findNative(root, 'reader.audio.material.offlineSetup'),
+      ).toHaveLength(1);
     } finally {
       scrollSpy.mockRestore();
     }

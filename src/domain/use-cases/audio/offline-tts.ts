@@ -500,7 +500,8 @@ export function createOfflineTts(
             return saved.kind === 'left' ? saved : stillCurrent;
           }
           ready++;
-          onProgress({ job, total: items.length, ready });
+          // Keep currentIndex until the next sentence starts so the progress row stays mounted.
+          onProgress({ job, total: items.length, ready, currentIndex: index });
         }
         return await finish(execution.stop ?? 'completed');
       } finally {

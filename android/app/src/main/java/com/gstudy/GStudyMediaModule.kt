@@ -252,6 +252,68 @@ class GStudyMediaModule(private val context: ReactApplicationContext) :
     }
   }
 
+  override fun queueCapabilities(promise: Promise) {
+    promise.resolve(
+      JSONObject()
+        .put("backgroundQueue", false)
+        .put("nowPlaying", false)
+        .toString(),
+    )
+  }
+
+  override fun queueStart(session: String, payloadJson: String, promise: Promise) {
+    promise.reject("unavailable", "Background queue playback is not supported on Android")
+  }
+
+  override fun queueControl(session: String, action: String, value: Double, promise: Promise) {
+    promise.reject("unavailable", "Background queue playback is not supported on Android")
+  }
+
+  override fun queueAppend(session: String, itemsJson: String, promise: Promise) {
+    promise.reject("unavailable", "Background queue playback is not supported on Android")
+  }
+
+  override fun queueStop(session: String, promise: Promise) {
+    promise.resolve(null)
+  }
+
+  override fun widgetReadPrivacy(promise: Promise) {
+    promise.resolve(
+      JSONObject()
+        .put("supported", false)
+        .put("liveActivityEnabled", false)
+        .put("liveActivitySupported", false)
+        .put("liveActivityAuthorized", false)
+        .put("lockContentPersisted", false)
+        .put("runtimeGrantActive", false)
+        .put("lockContentAllowed", false)
+        .put("needsReconfirm", false)
+        .put("privacyEpoch", 0)
+        .put("appGroupAvailable", false)
+        .toString(),
+    )
+  }
+
+  override fun widgetSetLiveActivity(enabled: Double, promise: Promise) {
+    widgetReadPrivacy(promise)
+  }
+
+  override fun widgetSetLockContent(enabled: Double, reconfirmOnly: Double, promise: Promise) {
+    widgetReadPrivacy(promise)
+  }
+
+  override fun widgetHandleRestore(outcome: String, promise: Promise) {
+    widgetReadPrivacy(promise)
+  }
+
+  override fun widgetPublishSnapshot(snapshotJson: String, promise: Promise) {
+    promise.resolve(JSONObject().put("published", false).put("appGroupAvailable", false).toString())
+  }
+
+  override fun widgetUpdateQueueMetadata(metadataJson: String, promise: Promise) {
+    promise.resolve(null)
+  }
+
   private fun snapshot(current: MediaPlayer): String =
     JSONObject().put("durationMs", current.duration)
       .put("positionMs", if (ended) current.duration else pendingSeek ?: current.currentPosition)

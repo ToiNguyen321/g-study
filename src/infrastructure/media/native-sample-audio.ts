@@ -4,6 +4,10 @@ import {
 } from '@/domain/entities/audio/sample-audio';
 import type { PlayerSnapshot } from '@/domain/entities/audio/sample-audio';
 import type {
+  MaterialQueueCapabilities,
+  MaterialQueuePlayer,
+  MaterialQueueSnapshot,
+  MaterialQueueState,
   SampleAudioFiles,
   SampleAudioPlayer,
 } from '@/domain/services/audio-ports';
@@ -92,8 +96,104 @@ export function createNativeSampleAudio(native: Spec | null | undefined) {
   };
 
   const player = createNativeAudioPlayer(native);
+  const queue = createNativeMaterialQueue(native);
 
-  return { files, player };
+  return { files, player, queue };
+}
+
+const queueStates = new Set<MaterialQueueState>([
+  'playing',
+  'paused',
+  'interrupted',
+  'completed',
+  'stopped',
+  'failed',
+]);
+
+function queueSnapshot(value: unknown): value is MaterialQueueSnapshot {
+  if (!value || typeof value !== 'object') return false;
+  const item = value as Partial<MaterialQueueSnapshot>;
+  const speed =
+    typeof item.speed === 'number' ? normalizePlaybackSpeed(item.speed) : null;
+  if (speed === null) return false;
+  item.speed = speed;
+  return (
+    typeof item.state === 'string' &&
+    queueStates.has(item.state as MaterialQueueState) &&
+    Number.isSafeInteger(item.itemIndex) &&
+    (item.itemIndex ?? -1) >= 0 &&
+    Number.isSafeInteger(item.itemPositionMs) &&
+    (item.itemPositionMs ?? -1) >= 0 &&
+    Number.isSafeInteger(item.timelinePositionMs) &&
+    (item.timelinePositionMs ?? -1) >= 0 &&
+    Number.isSafeInteger(item.totalDurationMs) &&
+    (item.totalDurationMs ?? -1) >= 0 &&
+    typeof item.repeatAll === 'boolean' &&
+    Number.isSafeInteger(item.sequence) &&
+    (item.sequence ?? -1) >= 0
+  );
+}
+
+/** Wraps the native iOS queue bridge with safe capability fallback for Android and tests. */
+export function createNativeMaterialQueue(
+  native: Spec | null | undefined,
+): MaterialQueuePlayer {
+  async function readQueue(request: () => Promise<string>) {
+    try {
+      const value: unknown = JSON.parse(await request());
+      return queueSnapshot(value)
+        ? ({ kind: 'right', value } as const)
+        : audioFailure('unavailable');
+    } catch (error) {
+      return audioFailure(code(error));
+    }
+  }
+
+  return {
+    async capabilities(): Promise<MaterialQueueCapabilities> {
+      if (typeof native?.queueCapabilities !== 'function') {
+        return { backgroundQueue: false, nowPlaying: false };
+      }
+      try {
+        const parsed: unknown = JSON.parse(await native.queueCapabilities());
+        if (parsed && typeof parsed === 'object') {
+          const record = parsed as Partial<MaterialQueueCapabilities>;
+          return {
+            backgroundQueue: record.backgroundQueue === true,
+            nowPlaying: record.nowPlaying === true,
+          };
+        }
+      } catch {
+        // Fallback safely when native module omits queue capabilities.
+      }
+      return { backgroundQueue: false, nowPlaying: false };
+    },
+    async start(session, input) {
+      if (typeof native?.queueStart !== 'function') {
+        return audioFailure('unavailable');
+      }
+      return readQueue(() => native.queueStart(session, JSON.stringify(input)));
+    },
+    async control(session, command, value = 0) {
+      if (typeof native?.queueControl !== 'function') {
+        return audioFailure('unavailable');
+      }
+      return readQueue(() => native.queueControl(session, command, value));
+    },
+    async append(session, items) {
+      if (typeof native?.queueAppend !== 'function') {
+        return audioFailure('unavailable');
+      }
+      return readQueue(() =>
+        native.queueAppend(session, JSON.stringify(items)),
+      );
+    },
+    async stop(session) {
+      if (typeof native?.queueStop === 'function') {
+        await native.queueStop(session);
+      }
+    },
+  };
 }
 
 export function createNativeAudioPlayer(

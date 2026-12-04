@@ -51,6 +51,7 @@ export function composeSampleAudio(
   const offline = localApp.offlineTts(scope);
   return {
     player: localApp.offlinePlayer,
+    queue: localApp.offlineQueue,
     offlineSettings: offline.settingsFor,
     audio: legacy,
     prepareGeminiArticleTrial(

@@ -31,6 +31,11 @@ import { createSqliteVocabularyRepository } from '@/data/repositories/vocabulary
 import { createSqliteOfflineTts } from '@/data/repositories/audio/sqlite-offline-tts';
 import { createOfflineTts } from '@/domain/use-cases/audio/offline-tts';
 import type { OfflineTtsService } from '@/domain/use-cases/audio/offline-tts';
+import type { MaterialQueuePlayer } from '@/domain/services/audio-ports';
+import type { QueueLiveActivityMetadata } from '@/domain/entities/widget/study-widget';
+import { buildStudyWidgetSnapshot } from '@/domain/use-cases/widget/study-widget';
+import { readStudyWidgetSourceData } from '@/data/repositories/widget/sqlite-widget-repository';
+import { createNativeStudyWidgetBridge } from '@/infrastructure/media/native-study-widget';
 import { createKittenSpeechProvider } from '@/infrastructure/media/kitten-tts';
 import { nativeSampleAudio } from '@/infrastructure/media/native-sample-audio';
 import type { LocalWorkspace } from '@/domain/entities/local-profile/local-workspace';
@@ -57,13 +62,18 @@ export function createLocalApp(
   let database: SqliteDatabase | undefined;
   let pending: Promise<ResultState<LocalWorkspace>> | undefined;
   let recoveredTts = false;
+  let widgetGenerationId = '00000000-0000-4000-8000-000000000001';
+  let widgetRevision = 0;
+  let pendingWidgetPublish: Promise<void> | undefined;
+  const widgetBridge = createNativeStudyWidgetBridge();
   const offlineByProfile = new Map<string, OfflineTtsService>();
   const offlineProvider = createKittenSpeechProvider();
-  const audioFilesInUse = new Map<string, string>();
+  const audioFilesInUse = new Map<string, readonly string[]>();
   const nativePlayer = nativeSampleAudio.player;
+  const nativeQueue = nativeSampleAudio.queue;
   const offlinePlayer: typeof nativePlayer = {
     async load(session, fileId) {
-      audioFilesInUse.set(session, fileId);
+      audioFilesInUse.set(session, [fileId]);
       const result = await nativePlayer.load(session, fileId);
       if (result.kind === 'left') audioFilesInUse.delete(session);
       return result;
@@ -72,6 +82,34 @@ export function createLocalApp(
     async stop(session) {
       try {
         await nativePlayer.stop(session);
+      } finally {
+        audioFilesInUse.delete(session);
+      }
+    },
+  };
+  const offlineQueue: MaterialQueuePlayer = {
+    capabilities: nativeQueue.capabilities,
+    async start(session, input) {
+      audioFilesInUse.set(
+        session,
+        input.items.map(item => item.fileId),
+      );
+      const result = await nativeQueue.start(session, input);
+      if (result.kind === 'left') audioFilesInUse.delete(session);
+      return result;
+    },
+    control: nativeQueue.control,
+    async append(session, items) {
+      const existing = audioFilesInUse.get(session) ?? [];
+      audioFilesInUse.set(session, [
+        ...existing,
+        ...items.map(item => item.fileId),
+      ]);
+      return nativeQueue.append(session, items);
+    },
+    async stop(session) {
+      try {
+        await nativeQueue.stop(session);
       } finally {
         audioFilesInUse.delete(session);
       }
@@ -100,6 +138,7 @@ export function createLocalApp(
 
   return {
     offlinePlayer,
+    offlineQueue,
     offlineTts(scope: MaterialScope) {
       if (database === undefined) {
         throw new Error('The local database has not been initialized.');
@@ -111,7 +150,10 @@ export function createLocalApp(
           createSqliteOfflineTts(database, scope),
           offlineProvider,
           nativeSampleAudio.files,
-          fileId => Array.from(audioFilesInUse.values()).includes(fileId),
+          fileId =>
+            Array.from(audioFilesInUse.values()).some(ids =>
+              ids.includes(fileId),
+            ),
         );
         offlineByProfile.set(key, service);
       }
@@ -155,6 +197,7 @@ export function createLocalApp(
                 ? await vocabulary.saveNotedWord(
                     annotation,
                     annotation.note ?? '',
+                    options.previousNote,
                   )
                 : await vocabulary.saveHighlightedSelection(
                     annotation,
@@ -353,6 +396,72 @@ export function createLocalApp(
         pending = undefined;
       });
       return pending;
+    },
+    widgets(scope: MaterialScope, uiLocale = 'vi') {
+      const rotateGeneration = () => {
+        widgetRevision = 0;
+        const hex = `${Date.now().toString(16).padStart(12, '0')}`.slice(-12);
+        widgetGenerationId = `00000000-0000-4000-8000-${hex}`;
+      };
+      const publishSnapshot = async () => {
+        if (database === undefined) return;
+        const runPublish = async () => {
+          const [sourceData, privacy] = await Promise.all([
+            readStudyWidgetSourceData(database!, scope),
+            widgetBridge.readPrivacy(),
+          ]);
+          if (!sourceData) return;
+          const timeZone =
+            Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+          widgetRevision += 1;
+          const snapshot = buildStudyWidgetSnapshot({
+            now: now(),
+            generationId: widgetGenerationId,
+            revision: widgetRevision,
+            privacyEpoch: privacy.privacyEpoch,
+            profileId: scope.ownerId,
+            timeZone,
+            uiLocale,
+            lockContentAllowed: privacy.lockContentAllowed,
+            dailyReviewGoal: sourceData.dailyReviewGoal,
+            cards: sourceData.cards,
+            reviewLogs: sourceData.reviewLogs,
+            reading: sourceData.reading,
+          });
+          await widgetBridge.publishSnapshot(snapshot);
+        };
+        pendingWidgetPublish = (pendingWidgetPublish ?? Promise.resolve())
+          .then(runPublish, runPublish)
+          .finally(() => {
+            pendingWidgetPublish = undefined;
+          });
+        await pendingWidgetPublish;
+      };
+      return {
+        readPrivacy: () => widgetBridge.readPrivacy(),
+        async setLiveActivity(enabled: boolean) {
+          const state = await widgetBridge.setLiveActivity(enabled);
+          if (state) await publishSnapshot();
+          return state;
+        },
+        async setLockContent(enabled: boolean, reconfirmOnly = false) {
+          const state = await widgetBridge.setLockContent(
+            enabled,
+            reconfirmOnly,
+          );
+          if (state) await publishSnapshot();
+          return state;
+        },
+        async handleRestore(outcome: 'success' | 'failure') {
+          rotateGeneration();
+          const state = await widgetBridge.handleRestore(outcome);
+          await publishSnapshot();
+          return state;
+        },
+        publishSnapshot,
+        updateQueueMetadata: (metadata: QueueLiveActivityMetadata) =>
+          widgetBridge.updateQueueMetadata(metadata),
+      };
     },
   };
 }

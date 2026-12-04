@@ -28,20 +28,25 @@ import { useOverlays } from '@/presentation/components/overlay-host/hook';
 import { SampleAudioPlayer } from '@/presentation/components/sample-audio-player';
 import { ScreenWrapper } from '@/presentation/components/screen-wrapper';
 import { Text } from '@/presentation/components/text';
+import { ThemedSafeAreaView } from '@/presentation/components/themed-safe-area-view';
 import { vocabularyStatusLabels } from '@/presentation/components/vocabulary-editor/labels';
 import { useOfflineTts } from '@/presentation/hooks/use-offline-tts';
 
 import { ReaderAudioOptions } from './components/audio-options';
 import { ReaderArticleAudio } from './components/article-audio';
+import { ReaderSentenceHighlight } from './components/sentence-highlight';
 import { SentenceText } from './components/sentence-text';
+import { visibleVocabularyGlosses } from './components/sentence-text/runs';
 import { readerErrorKey } from './error-key';
 import { useReaderViewModel } from './hook';
 import type { ReaderSource, ReaderTranslationMode } from './hook';
 import { styles } from './styles';
+import { useSentenceScroll } from './use-sentence-scroll';
 
 type ReaderRoute = StaticScreenProps<{
   materialId: string;
   source?: ReaderSource;
+  versionUpdatedNotice?: boolean;
 }>;
 
 const highlightColorKeys = {
@@ -67,6 +72,7 @@ export function ReaderScreen({ route }: ReaderRoute) {
   const navigation = useNavigation();
   const materialId = route.params?.materialId ?? '';
   const source = route.params?.source;
+  const versionUpdatedNotice = route.params?.versionUpdatedNotice;
   return (
     <ReaderContent
       key={`${materialId}:${source?.segmentId ?? ''}:${
@@ -74,6 +80,7 @@ export function ReaderScreen({ route }: ReaderRoute) {
       }`}
       source={source}
       materialId={materialId}
+      versionUpdatedNotice={versionUpdatedNotice}
       goBack={navigation.goBack}
       openRecording={segmentId =>
         navigation.navigate('Recording', { materialId, segmentId })
@@ -98,6 +105,7 @@ export function ReaderScreen({ route }: ReaderRoute) {
 function ReaderContent({
   materialId,
   source,
+  versionUpdatedNotice,
   goBack,
   openPractice,
   openListening,
@@ -108,6 +116,7 @@ function ReaderContent({
 }: {
   materialId: string;
   source?: ReaderSource;
+  versionUpdatedNotice?: boolean;
   goBack: () => void;
   openPractice: (segmentId: string) => void;
   openListening: (segmentId: string) => void;
@@ -120,7 +129,21 @@ function ReaderContent({
   const { document, result } = model;
   const tts = useOfflineTts();
   const { theme } = useUnistyles();
-  const { showPopup } = useOverlays();
+  const { showPopup, showToast } = useOverlays();
+  const shownVersionNotice = useRef(false);
+
+  useEffect(() => {
+    if (versionUpdatedNotice && !shownVersionNotice.current) {
+      shownVersionNotice.current = true;
+      showToast('reader.versionUpdatedNotice', { tone: 'info' });
+    }
+  }, [versionUpdatedNotice, showToast]);
+
+  const articleAudioDocument = useMemo(
+    () =>
+      document ? { ...document, translations: model.translations } : undefined,
+    [document, model.translations],
+  );
   const fontSize =
     document?.readingFontSize ?? theme.typography.reading.fontSize;
   const lineSpacing = document?.readingLineSpacing ?? 'standard';
@@ -130,11 +153,6 @@ function ReaderContent({
   const [audioSegmentId, setAudioSegmentId] = useState<string | null>(null);
   const [autoPlaySentence, setAutoPlaySentence] = useState(false);
   const [audioProvider, setAudioProvider] = useState<SampleAudioProvider>();
-  const list = useRef<FlatList<ReaderSegment>>(null);
-  const scrollRetry = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const scrollFrame = useRef<number | null>(null);
-  const pendingScrollIndex = useRef<number | null>(null);
-  const retries = useRef(0);
   const selectionButton = useRef<ComponentRef<typeof Pressable>>(null);
   const focusRequest = useRef<number | null>(null);
 
@@ -142,12 +160,6 @@ function ReaderContent({
     () => () => {
       if (focusRequest.current !== null) {
         cancelAnimationFrame(focusRequest.current);
-      }
-      if (scrollFrame.current !== null) {
-        cancelAnimationFrame(scrollFrame.current);
-      }
-      if (scrollRetry.current !== null) {
-        clearTimeout(scrollRetry.current);
       }
     },
     [],
@@ -168,7 +180,13 @@ function ReaderContent({
     document?.segments.findIndex(
       item => item.id === (playingSegmentId ?? document.currentSegmentId),
     ) ?? -1;
-  const version = document?.contentVersion;
+  const { list, onScrollToIndexFailed, reduceMotion } = useSentenceScroll({
+    index: currentIndex,
+    version: document?.contentVersion,
+    fontSize,
+    lineSpacing,
+    dockOpen: materialAudio,
+  });
   const annotations = useMemo(() => {
     const grouped = new Map<string, Annotation[]>();
     for (const annotation of document?.annotations ?? []) {
@@ -181,45 +199,6 @@ function ReaderContent({
     }
     return grouped;
   }, [document?.annotations]);
-
-  // Schedule after layout so the list uses the current font, spacing and row heights.
-  function scrollToSentence(index: number) {
-    if (scrollFrame.current !== null) {
-      cancelAnimationFrame(scrollFrame.current);
-    }
-    scrollFrame.current = requestAnimationFrame(() => {
-      scrollFrame.current = null;
-      if (index === 0) {
-        list.current?.scrollToOffset({ offset: 0, animated: true });
-      } else if (index > 0) {
-        list.current?.scrollToIndex({
-          index,
-          animated: true,
-          viewPosition: 0.12,
-        });
-      }
-    });
-  }
-
-  useEffect(() => {
-    retries.current = 0;
-    if (currentIndex < 0) {
-      pendingScrollIndex.current = null;
-      return;
-    }
-    pendingScrollIndex.current = currentIndex;
-    scrollToSentence(currentIndex);
-    return () => {
-      if (scrollFrame.current !== null) {
-        cancelAnimationFrame(scrollFrame.current);
-        scrollFrame.current = null;
-      }
-      if (scrollRetry.current !== null) {
-        clearTimeout(scrollRetry.current);
-        scrollRetry.current = null;
-      }
-    };
-  }, [currentIndex, version, fontSize, lineSpacing, materialAudio]);
 
   const spacingLabels = {
     compact: 'reader.spacing.compact',
@@ -452,6 +431,7 @@ function ReaderContent({
         <ReaderAudioOptions
           initialProvider={audioProvider}
           source={audioSource}
+          onSelectProvider={setAudioProvider}
           onSentence={provider => {
             dismiss();
             setAudioProvider(provider);
@@ -535,8 +515,7 @@ function ReaderContent({
         entry.end === segment.text.length,
     );
     const savedTranslation = model.translations?.get(segment.id);
-    const hasNote = items.some(annotation => Boolean(annotation.note?.trim()));
-    const translationVisible = model.isTranslationVisible(segment.id, hasNote);
+    const translationVisible = model.isTranslationVisible(segment.id, items);
     showPopup(
       ({ dismiss }) => {
         // The overlay host has a single active surface. Release the tools before opening an editor.
@@ -546,6 +525,14 @@ function ReaderContent({
         };
         return (
           <Block gap="sm">
+            <Button
+              t18n="reader.annotation.noteWord"
+              variant="secondary"
+              icon={<Icon name="note" size="sm" tone="onSelected" />}
+              disabled={controlsDisabled}
+              onPress={choose(() => model.showAnnotation(segment, returnFocus))}
+              testID="reader.annotation.create"
+            />
             <Button
               t18n="reader.quickTranslate"
               variant="outline"
@@ -566,7 +553,7 @@ function ReaderContent({
                 variant="outline"
                 icon={<Icon name="eye" size="sm" tone="action" />}
                 onPress={choose(() =>
-                  model.toggleTranslationVisibility(segment.id, hasNote),
+                  model.toggleTranslationVisibility(segment.id, items),
                 )}
                 testID="reader.translation.toggle"
               />
@@ -694,17 +681,17 @@ function ReaderContent({
         }
       />
       <ScreenWrapper
-        safeAreaEdges={['left', 'right', 'bottom']}
+        safeAreaEdges={['left', 'right']}
         contentWidth="full"
-        padding="vertical"
+        padding="none"
         testID="reader.screen.root"
       >
         {result === null ? (
-          <View style={styles.column}>
+          <View style={[styles.column, styles.screenTop]}>
             <Loading testID="reader.loading" />
           </View>
         ) : result.kind === 'left' ? (
-          <View style={styles.column}>
+          <View style={[styles.column, styles.screenTop]}>
             <ErrorState
               titleKey={readerErrorKey(result.error)}
               onRetry={model.reload}
@@ -713,14 +700,21 @@ function ReaderContent({
             />
           </View>
         ) : document && document.segments.length === 0 ? (
-          <View style={styles.column}>
+          <View style={[styles.column, styles.screenTop]}>
             <EmptyState titleKey="reader.empty" testID="reader.empty" />
           </View>
         ) : (
           document && (
             <>
               {!focusMode && (
-                <View style={[styles.column, styles.readingProgress]}>
+                <View
+                  style={[
+                    styles.column,
+                    styles.screenTop,
+                    styles.readingProgress,
+                    materialAudio && styles.readingProgressWithAudio,
+                  ]}
+                >
                   <Text
                     variant="caption"
                     tone="secondary"
@@ -810,22 +804,7 @@ function ReaderContent({
                 keyExtractor={item => item.id}
                 refreshing={model.refreshing}
                 onRefresh={model.reload}
-                onScrollToIndexFailed={({ index, averageItemLength }) => {
-                  if (retries.current >= 8) {
-                    return;
-                  }
-                  retries.current += 1;
-                  list.current?.scrollToOffset({
-                    offset: Math.max(0, index * averageItemLength),
-                    animated: false,
-                  });
-                  if (scrollRetry.current !== null) {
-                    clearTimeout(scrollRetry.current);
-                  }
-                  scrollRetry.current = setTimeout(() => {
-                    scrollToSentence(index);
-                  }, 80);
-                }}
+                onScrollToIndexFailed={onScrollToIndexFailed}
                 renderItem={({ item, index }) => {
                   const current = index === currentIndex;
                   const items = annotations.get(item.id) ?? [];
@@ -835,27 +814,12 @@ function ReaderContent({
                   const statusText = statuses
                     .map(status => translate(vocabularyStatusLabels[status]))
                     .join(', ');
-                  const hasNote = items.some(annotation =>
-                    Boolean(annotation.note?.trim()),
-                  );
                   const translationVisible = model.isTranslationVisible(
                     item.id,
-                    hasNote,
+                    items,
                   );
                   return (
-                    <View
-                      style={styles.sentenceCard}
-                      onLayout={
-                        current
-                          ? () => {
-                              if (pendingScrollIndex.current === index) {
-                                pendingScrollIndex.current = null;
-                                scrollToSentence(index);
-                              }
-                            }
-                          : undefined
-                      }
-                    >
+                    <View style={styles.sentenceCard}>
                       <Block gap="xs">
                         <Pressable
                           accessibilityRole="button"
@@ -866,10 +830,11 @@ function ReaderContent({
                           accessibilityLabel={[
                             item.text,
                             statusText,
-                            ...marks.flatMap(mark =>
-                              mark.meaning
-                                ? [`${mark.text} · ${mark.meaning}`]
-                                : [],
+                            ...visibleVocabularyGlosses(items, marks).flatMap(
+                              mark =>
+                                mark.meaning
+                                  ? [`${mark.text} · ${mark.meaning}`]
+                                  : [],
                             ),
                             ...items.flatMap(annotation =>
                               annotation.note
@@ -884,6 +849,11 @@ function ReaderContent({
                           style={[styles.sentence, current && styles.current]}
                           testID={`reader.sentence.${index}`}
                         >
+                          {current && (
+                            <ReaderSentenceHighlight
+                              reduceMotion={reduceMotion}
+                            />
+                          )}
                           <SentenceText
                             text={item.text}
                             annotations={items}
@@ -981,60 +951,66 @@ function ReaderContent({
                 }}
               />
               {materialAudio && audioProvider ? (
-                <View style={styles.column} testID="reader.audio.material.dock">
-                  <ReaderArticleAudio
-                    key={`audio-${document.id}-${document.contentVersion}-${audioProvider}`}
-                    document={document}
-                    provider={audioProvider}
-                    selectedSegmentId={currentSegment?.id}
-                    onPlaybackSegment={segmentId => {
-                      setPlayingSegmentId(segmentId);
-                      model.selectSegment(segmentId);
-                      const nextIndex = document.segments.findIndex(
-                        item => item.id === segmentId,
-                      );
-                      if (nextIndex >= 0) {
-                        pendingScrollIndex.current = nextIndex;
-                        scrollToSentence(nextIndex);
+                <ThemedSafeAreaView
+                  edges={['bottom']}
+                  style={styles.audioDock}
+                  testID="reader.audio.material.dock"
+                >
+                  <View style={styles.audioDockInner}>
+                    <ReaderArticleAudio
+                      key={`audio-${document.id}-${document.contentVersion}-${audioProvider}`}
+                      document={articleAudioDocument ?? document}
+                      provider={audioProvider}
+                      selectedSegmentId={currentSegment?.id}
+                      onPlaybackSegment={segmentId => {
+                        setPlayingSegmentId(segmentId);
+                        model.selectSegment(segmentId);
+                      }}
+                      onPrepareOffline={openOfflineAudio}
+                      onClose={() => setMaterialAudio(false)}
+                      headerActions={
+                        !focusMode &&
+                        currentSegment && (
+                          <>
+                            <IconButton
+                              icon="listening"
+                              labelKey="reader.audio.options"
+                              onPress={() => showAudioOptions(currentSegment)}
+                              testID="reader.audio.open"
+                            />
+                            <IconButton
+                              icon="more"
+                              labelKey="reader.sentenceTools"
+                              onPress={() => showSentenceTools(currentSegment)}
+                              testID="reader.sentenceTools.open"
+                            />
+                            <Button
+                              iconOnly
+                              icon={
+                                <Icon name="note" size="sm" tone="action" />
+                              }
+                              variant="ghost"
+                              t18n="reader.annotation.noteWord"
+                              onPress={() =>
+                                model.showAnnotation(
+                                  currentSegment,
+                                  returnFocus,
+                                )
+                              }
+                              pressableRef={selectionButton}
+                              testID="reader.select"
+                            />
+                          </>
+                        )
                       }
-                    }}
-                    onPrepareOffline={openOfflineAudio}
-                    onClose={() => setMaterialAudio(false)}
-                    headerActions={
-                      !focusMode &&
-                      currentSegment && (
-                        <>
-                          <IconButton
-                            icon="listening"
-                            labelKey="reader.audio.options"
-                            onPress={() => showAudioOptions(currentSegment)}
-                            testID="reader.audio.open"
-                          />
-                          <IconButton
-                            icon="more"
-                            labelKey="reader.sentenceTools"
-                            onPress={() => showSentenceTools(currentSegment)}
-                            testID="reader.sentenceTools.open"
-                          />
-                          <Button
-                            iconOnly
-                            icon={<Icon name="note" />}
-                            variant="ghost"
-                            t18n="reader.annotation.select"
-                            onPress={() =>
-                              model.showAnnotation(currentSegment, returnFocus)
-                            }
-                            pressableRef={selectionButton}
-                            testID="reader.select"
-                          />
-                        </>
-                      )
-                    }
-                  />
-                </View>
-              ) : (
-                !focusMode &&
-                currentSegment && (
+                    />
+                  </View>
+                </ThemedSafeAreaView>
+              ) : !focusMode && currentSegment ? (
+                <ThemedSafeAreaView
+                  edges={['bottom']}
+                  style={styles.footerDock}
+                >
                   <View style={styles.column}>
                     <View style={styles.footer} testID="reader.toolbar">
                       <IconButton
@@ -1050,7 +1026,10 @@ function ReaderContent({
                       />
                       <View style={styles.footerActions}>
                         <Button
-                          t18n="reader.annotation.select"
+                          t18n="reader.annotation.noteWord"
+                          icon={
+                            <Icon name="note" size="sm" tone="onSelected" />
+                          }
                           variant="secondary"
                           disabled={controlsDisabled}
                           onPress={() =>
@@ -1083,7 +1062,9 @@ function ReaderContent({
                       />
                     </View>
                   </View>
-                )
+                </ThemedSafeAreaView>
+              ) : (
+                <ThemedSafeAreaView edges={['bottom']} />
               )}
             </>
           )

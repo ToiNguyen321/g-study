@@ -2,11 +2,6 @@ import { StyleSheet } from 'react-native-unistyles';
 
 export const styles = StyleSheet.create(
   ({ spacing, colors, radius, dimensions, borderWidths }) => ({
-    embedded: {
-      borderTopWidth: borderWidths.default,
-      borderTopColor: colors.border.default,
-      paddingTop: spacing.sm,
-    },
     header: {
       flexDirection: 'row',
       flexWrap: 'wrap',
@@ -27,10 +22,10 @@ export const styles = StyleSheet.create(
     },
     transport: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: spacing.md,
-      paddingTop: spacing.xs,
+      gap: spacing.sm,
     },
     secondaryControl: (active: boolean, disabled: boolean) => ({
       minWidth: dimensions.minTouchTarget,
@@ -80,7 +75,17 @@ export const styles = StyleSheet.create(
     nowPlaying: {
       borderRadius: radius.md,
       backgroundColor: colors.bg.surfaceMuted,
-      padding: spacing.sm,
+      paddingHorizontal: spacing.sm,
+      paddingVertical: spacing.xs,
+    },
+    playbackStatus: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+    },
+    playbackPhase: {
+      flex: 1,
+      minWidth: 0,
     },
     timelineWrap: {
       gap: spacing.xs,

@@ -48,3 +48,73 @@ export interface SampleAudioPlayer {
   ): Promise<AudioResult<PlayerSnapshot>>;
   stop(session: string): Promise<void>;
 }
+
+export type MaterialQueueCapabilities = {
+  backgroundQueue: boolean;
+  nowPlaying: boolean;
+};
+
+export type MaterialQueueItemInput = {
+  fileId: string;
+  durationMs: number;
+  label: string;
+};
+
+export type MaterialQueueStartInput = {
+  items: MaterialQueueItemInput[];
+  completeArticle: boolean;
+  speed: number;
+  repeatAll: boolean;
+  startIndex: number;
+  startPositionMs?: number;
+  paused?: boolean;
+};
+
+export type MaterialQueueState =
+  | 'playing'
+  | 'paused'
+  | 'interrupted'
+  | 'completed'
+  | 'stopped'
+  | 'failed';
+
+export type MaterialQueueCommand =
+  | 'play'
+  | 'pause'
+  | 'seek'
+  | 'seekItem'
+  | 'next'
+  | 'prev'
+  | 'speed'
+  | 'repeat'
+  | 'snapshot';
+
+export type MaterialQueueSnapshot = {
+  state: MaterialQueueState;
+  itemIndex: number;
+  itemPositionMs: number;
+  timelinePositionMs: number;
+  totalDurationMs: number;
+  speed: number;
+  repeatAll: boolean;
+  sequence: number;
+  errorCode?: 'missing' | 'unavailable' | 'cancelled';
+};
+
+export interface MaterialQueuePlayer {
+  capabilities(): Promise<MaterialQueueCapabilities>;
+  start(
+    session: string,
+    input: MaterialQueueStartInput,
+  ): Promise<AudioResult<MaterialQueueSnapshot>>;
+  control(
+    session: string,
+    command: MaterialQueueCommand,
+    value?: number,
+  ): Promise<AudioResult<MaterialQueueSnapshot>>;
+  append(
+    session: string,
+    items: MaterialQueueItemInput[],
+  ): Promise<AudioResult<MaterialQueueSnapshot>>;
+  stop(session: string): Promise<void>;
+}

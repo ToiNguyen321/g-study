@@ -15,8 +15,45 @@
 		761780EF2CA45674006654EF /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EE2CA45674006654EF /* SceneDelegate.swift */; };
 		761780FD2CA45674006654FA /* GStudyGemini.mm in Sources */ = {isa = PBXBuildFile; fileRef = 761780FC2CA45674006654FA /* GStudyGemini.mm */; };
 		81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */; };
+		A1B201012DF0000100112233 /* StudyWidgetTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B200012DF0000100112233 /* StudyWidgetTypes.swift */; };
+		A1B201022DF0000100112233 /* GStudyWidgetBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B200022DF0000100112233 /* GStudyWidgetBridge.swift */; };
+		A1B201032DF0000100112233 /* StudyWidgetTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B200012DF0000100112233 /* StudyWidgetTypes.swift */; };
+		A1B201042DF0000100112233 /* WidgetTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B200032DF0000100112233 /* WidgetTheme.swift */; };
+		A1B201052DF0000100112233 /* StudyWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B200042DF0000100112233 /* StudyWidgets.swift */; };
+		A1B201062DF0000100112233 /* StudyLiveActivityWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B200052DF0000100112233 /* StudyLiveActivityWidget.swift */; };
+		A1B201072DF0000100112233 /* StudyWidgetBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B200062DF0000100112233 /* StudyWidgetBundle.swift */; };
+		A1B201082DF0000100112233 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B200092DF0000100112233 /* WidgetKit.framework */; };
+		A1B201092DF0000100112233 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2000A2DF0000100112233 /* SwiftUI.framework */; };
+		A1B2010A2DF0000100112233 /* ActivityKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2000B2DF0000100112233 /* ActivityKit.framework */; settings = {ATTRIBUTES = (Weak, ); }; };
+		A1B2010B2DF0000100112233 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B200092DF0000100112233 /* WidgetKit.framework */; };
+		A1B2010C2DF0000100112233 /* ActivityKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2000B2DF0000100112233 /* ActivityKit.framework */; settings = {ATTRIBUTES = (Weak, ); }; };
+		A1B2010D2DF0000100112233 /* GStudyWidgetExtension.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = A1B200082DF0000100112233 /* GStudyWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		EDD91BB90677AD94D0D7A56D /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		A1B202092DF0000100112233 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 83CBB9F71A601CBA00E9B192 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A1B202012DF0000100112233;
+			remoteInfo = GStudyWidgetExtension;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		A1B202082DF0000100112233 /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				A1B2010D2DF0000100112233 /* GStudyWidgetExtension.appex in Embed App Extensions */,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		13B07F961A680F5B00A75B9A /* GStudy.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GStudy.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -32,6 +69,17 @@
 		81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = GStudy/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		8485CE8C4029BA497ADB0775 /* libPods-GStudy.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-GStudy.a"; sourceTree = BUILT_PRODUCTS_DIR; };
 		9AC396065B68A5E6556996C8 /* Pods-GStudy.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-GStudy.debug.xcconfig"; path = "Target Support Files/Pods-GStudy/Pods-GStudy.debug.xcconfig"; sourceTree = "<group>"; };
+		A1B200012DF0000100112233 /* StudyWidgetTypes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = StudyWidgetTypes.swift; path = Shared/StudyWidgetTypes.swift; sourceTree = "<group>"; };
+		A1B200022DF0000100112233 /* GStudyWidgetBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = GStudyWidgetBridge.swift; path = GStudy/GStudyWidgetBridge.swift; sourceTree = "<group>"; };
+		A1B200032DF0000100112233 /* WidgetTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WidgetTheme.swift; path = GStudyWidgetExtension/WidgetTheme.swift; sourceTree = "<group>"; };
+		A1B200042DF0000100112233 /* StudyWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = StudyWidgets.swift; path = GStudyWidgetExtension/StudyWidgets.swift; sourceTree = "<group>"; };
+		A1B200052DF0000100112233 /* StudyLiveActivityWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = StudyLiveActivityWidget.swift; path = GStudyWidgetExtension/StudyLiveActivityWidget.swift; sourceTree = "<group>"; };
+		A1B200062DF0000100112233 /* StudyWidgetBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = StudyWidgetBundle.swift; path = GStudyWidgetExtension/StudyWidgetBundle.swift; sourceTree = "<group>"; };
+		A1B200072DF0000100112233 /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = Info.plist; path = GStudyWidgetExtension/Info.plist; sourceTree = "<group>"; };
+		A1B200082DF0000100112233 /* GStudyWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = GStudyWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A1B200092DF0000100112233 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
+		A1B2000A2DF0000100112233 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
+		A1B2000B2DF0000100112233 /* ActivityKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ActivityKit.framework; path = System/Library/Frameworks/ActivityKit.framework; sourceTree = SDKROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -41,6 +89,18 @@
 			files = (
 				6AC4421B9DDEAEA54217C748 /* libPods-GStudy.a in Frameworks */,
 				761780B12CA45674006654AA /* AVFoundation.framework in Frameworks */,
+				A1B2010B2DF0000100112233 /* WidgetKit.framework in Frameworks */,
+				A1B2010C2DF0000100112233 /* ActivityKit.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1B202062DF0000100112233 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A1B201082DF0000100112233 /* WidgetKit.framework in Frameworks */,
+				A1B201092DF0000100112233 /* SwiftUI.framework in Frameworks */,
+				A1B2010A2DF0000100112233 /* ActivityKit.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -55,6 +115,7 @@
 				761780FC2CA45674006654FA /* GStudyGemini.mm */,
 				761780AE2CA45674006654AA /* GStudyMedia.mm */,
 				761780EE2CA45674006654EF /* SceneDelegate.swift */,
+				A1B200022DF0000100112233 /* GStudyWidgetBridge.swift */,
 				13B07FB61A68108700A75B9A /* Info.plist */,
 				81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */,
 				13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */,
@@ -62,11 +123,34 @@
 			name = GStudy;
 			sourceTree = "<group>";
 		};
+		A1B203012DF0000100112233 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				A1B200012DF0000100112233 /* StudyWidgetTypes.swift */,
+			);
+			name = Shared;
+			sourceTree = "<group>";
+		};
+		A1B203022DF0000100112233 /* GStudyWidgetExtension */ = {
+			isa = PBXGroup;
+			children = (
+				A1B200032DF0000100112233 /* WidgetTheme.swift */,
+				A1B200042DF0000100112233 /* StudyWidgets.swift */,
+				A1B200052DF0000100112233 /* StudyLiveActivityWidget.swift */,
+				A1B200062DF0000100112233 /* StudyWidgetBundle.swift */,
+				A1B200072DF0000100112233 /* Info.plist */,
+			);
+			name = GStudyWidgetExtension;
+			sourceTree = "<group>";
+		};
 		2D16E6871FA4F8E400B85C8A /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
 				8485CE8C4029BA497ADB0775 /* libPods-GStudy.a */,
 				761780B02CA45674006654AA /* AVFoundation.framework */,
+				A1B200092DF0000100112233 /* WidgetKit.framework */,
+				A1B2000A2DF0000100112233 /* SwiftUI.framework */,
+				A1B2000B2DF0000100112233 /* ActivityKit.framework */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -91,6 +175,8 @@
 			isa = PBXGroup;
 			children = (
 				13B07FAE1A68108700A75B9A /* GStudy */,
+				A1B203012DF0000100112233 /* Shared */,
+				A1B203022DF0000100112233 /* GStudyWidgetExtension */,
 				832341AE1AAA6A7D00B99B32 /* Libraries */,
 				83CBBA001A601CBA00E9B192 /* Products */,
 				2D16E6871FA4F8E400B85C8A /* Frameworks */,
@@ -105,6 +191,7 @@
 			isa = PBXGroup;
 			children = (
 				13B07F961A680F5B00A75B9A /* GStudy.app */,
+				A1B200082DF0000100112233 /* GStudyWidgetExtension.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -123,15 +210,34 @@
 				00DD1BFF1BD5951E006B06BC /* Bundle React Native code and images */,
 				C23737F6313C0C2A9775118B /* [CP] Embed Pods Frameworks */,
 				2AE66AD0F468026C5E7D40EE /* [CP] Copy Pods Resources */,
+				A1B202082DF0000100112233 /* Embed App Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				A1B2020A2DF0000100112233 /* PBXTargetDependency */,
 			);
 			name = GStudy;
 			productName = GStudy;
 			productReference = 13B07F961A680F5B00A75B9A /* GStudy.app */;
 			productType = "com.apple.product-type.application";
+		};
+		A1B202012DF0000100112233 /* GStudyWidgetExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A1B202022DF0000100112233 /* Build configuration list for PBXNativeTarget "GStudyWidgetExtension" */;
+			buildPhases = (
+				A1B202052DF0000100112233 /* Sources */,
+				A1B202062DF0000100112233 /* Frameworks */,
+				A1B202072DF0000100112233 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = GStudyWidgetExtension;
+			productName = GStudyWidgetExtension;
+			productReference = A1B200082DF0000100112233 /* GStudyWidgetExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -160,6 +266,7 @@
 			projectRoot = "";
 			targets = (
 				13B07F861A680F5B00A75B9A /* GStudy */,
+				A1B202012DF0000100112233 /* GStudyWidgetExtension */,
 			);
 		};
 /* End PBXProject section */
@@ -172,6 +279,13 @@
 				81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */,
 				13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */,
 				EDD91BB90677AD94D0D7A56D /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1B202072DF0000100112233 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -261,10 +375,32 @@
 				761780FD2CA45674006654FA /* GStudyGemini.mm in Sources */,
 				761780AF2CA45674006654AA /* GStudyMedia.mm in Sources */,
 				761780EF2CA45674006654EF /* SceneDelegate.swift in Sources */,
+				A1B201012DF0000100112233 /* StudyWidgetTypes.swift in Sources */,
+				A1B201022DF0000100112233 /* GStudyWidgetBridge.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1B202052DF0000100112233 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A1B201032DF0000100112233 /* StudyWidgetTypes.swift in Sources */,
+				A1B201042DF0000100112233 /* WidgetTheme.swift in Sources */,
+				A1B201052DF0000100112233 /* StudyWidgets.swift in Sources */,
+				A1B201062DF0000100112233 /* StudyLiveActivityWidget.swift in Sources */,
+				A1B201072DF0000100112233 /* StudyWidgetBundle.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A1B2020A2DF0000100112233 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A1B202012DF0000100112233 /* GStudyWidgetExtension */;
+			targetProxy = A1B202092DF0000100112233 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		13B07F941A680F5B00A75B9A /* Debug */ = {
@@ -483,6 +619,59 @@
 			};
 			name = Release;
 		};
+		A1B202032DF0000100112233 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = WX7J8CMT49;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = GStudyWidgetExtension/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.danik.gstudy.GStudyWidgetExtension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		A1B202042DF0000100112233 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = WX7J8CMT49;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = GStudyWidgetExtension/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.danik.gstudy.GStudyWidgetExtension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -491,6 +680,15 @@
 			buildConfigurations = (
 				13B07F941A680F5B00A75B9A /* Debug */,
 				13B07F951A680F5B00A75B9A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A1B202022DF0000100112233 /* Build configuration list for PBXNativeTarget "GStudyWidgetExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A1B202032DF0000100112233 /* Debug */,
+				A1B202042DF0000100112233 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

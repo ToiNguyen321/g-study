@@ -13,12 +13,18 @@ export const styles = StyleSheet.create(
       maxWidth: dimensions.readerMaxWidth,
       paddingHorizontal: { phone: spacing.lg, tablet: spacing.xl },
     },
+    screenTop: {
+      paddingTop: { phone: spacing.lg, tablet: spacing.xl },
+    },
     headerActions: {
       flexDirection: 'row',
       alignItems: 'center',
     },
     readingProgress: {
       gap: spacing.xs,
+    },
+    readingProgressWithAudio: {
+      paddingBottom: spacing.sm,
     },
     progressTrack: {
       height: spacing.xs,
@@ -48,6 +54,14 @@ export const styles = StyleSheet.create(
     },
     current: {
       borderStartColor: colors.border.focus,
+    },
+    currentHighlight: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      borderRadius: radius.sm,
       backgroundColor: colors.bg.surface,
     },
     reading: (fontSize: ReadingFontSize, lineSpacing: ReadingLineSpacing) => ({
@@ -213,6 +227,30 @@ export const styles = StyleSheet.create(
       flexWrap: 'wrap',
       justifyContent: 'center',
       gap: spacing.xs,
+    },
+    footerDock: {
+      paddingBottom: { phone: spacing.lg, tablet: spacing.xl },
+    },
+    audioDock: {
+      width: '100%',
+      backgroundColor: colors.bg.surface,
+      borderTopWidth: borderWidths.default,
+      borderTopColor: colors.border.default,
+      borderTopLeftRadius: radius.lg,
+      borderTopRightRadius: radius.lg,
+      shadowColor: colors.text.primary,
+      shadowOffset: { width: 0, height: -2 },
+      shadowOpacity: 0.06,
+      shadowRadius: 8,
+      elevation: 6,
+    },
+    audioDockInner: {
+      alignSelf: 'center',
+      width: '100%',
+      maxWidth: dimensions.readerMaxWidth,
+      paddingHorizontal: { phone: spacing.lg, tablet: spacing.xl },
+      paddingTop: spacing.md,
+      paddingBottom: spacing.md,
     },
   }),
 );

@@ -57,6 +57,7 @@ export function SampleAudioPlayer({
     error,
     generate,
     control,
+    seekBy,
     reload,
     voice,
     selectVoice,
@@ -204,12 +205,8 @@ export function SampleAudioPlayer({
               disabled={!duration || savingVoice}
               onAccessibilityAction={({ nativeEvent }) => {
                 if (!duration || savingVoice) return;
-                const step =
-                  nativeEvent.actionName === 'increment' ? 5000 : -5000;
-                control(
-                  'seek',
-                  Math.min(duration, Math.max(0, position + step)),
-                );
+                if (nativeEvent.actionName === 'increment') seekBy(5000);
+                if (nativeEvent.actionName === 'decrement') seekBy(-5000);
               }}
               onLayout={({ nativeEvent }) =>
                 setTrackWidth(nativeEvent.layout.width)

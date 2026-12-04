@@ -14,7 +14,7 @@ Reader mặc định lưu từ hoặc cụm từ khi người dùng bấm **Tô 
 
 Với ghi chú một từ trong Reader, ô **Lưu ghi chú này vào Từ vựng** mặc định bật. Lưu hoặc sửa khi ô được tick cập nhật ghi chú cá nhân của mục từ và nghĩa ôn tương ứng, giữ các nghĩa khác, lịch ôn và liên kết nghĩa đang có. Reader lưu chú thích và cập nhật Từ vựng trong cùng transaction. Sửa ghi chú từ vựng trực tiếp trong trình chỉnh sửa của mục từ chỉ cập nhật ghi chú cá nhân của mục đó.
 
-Delta theo yêu cầu chủ dự án 03/12/2026: ghi chú một từ có nội dung được lưu đồng thời thành một nghĩa có thể ôn; câu nguồn được dùng làm ví dụ. Sửa ghi chú cập nhật nghĩa liên quan thay vì tạo sense trùng. Từ vựng có thể lọc danh sách theo toàn bộ từ hoặc theo bài có occurrence, và có CTA học phạm vi đang chọn.
+Delta theo yêu cầu chủ dự án 03/12/2026: ghi chú một từ có nội dung được lưu đồng thời thành một nghĩa có thể ôn; câu nguồn được dùng làm ví dụ. Sửa ghi chú cập nhật đúng nghĩa đã liên kết với vị trí từ trong câu. Nếu nghĩa cũ đang được dùng ở vị trí khác, giữ nghĩa cũ và gắn vị trí đang sửa với nghĩa phù hợp. Từ vựng có thể lọc danh sách theo toàn bộ từ hoặc theo bài có occurrence, và có CTA học phạm vi đang chọn.
 
 ### Nghiệm thu
 - F03-A1: lưu thủ công offline; thêm nghĩa sau tạo đúng một thẻ.

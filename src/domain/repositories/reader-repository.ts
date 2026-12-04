@@ -19,7 +19,7 @@ export type HighlightedVocabularySuggestion = {
 
 export type AnnotationVocabularyOptions =
   | HighlightedVocabularySuggestion
-  | { saveWordNote: true };
+  | { saveWordNote: true; previousNote?: string | null };
 
 export type ReaderError =
   | CustomError

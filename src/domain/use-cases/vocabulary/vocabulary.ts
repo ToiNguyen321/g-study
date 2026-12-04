@@ -118,8 +118,12 @@ export function createVocabulary(
 
   return {
     ...service,
-    /** Copies an explicitly saved Reader note without replacing the word's senses or source link. */
-    async saveNotedWord(source: VocabularySource, personalNote: string) {
+    /** Updates the matching occurrence without replacing meanings used at other offsets. */
+    async saveNotedWord(
+      source: VocabularySource,
+      personalNote: string,
+      previousNote?: string | null,
+    ) {
       if (!isSingleReaderWord(source.text)) return rejected('invalidSelection');
       const found = await service.find(source.text, 'word');
       if (found.kind === 'left') return found;
@@ -138,21 +142,35 @@ export function createVocabulary(
           processor.normalize(sense.meaning) ===
           processor.normalize(personalNote),
       );
-      const previousNoteSense = original?.personalNote
-        ? original.senses.find(
-            sense =>
-              processor.normalize(sense.meaning) ===
-              processor.normalize(original.personalNote),
-          )
-        : undefined;
+      const occurrence = original?.occurrences.find(
+        item =>
+          item.materialId === source.materialId &&
+          item.contentVersion === source.contentVersion &&
+          item.segmentId === source.segmentId &&
+          item.start === source.start &&
+          item.end === source.end,
+      );
+      const previousNoteSense =
+        previousNote && occurrence?.senseId
+          ? original?.senses.find(
+              sense =>
+                sense.id === occurrence.senseId &&
+                processor.normalize(sense.meaning) ===
+                  processor.normalize(previousNote),
+            )
+          : undefined;
       if (
         original &&
         previousNoteSense &&
         personalNote.trim() &&
-        !existingSense
+        !existingSense &&
+        !original.occurrences.some(
+          item =>
+            item.id !== occurrence?.id && item.senseId === previousNoteSense.id,
+        )
       ) {
         const updatedSense = await service.saveSense(
-          previousNoteSense.id,
+          original.id,
           { ...previousNoteSense, meaning: personalNote },
           previousNoteSense,
         );

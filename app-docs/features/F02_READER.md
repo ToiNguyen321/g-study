@@ -19,11 +19,11 @@ Nhu cầu: đọc, chọn chữ, lưu nghĩa/ghi chú không rời ngữ cảnh.
 
 ### Chọn chữ để ghi chú
 
-Khi mở bảng chọn chữ, chưa có chữ nào được chọn. Ở chế độ Một từ, chạm một từ để chọn hoặc thay thế từ đang chọn. Ở chế độ Cụm từ, chạm hai đầu của cụm theo thứ tự bất kỳ. App lấy cả phần văn bản ở giữa từ câu gốc. Chọn cả câu là một thao tác riêng. Bảng chỉ cho lưu ghi chú, tô màu, giải nghĩa hoặc thêm từ vựng khi đã chọn xong.
+Nút **Ghi chú từ** mở bảng chọn chữ trực tiếp từ thanh Reader hoặc Công cụ câu. Khi mở bảng, chưa có chữ nào được chọn. Ở chế độ Một từ, chạm một từ để chọn hoặc thay thế từ đang chọn. Ở chế độ Cụm từ, chạm hai đầu của cụm theo thứ tự bất kỳ. App lấy cả phần văn bản ở giữa từ câu gốc. Chọn cả câu là một thao tác riêng. Chọn lại đúng khoảng đã ghi chú trong câu sẽ điền sẵn nội dung và màu. Lưu cập nhật ghi chú đó theo revision hiện tại. Hai lần xuất hiện của cùng một từ có bản nháp và ghi chú riêng. Bảng chỉ cho lưu ghi chú, tô màu, giải nghĩa hoặc thêm từ vựng khi đã chọn xong.
 
 ### Chế độ đọc
 
-Reader mặc định chỉ hiện bản gốc. Có thể hiện bản dịch đã lưu cho câu đang đọc, cho câu có ghi chú cá nhân hoặc cho tất cả câu trong phiên bản hiện tại. Nút hiện/ẩn bản dịch cho phép điều chỉnh riêng câu đang đọc. Mở tùy chọn đọc để bật Đọc tập trung, ẩn thanh công cụ và nút chuyển câu trong khi giữ bản dịch, chú thích và thao tác chạm vào câu. Nút hình mắt trên tiêu đề khôi phục công cụ. Chế độ hiện bản dịch và Đọc tập trung áp dụng trong phiên mở Reader.
+Reader mặc định chỉ hiện bản gốc. Có thể hiện bản dịch đã lưu cho câu đang đọc, cho câu có ghi chú cá nhân hoặc cho tất cả câu trong phiên bản hiện tại. Với câu có ghi chú một từ, Reader mặc định ẩn bản dịch AI cả câu và ưu tiên nghĩa người dùng ghi ngay trên từ. Nút hiện/ẩn bản dịch cho phép mở lại bản dịch của câu khi cần. Mở tùy chọn đọc để bật Đọc tập trung, ẩn thanh công cụ và nút chuyển câu trong khi giữ bản dịch, chú thích và thao tác chạm vào câu. Nút hình mắt trên tiêu đề khôi phục công cụ. Chế độ hiện bản dịch và Đọc tập trung áp dụng trong phiên mở Reader.
 
 
 ## Hợp đồng dữ liệu và tích hợp
@@ -49,11 +49,11 @@ B  Câu 1. Văn bản ...
    Câu 4. ...
 F  [Trước] [Luyện tập] [Sau]
 ```
-- Reader maxWidth 640, reading 18/30, đoạn cách 12–16; không bọc từng câu trong card lớn. Câu hiện tại có chỉ báo cạnh + nhãn accessibility. Tap câu chọn current; trước/sau scroll đến câu, đầu/cuối disabled. Lưu ReadingProgress theo F02, không ghi mỗi frame. Menu Sửa bài, tùy chọn đọc; Tùy chọn chữ chọn cỡ 16/18/20/22 và giãn dòng Hẹp/Vừa/Rộng, lưu local. Ghi chú hiện dạng chữ nhỏ ở trên từ hoặc đầu cụm tương ứng, theo đúng offset của annotation. Nút Nghe câu mở player C08 cho câu hiện tại khi đã có T07.
+- Reader maxWidth 640, reading 18/30, đoạn cách 12–16; không bọc từng câu trong card lớn. Câu hiện tại có chỉ báo cạnh + nhãn accessibility. Khi chạm câu hoặc bấm Trước/Sau, Reader cuộn một lần sau khi bố cục cập nhật và làm hiện nhẹ nền câu mới. Khi bật Giảm chuyển động, cuộn và hiện chỉ báo ngay. Đầu/cuối vô hiệu thao tác tương ứng. Lưu ReadingProgress theo F02, không ghi mỗi frame. Menu Sửa bài, tùy chọn đọc; Tùy chọn chữ chọn cỡ 16/18/20/22 và giãn dòng Hẹp/Vừa/Rộng, lưu local. Ghi chú hiện dạng chữ nhỏ ở trên từ hoặc đầu cụm tương ứng, theo đúng offset của annotation. Nút Nghe câu mở player C08 cho câu hiện tại khi đã có T07.
 - Chọn từ/cụm trong 1 segment mở O01 với range chính xác; không đoán từ lặp. Highlight trạng thái theo theme. Bản dịch thiếu hiện “Chưa có bản dịch” + thêm thủ công/AI khi T06 xong. Không khóa đọc nếu offline. CTA Luyện tập mở luồng chọn mode hiện có kèm materialId, segmentId. T15 thêm “Học từ của bài” trực tiếp tại S04, chỉ occurrence đúng material/version, giữ vị trí đọc. Thiếu/archive/version đổi hiện banner, refresh/back an toàn.
 - Hàng thao tác câu hiện tại có hai nút biểu tượng kèm nhãn trợ năng: Chọn cách nghe và Công cụ câu. Chọn cách nghe cho chọn nguồn Gemini hoặc KittenTTS, rồi chọn Nghe câu hoặc Nghe cả bài. Nguồn được nhớ trong phiên Reader. KittenTTS thiếu model/audio có lối đến màn Audio offline của bài. Khi phát cả bài, Reader cuộn theo câu KittenTTS hoặc tới câu đầu của đoạn Gemini. Trong player có Nhảy tới câu và Phát từ câu đang đọc. Chỉ một player trong Reader được mở. Dịch nhanh nằm trong Công cụ câu. Xem [hợp đồng audio](F05_LISTENING.md).
-- Khi chưa chọn nguồn trong phiên, Reader ưu tiên KittenTTS nếu câu hiện tại có audio đã lưu đúng cấu hình. Trình phát cả bài nằm ở chân Reader, có Chọn chữ và Công cụ câu. Giữ thanh tua và vị trí gần nhất khi chuyển file audio, tạm khóa tua cho đến khi file mới sẵn sàng.
-- Nghĩa từ vựng đã lưu cùng vị trí trong bài hiện ở từ hoặc đầu cụm đã lưu, cùng vùng hiển thị ghi chú. Với từ trùng chữ ở vị trí khác, chỉ hiện trạng thái từ vựng theo quy tắc nhận diện hiện có, không dùng nghĩa của vị trí đã lưu cho chỗ khác.
+- Khi chưa chọn nguồn trong phiên, Reader ưu tiên KittenTTS nếu câu hiện tại có audio đã lưu đúng cấu hình. Trình phát cả bài nằm ở chân Reader, có Chọn chữ và Công cụ câu. Khi dock mở, chừa khoảng cách dưới tiến độ Câu X/Y. Giữ hàng trạng thái ở cùng vị trí khi chuyển giữa chuẩn bị và phát, cập nhật số câu ngay trong hàng. Giữ thanh tua và vị trí gần nhất khi chuyển file audio, tạm khóa tua cho đến khi file mới sẵn sàng.
+- Nghĩa từ vựng đã lưu cùng vị trí trong bài hiện ở từ hoặc đầu cụm đã lưu. Nếu cùng vị trí có ghi chú cá nhân, chỉ hiển thị ghi chú cá nhân ở đó. Với từ trùng chữ ở vị trí khác, chỉ hiện trạng thái từ vựng theo quy tắc nhận diện hiện có, không dùng nghĩa của vị trí đã lưu cho chỗ khác.
 
 ### O01 — Sheet chọn chữ / ghi chú Reader
 Task T03/T04/T06 · [F02](F02_READER.md), [F03](F03_VOCABULARY.md).
@@ -68,7 +68,7 @@ Task T03/T04/T06 · [F02](F02_READER.md), [F03](F03_VOCABULARY.md).
    [Lưu ghi chú]
 ```
 - Hiện chính xác selected text + context; action lưu từ mở S07 hoặc sheet form tương đương; chưa T04 thì không hiện CTA giả. Ghi chú thêm/sửa/xóa có xác nhận xóa; cancel không ghi dữ liệu. AI gợi ý editable, không tự lưu. T03 dùng chọn từ hoặc chọn hai đầu của cụm theo offset UTF-16. Có nút chọn cả câu. Sheet scroll/keyboard, đóng trả focus Reader.
-- Mặc định ở chế độ Một từ và chưa có lựa chọn. Chế độ Cụm từ chỉ cho lưu sau khi chạm hai từ khác nhau. Đổi chế độ xóa lựa chọn cũ và giữ nội dung ghi chú đang nhập. Chọn cả câu xác nhận phạm vi cả câu ngay.
+- Mặc định ở chế độ Một từ và chưa có lựa chọn. Chế độ Cụm từ chỉ cho lưu sau khi chạm hai từ khác nhau. Đổi chế độ xóa lựa chọn hiển thị và giữ bản nháp để khôi phục khi chọn lại đúng khoảng. Chọn cả câu xác nhận phạm vi cả câu ngay.
 - Khi bật tự lưu và đang chọn từ hoặc cụm, nút **Tô màu và lưu từ** xác nhận lưu từ cùng ngữ cảnh và nghĩa gợi ý đang hiển thị, nếu có. Nút **Tô màu đánh dấu** dùng cho cả câu và khi tắt tùy chọn.
 - Khi ghi chú một từ, **Lưu ghi chú này vào Từ vựng** bật mặc định. Lưu mới hoặc sửa ghi chú khi ô được tick cũng lưu nội dung vào ghi chú cá nhân của mục từ và gắn đúng ngữ cảnh. Bỏ tick chỉ lưu ghi chú trong bài. Trong Công cụ câu, **Sửa ghi chú từ vựng** mở trình chỉnh sửa mục từ đã lưu.
 

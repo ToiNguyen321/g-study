@@ -12,15 +12,17 @@ import { useOfflineTts } from '@/presentation/hooks/use-offline-tts';
 
 const providers = ['gemini', 'kitten'] as const;
 
-/** Keeps the choice in the sheet until the user opens a listening mode. */
+/** Keeps the choice in the sheet until the user opens a listening mode or closes after selecting. */
 export function ReaderAudioOptions({
   initialProvider,
   source,
+  onSelectProvider,
   onSentence,
   onArticle,
 }: {
   initialProvider?: SampleAudioProvider;
   source: SampleAudioSource;
+  onSelectProvider?: (provider: SampleAudioProvider) => void;
   onSentence: (provider: SampleAudioProvider) => void;
   onArticle: (provider: SampleAudioProvider) => void;
 }) {
@@ -62,7 +64,10 @@ export function ReaderAudioOptions({
             t18n={`reader.audio.provider.${option}`}
             variant={provider === option ? 'secondary' : 'outline'}
             selected={provider === option}
-            onPress={() => setChoice(option)}
+            onPress={() => {
+              setChoice(option);
+              onSelectProvider?.(option);
+            }}
             testID={`reader.audio.provider.${option}`}
           />
         ))}

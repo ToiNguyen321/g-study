@@ -1,7 +1,11 @@
 import { useNavigation } from '@react-navigation/native';
 import { useRef, useState } from 'react';
 
-import { useLocalWorkspaceActions } from '@/app/local-workspace-provider';
+import {
+  useLocalWorkspace,
+  useLocalWorkspaceActions,
+} from '@/app/local-workspace-provider';
+import { localApp } from '@/di/local-app';
 import type {
   BackupError,
   ValidatedBackupPackage,
@@ -13,6 +17,7 @@ type BusyState = 'export' | 'pick' | 'restore' | null;
 export function useBackupRestoreViewModel() {
   const backup = useBackup();
   const navigation = useNavigation();
+  const { profile, languageProfile, settings } = useLocalWorkspace();
   const { reloadWorkspace } = useLocalWorkspaceActions();
   const [busy, setBusy] = useState<BusyState>(null);
   const [error, setError] = useState<BackupError | null>(null);
@@ -83,11 +88,21 @@ export function useBackupRestoreViewModel() {
     setConfirmRestore(false);
     try {
       const result = await backup.restorePackage(pickedPackage);
+      const widgetService =
+        typeof localApp.widgets === 'function'
+          ? localApp.widgets(
+              { ownerId: profile.id, languageProfileId: languageProfile.id },
+              settings.uiLocale,
+            )
+          : null;
       if (result.kind === 'left') {
+        await widgetService?.handleRestore('failure').catch(() => {});
         setError(result.error);
         return;
       }
       await reloadWorkspace();
+      await widgetService?.handleRestore('success').catch(() => {});
+      await widgetService?.publishSnapshot().catch(() => {});
       setPickedPackage(null);
       setStatusMessageKey('backup.restoreSuccess');
     } finally {

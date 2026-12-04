@@ -467,8 +467,14 @@ export const styles = StyleSheet.create(theme => ({
   },
   chartDaysRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: theme.spacing.xs,
+    flexWrap: 'wrap',
+    gap: theme.spacing.xs,
+  },
+  chartPointChip: {
+    backgroundColor: theme.colors.bg.surfaceMuted,
+    borderRadius: theme.radius.sm,
+    paddingHorizontal: theme.spacing.sm,
+    paddingVertical: 2,
   },
   stageBarTrack: {
     height: 10,

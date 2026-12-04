@@ -1,7 +1,8 @@
+import { useNavigationContainerRef } from '@react-navigation/native';
 import { applyThemeMode } from '@/styles/unistyles';
 
 import { useLayoutEffect, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { StatusBar } from 'react-native';
 import {
   initialWindowMetrics,
@@ -18,6 +19,7 @@ import { useThemePreference } from '@/app/use-theme-preference';
 import { localApp } from '@/di/local-app';
 import { OverlayProvider } from '@/presentation/components/overlay-host';
 import { AppNavigation } from '@/presentation/navigation/app-navigation';
+import { useStudyDeepLinkAndWidgets } from '@/presentation/navigation/use-study-deep-link';
 import { ThemePreferenceProvider } from '@/styles/theme-provider';
 
 function ThemedStatusBar() {
@@ -31,7 +33,18 @@ function ThemedStatusBar() {
 
 function ThemedNavigation() {
   const { rt } = useUnistyles();
-  return <AppNavigation theme={navigationThemes[rt.themeName ?? 'light']} />;
+  const navigationRef = useNavigationContainerRef();
+  const [navReady, setNavReady] = useState(false);
+  useStudyDeepLinkAndWidgets(navigationRef, navReady);
+  return (
+    <AppNavigation
+      ref={
+        navigationRef as unknown as ComponentProps<typeof AppNavigation>['ref']
+      }
+      theme={navigationThemes[rt.themeName ?? 'light']}
+      onReady={() => setNavReady(true)}
+    />
+  );
 }
 
 function StartupAppearance({ children }: { children: ReactNode }) {

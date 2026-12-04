@@ -6,6 +6,7 @@
     "android": "react-native run-android",
     "format:check": "prettier --check .eslintrc.js App.tsx babel.config.js jest.config.js jest.setup.js .github/workflows/ci.yml 'src/**/*.{ts,tsx,json}' '__tests__/**/*.{ts,tsx}' 'test-utils/**/*.{js,ts,tsx}' 'metro.config.js'",
     "ios": "react-native run-ios",
+    "ios:real": "yarn ios --device KingDarkness --scheme GStudy",
     "lint": "eslint .",
     "start": "react-native start",
     "test": "node --experimental-sqlite ./node_modules/jest/bin/jest.js",

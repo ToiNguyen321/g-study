@@ -1,4 +1,4 @@
-import { FlatList, Modal, TextInput } from 'react-native';
+import { AccessibilityInfo, FlatList, Modal, TextInput } from 'react-native';
 import { act } from 'react-test-renderer';
 import type { ReactTestInstance } from 'react-test-renderer';
 
@@ -9,12 +9,25 @@ import { openTestDatabase } from '../test-utils/open-test-database';
 import { findByRole, findNative, press, render } from '../test-utils/render';
 
 const mockConnection = openTestDatabase();
+let setReducedMotion = (_value: boolean) => {};
 
 jest.mock('@/infrastructure/storage/open-local-database', () => ({
   openLocalDatabase: async () => mockConnection.database,
 }));
 
 afterAll(() => mockConnection.close());
+beforeEach(() => {
+  setReducedMotion = () => {};
+  jest
+    .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
+    .mockResolvedValue(false);
+  jest
+    .spyOn(AccessibilityInfo, 'addEventListener')
+    .mockImplementation((event, listener) => {
+      if (event === 'reduceMotionChanged') setReducedMotion = listener;
+      return { remove: jest.fn() };
+    });
+});
 
 async function enter(root: ReactTestInstance, id: string, text: string) {
   const input = root
@@ -95,13 +108,17 @@ test('mở Reader từ preview, chọn từ thứ hai và giữ tiến độ khi
   expect(scrollToIndexSpy).toHaveBeenCalledWith(
     expect.objectContaining({ index: 1, animated: true, viewPosition: 0.12 }),
   );
+  expect(scrollToIndexSpy).toHaveBeenCalledTimes(1);
+  scrollToOffsetSpy.mockClear();
+  await act(async () => setReducedMotion(true));
   await press(findNative(root, 'reader.previous')[0]);
   await act(async () => {
     await new Promise<void>(resolve => setTimeout(() => resolve(), 25));
   });
   expect(scrollToOffsetSpy).toHaveBeenCalledWith(
-    expect.objectContaining({ offset: 0, animated: true }),
+    expect.objectContaining({ offset: 0, animated: false }),
   );
+  expect(scrollToOffsetSpy).toHaveBeenCalledTimes(1);
   await press(findNative(root, 'reader.next')[0]);
   scrollToIndexSpy.mockRestore();
   scrollToOffsetSpy.mockRestore();

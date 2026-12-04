@@ -8,7 +8,7 @@ import type {
 import type { VocabularyMark } from '@/domain/use-cases/vocabulary/reader-marks';
 
 import { styles } from '../../styles';
-import { annotatedLines, textRuns } from './runs';
+import { annotatedLines, textRuns, visibleVocabularyGlosses } from './runs';
 
 export function SentenceText({
   text,
@@ -26,8 +26,9 @@ export function SentenceText({
   const runs = textRuns(text, annotations, marks);
   const notes = [
     ...annotations.filter(item => item.note),
-    ...marks.flatMap(({ start, end, meaning }) =>
-      meaning ? [{ start, end, note: meaning }] : [],
+    ...visibleVocabularyGlosses(annotations, marks).flatMap(
+      ({ start, end, meaning }) =>
+        meaning ? [{ start, end, note: meaning }] : [],
     ),
   ];
   const readingStyle = styles.reading(fontSize, lineSpacing);

@@ -7,17 +7,17 @@
 - Status: `SPECIFIED` đã có đặc tả, chưa xác minh bắt đầu; `TODO` chưa làm theo bằng chứng; `IN_PROGRESS` đang làm có bằng chứng; `PARTIAL` đã làm một phần/còn gate; `BLOCKED` không thể tiếp tục phần chính; `UNVERIFIED` tài liệu/source chưa đủ kết luận; `DONE` đạt AC/gate hoặc waiver được duyệt ghi rõ. Trạng thái cha không DONE khi subtask P0/gate bắt buộc còn thiếu; P1/P2 hoãn có phê duyệt, ghi rõ. Không đánh dấu tất cả con DONE theo trạng thái cha.
 - Gate: PASS/FAIL/NOT RUN/N/A (có lý do). Thiếu thiết bị/credential = NOT RUN, không PASS; không tuyên bố release khi thiếu gate chưa được waiver. Báo baseline lỗi riêng với lỗi mới; ngày, commit/worktree hoặc môi trường nếu có.
 
-## Tổng quan T00–T15
+## Tổng quan T00–T16
 | Task | Đặc tả | Spec review | Code | Automated QA | Native QA | Status | Bằng chứng / việc còn lại |
 |---|---|---|---|---|---|---|---|
 | T00 | [FOUNDATION](features/FOUNDATION.md) | LEGACY | Theo baseline | Theo baseline | Chưa tái kiểm | PARTIAL | Audit và JS baseline; native chưa đủ |
 | T01 | [FOUNDATION](features/FOUNDATION.md) | LEGACY | Theo baseline | Theo baseline | Chưa tái kiểm | PARTIAL | Hồ sơ local, OP-SQLite, migration 1; native chưa đủ |
 | T02 | [F01_LIBRARY](features/F01_LIBRARY.md) | LEGACY | Tối ưu UI bộ lọc và menu thẻ | Jest mục tiêu PASS | NOT RUN sau thay đổi | PARTIAL | UI tab Thư viện gọn; chưa kiểm tra hiển thị trên thiết bị/simulator |
-| T03 | [F02_READER](features/F02_READER.md) | LEGACY | Nghe nhanh 1 chạm + dịch cả bài chia lô nhỏ/retry | 7 suites / 34 tests Jest, tsc, eslint, prettier PASS | NOT RUN | PARTIAL | Nút `reader.audio.quick`, `runArticleTranslation` và thanh tiến độ `reader.translation.progress` |
-| T04 | [F03_VOCABULARY](features/F03_VOCABULARY.md) | LEGACY | Nhập phiên âm, từ loại, dạng gốc khi thêm từ + backfill note Reader | `vocabulary-ui`, `ReaderScreen`, `LibraryScreen`, `review-setup` + tsc/eslint/prettier PASS | NOT RUN | PARTIAL | `sqlite-vocabulary-repository` lưu đủ `lemma/phonetic/part_of_speech`; còn fail baseline `TranslationScreen`/`word-note` và chưa Native QA |
+| T03 | [F02_READER](features/F02_READER.md) | LEGACY | Nút Ghi chú từ, điền nghĩa theo đúng vị trí, ẩn bản dịch AI tự động khi có ghi chú từ | 5 suites / 17 tests Jest, typecheck, ESLint, Prettier PASS | NOT RUN | PARTIAL | Hiển thị lại bản dịch qua Công cụ câu; cập nhật dock và cuộn chuyển câu xem lịch sử |
+| T04 | [F03_VOCABULARY](features/F03_VOCABULARY.md) | LEGACY | Sửa nghĩa Reader liên kết đúng occurrence khi một từ xuất hiện nhiều lần | word-note và VocabularyScreen luồng lưu từ lặp PASS; typecheck, ESLint, Prettier PASS | NOT RUN | PARTIAL | VocabularyScreen vẫn FAIL ca baseline vocabulary.statusFilter; chưa QA native |
 | T05 | [AI_PROVIDER](features/AI_PROVIDER.md) | LEGACY | Theo baseline | Theo baseline | Chưa tái kiểm | PARTIAL | Gemini BYOK/cache, migration 6; API thật chưa xác minh |
 | T06 | [F04_TRANSLATION](features/F04_TRANSLATION.md) | LEGACY | Theo baseline | Theo baseline | Chưa tái kiểm | PARTIAL | Song ngữ/dịch hai chiều, migration 7; AI thật chưa xác minh |
-| T07 | [F05_LISTENING](features/F05_LISTENING.md) | LEGACY | Nghe câu 1 chạm + UI player tinh gọn + lặp bài | 8 suites / 22 tests Jest, tsc, eslint, prettier PASS | NOT RUN | PARTIAL | Nghe nền khi ẩn app hoãn làm sau (note F05); `TranslationScreen` FAIL baseline migration 18 |
+| T07 | [F05_LISTENING](features/F05_LISTENING.md) | LEGACY | Tua từng bước 5 giây khi bấm liên tiếp và nghỉ 5 giây giữa các vòng nghe cả bài | 5 suites / 19 tests Jest, typecheck, ESLint, Prettier PASS | NOT RUN | PARTIAL | Nghe nền iOS thuộc T16; `TranslationScreen` FAIL baseline migration 18 |
 | T08 | [F05_LISTENING](features/F05_LISTENING.md) | LEGACY | Theo baseline | Theo baseline | Chưa tái kiểm | PARTIAL | Chính tả local, migration 10 |
 | T09 | [F06_SPEAKING](features/F06_SPEAKING.md) | LEGACY | Theo baseline | Theo baseline | Chưa tái kiểm | PARTIAL | Recording AAC/M4A, migration 11 |
 | T10 | [F06_SPEAKING](features/F06_SPEAKING.md) | LEGACY | Theo baseline | Theo baseline | Chưa tái kiểm | PARTIAL | Luyện nói, migration 12; shadowing đồng thời chưa xác minh |
@@ -26,19 +26,21 @@
 | T13 | [T13_RELEASE_QA](features/T13_RELEASE_QA.md) | LEGACY | Theo baseline | Theo baseline | Chưa tái kiểm | TODO | Chưa có báo cáo hoàn tất task release; có một số smoke simulator cũ |
 | T14 | [T14_OFFLINE_TTS](features/T14_OFFLINE_TTS.md) | LEGACY | Đã cập nhật luồng sửa model và cấu hình ONNX iOS | Jest còn lỗi baseline | iOS Simulator tải Nano INT8 và tạo WAV PASS | PARTIAL | Chờ kiểm chứng luồng thay thế/khôi phục qua UI và AC-10 trên thiết bị |
 | T15 | [T15_FLASHCARDS](features/T15_FLASHCARDS.md) | LEGACY | Tổng Flashcard 1 chạm + chuyển động & nút học thẻ mượt | 5 suites Jest mục tiêu, tsc, eslint, prettier PASS | NOT RUN sau thay đổi | PARTIAL | Cấu hình app vẫn dùng lịch T11; `ReviewMistakeScreen` fail baseline `vocabulary.review` |
+| T16 | [T16_IOS_BACKGROUND_AUDIO_WIDGETS](features/T16_IOS_BACKGROUND_AUDIO_WIDGETS.md) | READY_FOR_REVIEW | Hoàn tất code T16 Phase 1 (P0 queue nền) + Phase 2 (P1 Live Activity, Study Widgets, S17, deep link) + sửa UI/UX liên quan | `tsc --noEmit`, `eslint` (0 lỗi), Prettier, `clang++ -fsyntax-only`, `swiftc -typecheck` (app + extension), Jest 14/14 suites (47/47 tests) PASS | Chưa cấp quyền App Group / device QA (`NOT RUN`) | PARTIAL | Thiếu entitlement `group.com.danik.gstudy` (chủ dự án tự bật trong Xcode) và kiểm thử thiết bị thật; full `xcodebuild` simulator vẫn vướng C++20 `NitroModules` ở target 15.1 |
 
 Các task cross-feature đọc dependency trong spec: T06 còn F02/F03/AI_PROVIDER/PRACTICE, T08/T10/T11 còn PRACTICE, T12 còn PRACTICE; T14/T15 dùng delta đã đặc tả. Không suy ra T13 đã làm chỉ vì có smoke cũ.
 
 ## Gate và blocker baseline cần rà lại
 | Gate | Kết quả lịch sử | Giới hạn |
 |---|---|---|
-| Jest gần nhất trong tài liệu | FAIL: 132/138 | 6 ca lỗi được báo có trước thay đổi auto-save; chưa tái hiện lượt này |
+| Jest tại snapshot auto-save lịch sử | FAIL: 132/138 | 6 ca lỗi được báo có trước thay đổi auto-save; chưa tái hiện lượt này |
 | Test mục tiêu auto-save | PASS theo báo cáo | Không thay thế suite đầy đủ |
 | Typecheck/lint/format/diff | PASS theo báo cáo | 98 warning no-bitwise baseline; không phải test mới |
 | iOS Release simulator | PASS trong lượt lịch sử | iPhone 17 Pro iOS 26.5; 5 XCTest và restore ZIP không media; không xác nhận thiết bị vật lý hoặc mọi E2E |
 | Android/native thiết bị vật lý | NOT RUN / chưa đủ bằng chứng | Cần kiểm tra trên môi trường thật |
 | Gemini thật / đồng thời shadowing | NOT RUN / chưa đủ bằng chứng | Giữ capability gate; không tuyên bố đã đạt |
-| T14 SDK / FSRS T15 | UNVERIFIED | Đọc manifest/schema và thực hiện spike theo spec |
+| T14 SDK / ONNX iOS | Smoke simulator theo báo cáo: tải Nano INT8, tạo WAV; lần lặp sau có vấn đề | Chưa tái kiểm; UI/restore/playback/thiết bị thật chưa đủ bằng chứng, không suy ra T14 DONE |
+| FSRS T15 | UNVERIFIED; status ghi lịch T11 vẫn active | Đọc manifest/schema, xác minh adapter đang kích hoạt và spike theo spec |
 
 ## Nhật ký task (append, ngắn)
 ### 03/12/2026 · T04 · Nhập trực tiếp phiên âm, từ loại và chi tiết khi thêm từ vựng · PARTIAL
@@ -167,8 +169,10 @@ APPROVED cần nguồn xác nhận thật và phiên bản đặc tả hoặc sn
 
 | Task | Spec version / hash | Quyết định / phạm vi | Nguồn xác nhận / ngày |
 |---|---|---|---|
+| T16 | 0.1.0 (phạm vi, không phải phê duyệt toàn spec) | Phát cached prefix rồi dừng; Gemini theo đoạn nếu thiếu timing; thanh tua toàn timeline khả dụng; nội dung khóa mặc định ẩn/opt-in; Live Activity chỉ mở Reader; không thêm tính năng | Chủ dự án chọn sáu quyết định trong chat GStudy, 04/12/2026 |
+| T16 | 0.3.0 (policy privacy, không phải phê duyệt toàn spec) | Live Activity mặc định bật nếu iOS hỗ trợ/cho phép; restore success giữ Live Activity local/reset lock-content=false; restore fail giữ persisted preference nhưng effective deny đến xác nhận; cold start xác nhận lại, accessory lease tối đa 15 phút | Chủ dự án chốt bốn lựa chọn trong chat GStudy, 04/12/2026 |
 
-Chưa điền quyết định thay người dùng. Bảng này là lịch sử xác nhận, không phải bảng task status thứ hai.
+Bảng này là lịch sử xác nhận phạm vi, không phải bảng task status thứ hai. Các quyết định trên không cấp quyền sửa code, signing/capability, không đồng nghĩa APPROVED toàn spec.
 
 ## Lịch sử DOCS-004 — kết quả gói trước (không phải gate hiện tại)
 Phạm vi: tài liệu, template, generator/checker và tests cho công cụ docs. Không sửa source app, dependency, DB migration hoặc kết quả task sản phẩm. Kết quả dưới đây thuộc gói trước; không thay native/AI/QA baseline.
@@ -196,3 +200,77 @@ Bằng chứng phần mềm cũ vẫn là snapshot lịch sử, không được 
 
 - Note một từ trong Reader được lưu thành nghĩa của sense để tạo flashcard; câu nguồn đã xác thực được dùng làm ví dụ. Migration 18 backfill note cũ có occurrence nhưng chưa có nghĩa. Sửa lại note cập nhật sense tương ứng. Danh sách Vocabulary hỗ trợ lọc theo bài/toàn bộ và có CTA mở Review với phạm vi bài đang chọn.
 - `yarn typecheck`, `git diff --check`, Prettier cho các file code thay đổi: PASS. Automated behavior tests và native UI QA: NOT RUN.
+
+
+## 04/12/2026 · Audit docs và SPEC T16
+
+- Phạm vi: bộ tài liệu nguồn Base 5.3.0 + ghi chú `ios-background-audio-widgets.md` + sáu lựa chọn chủ dự án; dựng lại cây docs từ các file được cung cấp (không có checkout source). Thêm một owner T16 format 3, spec 0.1.0, 11 subtask, 36 AC; SPECIFIED/READY_FOR_REVIEW. Không đổi BASE.json, AGENTS, rules/project, script docs hoặc ownership/migration đã có; không đưa ghi chú tạm vào feature tree để tránh hai nguồn requirement. Scope đã xác nhận trong bảng Review đặc tả, không tự APPROVED.
+- Disposition audit: AUD-01/02 giải quyết ở F05/T16 bằng exception activation và mapping range/part; AUD-03/04 ở F07/T15/F08/T16 bằng active scheduler và đơn vị count; AUD-05 đồng bộ ghi nhận lịch sử F02/F04, còn cần verify source; AUD-06 sửa ví dụ tốc độ T14 theo F05; AUD-07 xử lý mapping SwiftUI riêng trong T16, không thay theme rules; AUD-08 tách gate T14 smoke và FSRS T15; AUD-09 deferred suggestion (không mở rộng checker; kiểm tra ownership/status T16 thủ công). Bổ sung liên kết F06 và release gate T13. Đây là xử lý tài liệu, không xác nhận defect đã sửa trong app.
+- Gate tài liệu trong Linux container, Node.js v22.16.0: `node --check scripts/docs.mjs`, `node --check scripts/docs.test.mjs`, `node scripts/docs.mjs check --ready --file app-docs/features/T16_IOS_BACKGROUND_AUDIO_WIDGETS.md`, `node scripts/docs.mjs check --all --ready` PASS cơ học (T16 STRUCTURE_READY; 14 LEGACY, 1 REFERENCE); `node --test scripts/docs.test.mjs` PASS 23/23. Self-review checklist format 3, scope, AC mapping, owner/dependency, race/privacy/migration/fallback; không phải independent review hoặc approval nghiệp vụ. Mọi kết quả app cũ vẫn thuộc snapshot lịch sử.
+- Gate source app/Jest/typecheck/lint/Codegen/native build/thiết bị/Apple signing/Gemini: NOT RUN trong lượt SPEC, không có source/manifest/native environment. Các quyết định chi tiết cần review tại T16 mục 8; chưa phê duyệt entitlement/signing, chưa cấp số migration. T16.01 kiểm tra capability thực tế trước code; không tự chuyển task.
+
+
+## 04/12/2026 · T16 v0.2.0 — xử lý review Codex (SPEC)
+
+- Input: review Codex do chủ dự án cung cấp cho v0.1.0. Codex báo checker T16 và toàn cây PASS, nhưng `node --test` 0/23 vì fixture trỏ `app-docs/app-docs/BASE.json`; source/build/signing không chạy trong lượt đó. Đây là báo cáo từ người dùng, không phải independent review do lượt sửa này thực thi. Không có checkout app để xác minh repo Reader hoặc layout script bên Codex.
+- T16 vẫn SPECIFIED / READY_FOR_REVIEW; 8 mục format 3, 13 subtask, 39 AC; giữ ID T16.01–11 và AC-01–36, thêm T16.12/13 và AC-37–39. Sáu quyết định phạm vi 04/12 giữ nguyên, chưa phê duyệt contract mới. Không sửa rules/BASE, code app, dependency, native config hoặc migration thật.
+
+| Finding Codex v0.1.0 | Disposition lượt SPEC v0.2.0 | Cần xác minh tiếp |
+|---|---|---|
+| 01 High — khảo sát gán build extension, D phụ thuộc C | fixed-pending-retest: AC-37 cho khảo sát; T16.12/AC-38 shared target; T16.10 không phụ thuộc C; T16.13/AC-39 gate D riêng, T16.11 gate C riêng | Codex review graph và actual build theo nhánh sau cấp quyền |
+| 02 High — tắt privacy lỗi ghi/publish/restart/restore | fixed-pending-retest ở spec: effective gate, epoch, durable deny, pending/error, restart/restore, AC-29/36; giới hạn khi mọi storage write fail/OS cache đã nêu | Chủ dự án chốt default Live Activity on, device-local/restore success giữ live reset lock, rollback giữ persisted nhưng effective deny, cold-launch re-confirm và lease accessory 15 phút; sau đó native/store race QA |
+| 03 High — checkpoint base revision cố định | fixed-pending-retest ở spec: expected revision + last sequence + progress cùng transaction, receipt/fence, manual invalidation kể cả no-op, AC-33 nhiều lần background/foreground và crash | Kiểm repository/migration/transaction thật; không coi receipt schema đã có |
+| 04 Medium — link thiếu version | fixed-pending-retest ở spec: versioned Reader URL có version/profile, ID-only semantics tách rõ, AC-26/27 cold start và stale version | Parser/route/source và actual widget/Activity tap sau triển khai |
+| Harness — fixture path | Bản sửa được báo PASS trong hai layout mô phỏng của gói Linux; có thêm regression root discovery | Đối chiếu lại trên checkout GStudy tại nhật ký v0.3.1 bên dưới |
+
+- Gate tài liệu Node.js v22.16.0/Linux: `node --check scripts/docs.mjs`, `node --check scripts/docs.test.mjs`, `node scripts/docs.mjs check --ready --file app-docs/features/T16_IOS_BACKGROUND_AUDIO_WIDGETS.md`, `node scripts/docs.mjs check --all --ready`: PASS cơ học (T16 STRUCTURE_READY). `node --test scripts/docs.test.mjs`: PASS 24/24; copy hai scripts vào `app-docs/scripts/` trong bản kiểm tra tạm rồi `node --test app-docs/scripts/docs.test.mjs`: PASS 24/24, sau đó xóa bản copy. Regression thêm root discovery hai layout và missing root. Không phải app/native test hay approval. Gói vẫn dùng `scripts/` ở root.
+- Source app/Jest/Codegen/build/physical device/signing/App Group: NOT RUN. Independent re-review v0.2.0: NOT RUN. Không tự đổi các finding thành verified nghiệp vụ; chờ Codex review lại spec và chủ dự án quyết định privacy, sau đó khảo sát T16.01 theo phạm vi được cấp quyền.
+
+
+## 04/12/2026 · T16 v0.3.0 — chốt privacy (SPEC)
+
+- Input: chủ dự án chọn đủ bốn policy privacy sau review Codex v0.1.0 và bản sửa v0.2.0. Quyết định ghi tại bảng Review đặc tả và T16 mục 8, giữ sáu quyết định phạm vi cũ. Finding 02 không còn chờ lựa chọn policy; cả 4 findings vẫn fixed-pending-retest, chưa có independent re-review.
+- Delta: BR-06/08, S17, AppSettings device-local, privacy gate/lease, restore/recovery, AC-28/29/36 được đồng bộ. Giữ 13 subtask, 39 AC, mọi ID/dependency hiện có, không đổi BASE/rules/script hoặc feature khác. Chi tiết thực hiện: chỉ cấp/gia hạn accessory lease khi host foreground active có grant hợp lệ, timeline summary tại expiry, không gia hạn nền; cold start không tự cấp grant, warm foreground cùng process không bắt xác nhận lại nếu grant còn hiệu lực. Không bảo đảm OS xóa cached render sau đúng 15 phút; toàn bộ storage fail vẫn là giới hạn đã nêu. Các chi tiết kỹ thuật cần source/spike xác minh.
+- T16 vẫn SPECIFIED / READY_FOR_REVIEW. Chốt policy không phải approval toàn spec hay cấp quyền code/capability/signing; T16.01 khảo sát read-only theo quyền riêng. App source/Jest/typecheck/native build/physical QA/signing/App Group: NOT RUN trong lượt SPEC.
+- Gate tài liệu Node.js v22.16.0/Linux: syntax check hai script, checker riêng T16 và toàn cây `--ready` PASS (T16 STRUCTURE_READY); `node --test scripts/docs.test.mjs` PASS 24/24; bản copy tạm tại `app-docs/scripts/` PASS 24/24, đã bỏ bản copy. Self-review 8 mục, 13 subtask, 39 AC, policy và status; không phải business approval hay app QA.
+
+
+## 04/12/2026 · T16 v0.3.1 — cập nhật sau re-review (SPEC)
+
+- Re-review v0.3.0 xác nhận bốn finding v0.1.0 đã được xử lý ở mức đặc tả. v0.3.1 bổ sung quy tắc không kéo dài accessory lease khi chỉnh lùi giờ, ca kiểm thử AC-29 và hai kịch bản E12/E13 cho bản release có cả Live Activity và Study Widgets. T16 vẫn SPECIFIED / READY_FOR_REVIEW. Nguồn thời gian xuyên tiến trình cần xác minh ở T16.01.
+- Gate trên checkout GStudy ở lượt SPEC (macOS, Node.js v22.14.0): `node app-docs/scripts/docs.mjs check --ready --file app-docs/features/T16_IOS_BACKGROUND_AUDIO_WIDGETS.md`, `node app-docs/scripts/docs.mjs check --all --ready` và `git diff --check` PASS. Trước khi sửa harness, `node --test app-docs/scripts/docs.test.mjs` FAIL (0/23 PASS) vì fixture tìm `app-docs/app-docs/BASE.json`. PASS 24/24 ở mục v0.3.0 thuộc gói Linux.
+- E12/E13, app Jest, typecheck, native build, iPhone vật lý và signing: NOT RUN. Đây là thay đổi tài liệu.
+- Sau khi sửa harness trên checkout GStudy (macOS, Node.js v22.14.0), `node --test app-docs/scripts/docs.test.mjs` PASS 24/24 ở root và chạy bằng đường dẫn tuyệt đối từ `/private/tmp` cũng PASS 24/24. Ca hồi quy bao phủ hai vị trí script `scripts/` và `app-docs/scripts/` cùng cách báo thiếu fixture. `node --check app-docs/scripts/docs.test.mjs`, checker toàn cây `--ready` và `git diff --check` PASS. Phạm vi sửa là test harness công cụ docs.
+
+
+## 04/12/2026 · T16 · Giữ phiên Nghe cả bài khi iOS xuống nền
+
+- Bật Background Audio theo quyền đã cấp. Reader giữ session của MaterialAudio, giữ WAV đang phát ở native, đợi foreground để đọc lại snapshot và chuyển WAV nếu clip trước đã hết. AppState vẫn hủy lượt tạo audio đang chạy. Rời Reader hoặc dừng chủ động vẫn giải phóng session. Android, nghe từng câu, thử nghiệm Gemini và ghi âm vẫn theo luồng cũ.
+- Baseline khảo sát: React Native 0.88.1, React Navigation 7.5.2, Xcode 16.2 / SDK iOS 18.2, scheme GStudy, host iOS 15.1 và simulator iPhone 15 Pro iOS 17.5. DI dùng lịch legacy-srs. Reader và Material repository ghi ReadingProgress riêng, restore chèn lại từ backup; chưa triển khai receipt. Chưa xác minh nguồn thời gian xuyên tiến trình cho accessory.
+- Jest mục tiêu `yarn test --runInBand --no-watchman --no-cache --runTestsByPath` cho Reader, MaterialAudio, nghe câu, ghi âm và OfflineTTS: PASS 7 suites / 22 ca. Flow Reader kiểm tra qua inactive/background/active giữ control và cùng session; test domain kiểm tra chờ foreground rồi phát tiếp. `yarn typecheck`, ESLint file đổi (0 lỗi, 5 warning đã đối chiếu với HEAD), Prettier file đổi, `plutil -lint ios/GStudy/Info.plist` và `git diff --check`: PASS.
+- Build native, spike nhiều WAV, thử khóa màn hình trên thiết bị và signing: NOT RUN. Thay đổi giữ phiên hiện tại chỉ là một phần T16; AC-01 và nghiệm thu thiết bị vẫn chưa đạt bằng chứng.
+
+
+## 04/12/2026 · T07 · Tua liên tiếp và khoảng nghỉ khi lặp cả bài
+
+- Reader và Dictation dùng chung trình nghe từng câu. Lệnh tua liên tiếp xử lý theo thứ tự dựa trên vị trí native trả về sau mỗi lệnh, mỗi bước 5 giây và giới hạn theo thời lượng. Lặp cả bài chờ 5 giây giữa hai lượt; Stop hủy khoảng chờ.
+- Jest mục tiêu chạy bằng `yarn test --runInBand --no-watchman --no-cache --runTestsByPath` cho SampleAudioScreen, MaterialAudio, hai ca Reader audio và OfflineTTS: PASS 5 suites / 19 ca. Bao phủ tua liên tiếp tới/lùi, chạm đầu timeline, đủ 5 giây trước vòng mới và Stop khi đang chờ. Typecheck, ESLint và Prettier phạm vi sửa, `git diff --check`: PASS. Build/native: NOT RUN.
+
+
+## 04/12/2026 · T03/T07 · Ổn định giao diện Reader khi nghe cả bài và chuyển câu
+
+- S04 chừa khoảng cách dưới Câu X/Y khi mở dock. Hàng trạng thái của dock giữ bố cục khi đổi giữa chuẩn bị đoạn, phát và tạm dừng. Giữ thanh tua và vị trí trong lúc nạp WAV kế.
+- Dùng một yêu cầu cuộn sau khi câu mới được chọn; hủy frame/retry cũ và giữ phục hồi cho hàng chưa đo. Nền câu hiện tại hiện dần 160 ms, không đổi kích thước hàng. Giảm chuyển động áp dụng cho cuộn và nền câu.
+- Jest mục tiêu với `yarn test --runInBand --no-watchman --no-cache --runTestsByPath` cho ReaderScreen, hai ca Reader audio, SampleAudioScreen, MaterialAudio và OfflineTTS: PASS 6 suites / 22 ca. Luồng Trước/Sau kiểm tra một lần cuộn và chế độ Giảm chuyển động; ca tạo audio xác minh giữ cùng hàng trạng thái và timeline. Typecheck, ESLint phạm vi sửa (0 lỗi, 1 warning có sẵn), Prettier, checker docs và `git diff --check`: PASS. Build và kiểm tra hình ảnh/chuyển động trên thiết bị: NOT RUN.
+
+
+## 04/12/2026 · T03/T04 · Ghi chú từ ngay trong Reader
+
+- Thêm nhãn Ghi chú từ vào Reader và lối mở trực tiếp từ Công cụ câu. Bảng điền nghĩa/màu của đúng khoảng đã lưu và đặt trường ghi chú ngay sau vùng chọn từ. Bản nháp giữ theo khoảng UTF-16 khi đổi lựa chọn. Lưu cập nhật bản ghi cũ theo revision.
+- Ghi chú cá nhân được ưu tiên ở đúng vị trí từ. Reader tự ẩn bản dịch AI của câu có ghi chú một từ; người dùng vẫn có thể hiện lại từ Công cụ câu. Sửa ghi chú gắn Từ vựng cập nhật đúng nghĩa theo occurrence, bảo toàn nghĩa liên kết ở vị trí khác. Không đổi schema hoặc migration.
+- `yarn test --runInBand --no-watchman --no-cache --runTestsByPath` cho word-note, article-audio, TranslationScreen, ReaderScreen và quick-listen: PASS 5 suites / 17 ca. VocabularyScreen luồng “lưu từ lặp từ Reader” PASS trên snapshot cuối. Lượt chạy cả VocabularyScreen còn tái hiện lỗi baseline vocabulary.statusFilter đã ghi trước. Kiểm tra hai occurrence trùng chữ, điền trước và lưu không nhân bản, ưu tiên ghi chú trước nghĩa/bản dịch AI, mở lại bản dịch. Typecheck, ESLint phạm vi sửa (0 lỗi, 1 warning có sẵn), Prettier, checker docs và `git diff --check`: PASS. Native QA và build: NOT RUN.
+
+### 04/12/2026 · T16 & UI/Audio Fixes · Phát nền đa WAV, Live Activity, Study Widgets & Sửa lỗi UI/Audio · PARTIAL
+- **Phát nền iOS & sửa lỗi Audio/UI**: Nâng cấp `GStudyMedia.mm` dùng `AVQueuePlayer` + lookahead WAV + `MPNowPlayingInfoCenter` + `MPRemoteCommandCenter` (hỗ trợ phát liên tục nhiều câu khi khóa màn hình/nền, play/pause/next/prev/seek/rate/loop 5s); sửa nhấp nháy UI `Đang tạo câu` (`OfflineLessonAudioScreen`), nhấp nháy nút Play/Pause & cắt chữ câu dài (`MaterialAudio`), căn dock `Nghe cả bài` sát đáy/2 cạnh và áp dụng ngay nguồn đọc khi bấm `X` (`ReaderScreen`/`ReaderAudioOptions`), chống tràn nhãn biểu đồ Ebbinghaus (`ForgettingCurveChart`) và căn giữa dọc `TextInput` đơn dòng (`Input`/`SearchBar`).
+- **Live Activity, Study Widgets, S17 & Deep Link**: Bổ sung `StudyWidgetTypes.swift`, `GStudyWidgetBridge.swift`, `GStudyWidgetExtension` (`ReviewWidget`, `ContinueReadingWidget`, `VocabularyWidget` + `StudyLiveActivityWidget`, target Xcode đã gắn trong `project.pbxproj` không kèm `CODE_SIGN_ENTITLEMENTS`), `Info.plist` (`NSSupportsLiveActivities`, `gstudy://`), projection 48h `study-widget-snapshot.json` (gộp slot 5 phút, reset nửa đêm local, trần 600 mục / 512 KiB, lease monotonic 15 phút), hàng rào privacy tách SQLite `app_settings` (`UserDefaults` + `study-widget-privacy.json`), màn S17 `WidgetSettings` trong Settings, hook restore success/failure và `useStudyDeepLinkAndWidgets`.
+- **Bằng chứng & Giới hạn**: Codegen iOS, `plutil -lint`, `clang++ -fsyntax-only ios/GStudy/GStudyMedia.mm` (0 lỗi, 0 cảnh báo), `swiftc -typecheck` (app target & `-application-extension` target 0 lỗi, 0 cảnh báo), `tsc --noEmit`, `eslint` (0 lỗi), Prettier, `node app-docs/scripts/docs.mjs check --all --ready`, `git diff --check`, và Jest 14 suites / 47 tests (`StudyWidget`, `widget-settings`, `deep-link`, `MaterialQueue`, `MaterialAudio`, `OfflineTts`, `offline-lesson-audio`, `article-audio`, `quick-listen`, `ReaderScreen`, `SampleAudioScreen`, `DashboardBackupScreens`, `forgetting-curve-chart`, `input`) PASS. Lưu ý: `App.test.tsx` vẫn fail pre-existing ở mock thiếu `localApp.offlineTts` (lỗi `localApp.widgets` đã được dọn sạch). Chưa bật capability App Group `group.com.danik.gstudy` (cần người dùng accept trong Xcode) và chưa QA thiết bị thật (`NOT RUN`).

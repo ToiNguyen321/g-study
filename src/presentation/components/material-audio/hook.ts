@@ -1,6 +1,6 @@
 import { useIsFocused } from '@react-navigation/native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import { useLocalWorkspace } from '@/app/local-workspace-provider';
 import { composeSampleAudio } from '@/di/sample-audio';
@@ -20,12 +20,25 @@ import {
   locateMaterialAudioPosition,
   playMaterial,
 } from '@/domain/use-cases/audio/play-material';
-import { planArticleSpeechFrom } from '@/domain/use-cases/audio/chunk-text';
+import {
+  formatQueueItemLabel,
+  playMaterialQueue,
+} from '@/domain/use-cases/audio/play-material-queue';
+import type { MaterialQueueSessionHandle } from '@/domain/use-cases/audio/play-material-queue';
+import type {
+  MaterialQueueCommand,
+  MaterialQueueSnapshot,
+} from '@/domain/services/audio-ports';
+import {
+  planArticleSpeech,
+  planArticleSpeechFrom,
+} from '@/domain/use-cases/audio/chunk-text';
 import { geminiTrialText } from '@/domain/use-cases/audio/gemini-article-trial';
 import type {
   MaterialAudioPosition,
   MaterialAudioProgress,
 } from '@/domain/use-cases/audio/play-material';
+import { translate } from '@/locales/i18n';
 import { useOfflineTts } from '@/presentation/hooks/use-offline-tts';
 
 let sequence = 0;
@@ -33,7 +46,10 @@ let sequence = 0;
 export type MaterialAudioDocument = Pick<
   ReaderDocument,
   'id' | 'contentVersion' | 'segments'
->;
+> & {
+  title?: string;
+  translations?: ReadonlyMap<string, { text: string }>;
+};
 
 type QuotaResume = {
   index: number;
@@ -41,6 +57,26 @@ type QuotaResume = {
   fromSegmentId?: string;
   voice: string;
   locale: string;
+};
+
+type MaterialAudioJob = {
+  controller: AbortController;
+  generationController: AbortController;
+  keepOnBackground: boolean;
+  isQueue: boolean;
+  generating: boolean;
+  queueHandle?: MaterialQueueSessionHandle;
+  queueCompleteArticle: boolean;
+  queueItemIndex: number;
+  stop: () => Promise<void>;
+  command: (
+    command: PlayerCommand,
+    value?: number,
+  ) => Promise<AudioResult<PlayerSnapshot>>;
+  queueCommand?: (
+    command: MaterialQueueCommand,
+    value?: number,
+  ) => Promise<AudioResult<MaterialQueueSnapshot>>;
 };
 
 export function useMaterialAudio(
@@ -51,14 +87,8 @@ export function useMaterialAudio(
   const { profile, languageProfile } = useLocalWorkspace();
   const { id: materialId, contentVersion, segments } = document;
   const focused = useIsFocused();
-  const active = useRef<{
-    controller: AbortController;
-    stop: () => Promise<void>;
-    command: (
-      command: PlayerCommand,
-      value?: number,
-    ) => Promise<AudioResult<PlayerSnapshot>>;
-  } | null>(null);
+  const active = useRef<MaterialAudioJob | null>(null);
+  const appState = useRef(AppState.currentState);
   const mounted = useRef(false);
   const pendingStart = useRef<string | null>(null);
   const [startSegmentId, setStartSegmentId] = useState<string>();
@@ -81,6 +111,10 @@ export function useMaterialAudio(
   const pausedRef = useRef(false);
   const [paused, setPaused] = useState(false);
   const [durationList, setDurationList] = useState<number[] | null>(null);
+  const [queueTimeline, setQueueTimeline] = useState<{
+    elapsedMs: number;
+    totalMs: number;
+  } | null>(null);
   const seekRequest = useRef<MaterialAudioPosition | null>(null);
   const controlPending = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -114,7 +148,9 @@ export function useMaterialAudio(
   const interrupt = useCallback(() => {
     const job = active.current;
     if (job && !job.controller.signal.aborted) {
+      job.generationController.abort();
       job.controller.abort();
+      job.queueHandle?.notifyForeground();
       job.stop().catch(() => {});
     }
   }, []);
@@ -126,7 +162,19 @@ export function useMaterialAudio(
   useEffect(() => {
     mounted.current = true;
     const listener = AppState.addEventListener('change', state => {
-      if (state !== 'active') stop();
+      appState.current = state;
+      const job = active.current;
+      if (!job) return;
+      if (state === 'active') {
+        job.queueHandle?.notifyForeground();
+      } else if (job.isQueue) {
+        // Stop foreground AI generation immediately on background while AVQueuePlayer continues cached prefix.
+        job.generationController.abort();
+        job.queueHandle?.abortGeneration();
+        job.queueHandle?.notifyBackground();
+      } else if (!job.keepOnBackground || job.generating) {
+        stop();
+      }
     });
     return () => {
       mounted.current = false;
@@ -138,6 +186,8 @@ export function useMaterialAudio(
   useEffect(() => {
     if (!focused) stop();
   }, [focused, stop]);
+
+  useEffect(() => stop, [materialId, contentVersion, voice, locale, stop]);
 
   async function run(
     generateMissing: boolean,
@@ -161,6 +211,7 @@ export function useMaterialAudio(
       voice,
     );
     const player = offlineConfig ? localApp.offlinePlayer : legacy.player;
+    const queue = legacy.queue;
     const audio = offlineConfig
       ? {
           read: (source: Parameters<typeof tts.readSentence>[0]) =>
@@ -171,17 +222,30 @@ export function useMaterialAudio(
           ) => tts.generateSentence(source, offlineConfig, signal),
         }
       : legacy.audio;
-    const session = `material-audio-${++sequence}`;
+    // The iOS bridge uses a separate session prefix to retain only this player.
+    const keepOnBackground = Platform.OS === 'ios' && !trial;
+    const session = `material-audio-${
+      keepOnBackground ? 'background-' : ''
+    }${++sequence}`;
     const controller = new AbortController();
-    active.current = {
+    const generationController = new AbortController();
+    const job: MaterialAudioJob = {
       controller,
+      generationController,
+      keepOnBackground,
+      isQueue: false,
+      generating: false,
+      queueCompleteArticle: false,
+      queueItemIndex: 0,
       stop: () => player.stop(session),
       command: (command, value) => player.command(session, command, value),
     };
+    active.current = job;
     pausedRef.current = false;
     seekRequest.current = null;
     setPaused(false);
     setDurationList(null);
+    setQueueTimeline(null);
     setBusy(true);
     setPlayingTrial(trial);
     setError(null);
@@ -205,6 +269,24 @@ export function useMaterialAudio(
           preparing: true,
         },
       });
+    const queueCapabilities = keepOnBackground
+      ? await queue.capabilities()
+      : { backgroundQueue: false, nowPlaying: false };
+    if (controller.signal.aborted || active.current !== job) {
+      if (mounted.current && active.current === null) {
+        setBusy(false);
+        setPlayback(null);
+      }
+      return;
+    }
+    const useNativeQueue =
+      keepOnBackground && queueCapabilities.backgroundQueue;
+    if (useNativeQueue) {
+      job.isQueue = true;
+      job.stop = () => queue.stop(session);
+      job.queueCommand = (command, value) =>
+        queue.control(session, command, value);
+    }
     const { signal } = controller;
     const sources: SampleAudioSource[] = [];
     const prepared = new Map<SampleAudioSource, SampleAudioAsset>();
@@ -269,12 +351,190 @@ export function useMaterialAudio(
       }
     }
     let currentIndex = 0;
+    let queueBlockedIndex: number | undefined;
+    let queueResult: AudioResult<{ played: number; skipped: number }> | null =
+      null;
+    if (useNativeQueue && !trial) {
+      const sentencePrefix = translate('reader.sentence');
+      const segmentIndexMap = new Map(
+        segments.map((segment, idx) => [segment.id, idx + 1]),
+      );
+      let queueSources: SampleAudioSource[] = [];
+      let queueLabels: string[] = [];
+      let queueStartPlanIndex = 0;
+
+      if (offlineConfig) {
+        queueSources = [...sentenceSources];
+        queueLabels = queueSources.map((_, idx) =>
+          formatQueueItemLabel(
+            sentencePrefix,
+            idx + 1,
+            idx + 1,
+            segments.length,
+          ),
+        );
+        const startIdx = fromSegmentId
+          ? segments.findIndex(segment => segment.id === fromSegmentId)
+          : 0;
+        queueStartPlanIndex = Math.max(0, startIdx);
+      } else {
+        const fullPlan = fromSegmentId
+          ? planArticleSpeechFrom(document, fromSegmentId)
+          : planArticleSpeech(document);
+        const rawStart = fromSegmentId ? startIndex : 0;
+        for (const { source, sentences } of fullPlan.slice(rawStart)) {
+          if (signal.aborted) break;
+          if (!generateMissing) {
+            const cached = await audio.read(source);
+            if (
+              cached.kind === 'right' &&
+              !cached.value &&
+              sentences.length > 1
+            ) {
+              for (const sentence of sentences) {
+                const num = segmentIndexMap.get(sentence.segmentId) ?? 1;
+                queueSources.push(sentence);
+                queueLabels.push(
+                  formatQueueItemLabel(
+                    sentencePrefix,
+                    num,
+                    num,
+                    segments.length,
+                  ),
+                );
+              }
+              continue;
+            }
+            if (cached.kind === 'right' && cached.value) {
+              prepared.set(source, cached.value);
+            }
+          }
+          const headNum = segmentIndexMap.get(source.segmentId) ?? 1;
+          const tailNum = source.article?.lastSegmentId
+            ? segmentIndexMap.get(source.article.lastSegmentId) ?? headNum
+            : headNum;
+          queueSources.push(source);
+          queueLabels.push(
+            formatQueueItemLabel(
+              sentencePrefix,
+              headNum,
+              tailNum,
+              segments.length,
+            ),
+          );
+        }
+        queueStartPlanIndex = 0;
+      }
+
+      const applyQueueSnapshot = (snap: MaterialQueueSnapshot) => {
+        if (!mounted.current || signal.aborted) return;
+        job.queueItemIndex = snap.itemIndex;
+        setQueueTimeline({
+          elapsedMs: snap.timelinePositionMs,
+          totalMs: snap.totalDurationMs,
+        });
+        const remotePaused =
+          snap.state === 'paused' || snap.state === 'interrupted';
+        if (remotePaused !== pausedRef.current) {
+          pausedRef.current = remotePaused;
+          setPaused(remotePaused);
+        }
+        if (snap.speed !== activeRate.current) {
+          activeRate.current = snap.speed;
+          setSpeed(snap.speed);
+        }
+        if (job.queueCompleteArticle && snap.repeatAll !== loopRef.current) {
+          loopRef.current = snap.repeatAll;
+          setLoop(snap.repeatAll);
+        }
+      };
+
+      if (typeof localApp.widgets === 'function') {
+        await localApp
+          .widgets(
+            {
+              ownerId: profile.id,
+              languageProfileId: languageProfile.id,
+            },
+            locale,
+          )
+          .updateQueueMetadata({
+            materialId,
+            contentVersion,
+            profileId: profile.id,
+            title: document.title ?? '',
+            items: queueSources.map(src => ({
+              sentencePreview: src.text,
+              translationPreview:
+                document.translations?.get(src.segmentId)?.text ?? null,
+            })),
+          });
+      }
+
+      queueResult = await playMaterialQueue({
+        audio: {
+          read: async source => {
+            const asset = prepared.get(source);
+            return asset ? { kind: 'right', value: asset } : audio.read(source);
+          },
+          generate: async (source, genSignal, consent) => {
+            job.generating = true;
+            try {
+              return await audio.generate(source, genSignal, consent);
+            } finally {
+              job.generating = false;
+            }
+          },
+        },
+        queue,
+        sources: queueSources,
+        labels: queueLabels,
+        session,
+        signal,
+        generationSignal: generationController.signal,
+        startPlanIndex: queueStartPlanIndex,
+        generateMissing: generateMissing && !offlineConfig,
+        speed: activeRate.current,
+        loop: loopRef.current,
+        getLoop: () => loopRef.current,
+        stopAtGap: offlineConfig !== undefined,
+        requireFirstSource: fromSegmentId !== undefined,
+        isBackground: () =>
+          appState.current === 'background' || appState.current === 'inactive',
+        onPrefixChange: (durations, _items, completeArticle) => {
+          job.queueCompleteArticle = completeArticle;
+          if (mounted.current && !signal.aborted) setDurationList(durations);
+        },
+        onProgress: update => {
+          currentIndex = update.index;
+          if (mounted.current && !signal.aborted) {
+            setPlayback(previous => ({
+              progress: update,
+              lastPlayed: update.preparing
+                ? previous?.lastPlayed ?? null
+                : update,
+            }));
+          }
+        },
+        onSnapshot: applyQueueSnapshot,
+        onReadyHandle: handle => {
+          job.queueHandle = handle;
+        },
+        onGenerationBlocked: blockedIdx => {
+          queueBlockedIndex = blockedIdx;
+          currentIndex = blockedIdx;
+        },
+        wait: () => new Promise(resolve => setTimeout(resolve, 300)),
+      });
+      sources.splice(0, sources.length, ...queueSources);
+    }
+
     const result =
-      trialResult?.kind === 'left'
+      queueResult ??
+      (trialResult?.kind === 'left'
         ? trialResult
         : await playMaterial({
             audio: {
-              ...audio,
               read: async source => {
                 const asset = prepared.get(source);
                 return asset
@@ -282,6 +542,18 @@ export function useMaterialAudio(
                   : trial
                   ? { kind: 'right', value: null }
                   : audio.read(source);
+              },
+              generate: async (source, generationSignal, consent) => {
+                job.generating = true;
+                try {
+                  return await audio.generate(
+                    source,
+                    generationSignal,
+                    consent,
+                  );
+                } finally {
+                  job.generating = false;
+                }
               },
             },
             player,
@@ -312,12 +584,16 @@ export function useMaterialAudio(
               }
             },
             wait: () => new Promise(resolve => setTimeout(resolve, 300)),
-          });
+            isBackground: () =>
+              appState.current === 'background' ||
+              appState.current === 'inactive',
+          }));
     active.current = null;
     if (!mounted.current) return;
     setPaused(false);
     setBusy(false);
     setPlayback(null);
+    setQueueTimeline(null);
     const next = pendingStart.current;
     pendingStart.current = null;
     if (next) {
@@ -329,7 +605,8 @@ export function useMaterialAudio(
     if (result.kind === 'right') setComplete(result.value);
     else {
       const { error: failure } = result;
-      const blocked = sources[currentIndex];
+      const blockedIdx = queueBlockedIndex ?? currentIndex;
+      const blocked = sources[blockedIdx];
       if (
         generateMissing &&
         failure.code === 'ai' &&
@@ -338,7 +615,10 @@ export function useMaterialAudio(
       ) {
         // Preserve the exact chunk index. A long sentence can have several chunks with the same segment ID.
         setQuotaResume({
-          index: startIndex + currentIndex,
+          index:
+            queueBlockedIndex !== undefined
+              ? blockedIdx
+              : startIndex + blockedIdx,
           segmentId: blocked.segmentId,
           fromSegmentId,
           voice,
@@ -350,19 +630,28 @@ export function useMaterialAudio(
   }
 
   const timeline =
-    durationList && lastPlayed?.positionMs !== undefined
+    queueTimeline ??
+    (durationList && lastPlayed?.positionMs !== undefined
       ? {
           totalMs: durationList.reduce((sum, duration) => sum + duration, 0),
           elapsedMs: durationList
             .slice(0, lastPlayed.index)
             .reduce((sum, duration) => sum + duration, lastPlayed.positionMs),
         }
-      : null;
+      : null);
 
   async function seekElapsed(elapsedMs: number) {
     const session = active.current;
     if (!session || progress?.preparing !== false || !progress.durationMs)
       return;
+    if (session.isQueue && session.queueCommand) {
+      const result = await session.queueCommand('seek', elapsedMs);
+      if (active.current === session) {
+        if (result.kind === 'left') setError(result.error);
+        else session.queueHandle?.syncCommand(result.value);
+      }
+      return;
+    }
     const target =
       durationList && timeline
         ? locateMaterialAudioPosition(durationList, elapsedMs)
@@ -429,13 +718,30 @@ export function useMaterialAudio(
     setSpeed(value: number) {
       activeRate.current = value;
       setSpeed(value);
-      if (progress && !progress.preparing)
-        active.current?.command('speed', value);
+      const session = active.current;
+      if (!session || !progress || progress.preparing) return;
+      if (session.isQueue && session.queueCommand) {
+        void session.queueCommand('speed', value).then(res => {
+          if (active.current === session && res.kind === 'right') {
+            session.queueHandle?.syncCommand(res.value);
+          }
+        });
+      } else {
+        void session.command('speed', value);
+      }
     },
     toggleLoop() {
       const next = !loopRef.current;
       loopRef.current = next;
       setLoop(next);
+      const session = active.current;
+      if (session?.isQueue && session.queueCommand) {
+        void session.queueCommand('repeat', next ? 1 : 0).then(res => {
+          if (active.current === session && res.kind === 'right') {
+            session.queueHandle?.syncCommand(res.value);
+          }
+        });
+      }
     },
     async togglePause() {
       const session = active.current;
@@ -445,12 +751,24 @@ export function useMaterialAudio(
       const previous = pausedRef.current;
       if (!previous) pausedRef.current = true;
       try {
-        const result = await session.command(previous ? 'play' : 'pause');
-        if (active.current !== session || session.controller.signal.aborted)
-          return;
-        pausedRef.current = result.kind === 'left' ? previous : !previous;
-        setPaused(pausedRef.current);
-        if (result.kind === 'left') setError(result.error);
+        if (session.isQueue && session.queueCommand) {
+          const result = await session.queueCommand(
+            previous ? 'play' : 'pause',
+          );
+          if (active.current !== session || session.controller.signal.aborted)
+            return;
+          pausedRef.current = result.kind === 'left' ? previous : !previous;
+          setPaused(pausedRef.current);
+          if (result.kind === 'left') setError(result.error);
+          else session.queueHandle?.syncCommand(result.value);
+        } else {
+          const result = await session.command(previous ? 'play' : 'pause');
+          if (active.current !== session || session.controller.signal.aborted)
+            return;
+          pausedRef.current = result.kind === 'left' ? previous : !previous;
+          setPaused(pausedRef.current);
+          if (result.kind === 'left') setError(result.error);
+        }
       } finally {
         controlPending.current = false;
       }
@@ -458,9 +776,20 @@ export function useMaterialAudio(
     async rewindSection() {
       const session = active.current;
       if (!session || progress?.preparing !== false) return;
-      const result = await session.command('seek', 0);
-      if (active.current === session && result.kind === 'left')
-        setError(result.error);
+      if (session.isQueue && session.queueCommand) {
+        const result = await session.queueCommand(
+          'seekItem',
+          session.queueItemIndex,
+        );
+        if (active.current === session) {
+          if (result.kind === 'left') setError(result.error);
+          else session.queueHandle?.syncCommand(result.value);
+        }
+      } else {
+        const result = await session.command('seek', 0);
+        if (active.current === session && result.kind === 'left')
+          setError(result.error);
+      }
     },
     seekElapsed,
   };

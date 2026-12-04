@@ -9,6 +9,7 @@ import {
 import { localApp } from '@/di/local-app';
 import { sampleAudioDefaultVoice } from '@/domain/entities/audio/sample-audio';
 import type { ThemeMode } from '@/domain/entities/local-profile/theme-mode';
+import type { StudyWidgetPrivacyState } from '@/domain/entities/widget/study-widget';
 import type { TranslationKey } from '@/locales/i18n';
 import { useThemePreferenceState } from '@/styles/theme-provider';
 
@@ -41,12 +42,43 @@ export function useSettingsViewModel() {
   const [learningSaved, setLearningSaved] = useState(false);
   const pending = useRef(false);
   const pendingAutoSave = useRef(false);
+  const pendingWidget = useRef(false);
   const [savingAutoSave, setSavingAutoSave] = useState(false);
   const [autoSaveError, setAutoSaveError] = useState(false);
+  const [widgetPrivacy, setWidgetPrivacy] =
+    useState<StudyWidgetPrivacyState | null>(null);
+  const [savingWidget, setSavingWidget] = useState(false);
+  const [widgetError, setWidgetError] = useState(false);
   const settings = workspace?.settings;
+  const profile = workspace?.profile;
   const savedGoal = languageProfile?.dailyReviewGoal;
   const savedLocale = languageProfile?.locale;
   const savedVoice = languageProfile?.preferredVoice;
+
+  useEffect(() => {
+    if (
+      !profile ||
+      !languageProfile ||
+      !settings ||
+      typeof localApp.widgets !== 'function'
+    ) {
+      return;
+    }
+    let active = true;
+    localApp
+      .widgets(
+        { ownerId: profile.id, languageProfileId: languageProfile.id },
+        settings.uiLocale,
+      )
+      .readPrivacy()
+      .then(state => {
+        if (active) setWidgetPrivacy(state);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [profile, languageProfile, settings]);
 
   useEffect(() => {
     if (savedGoal === undefined || savedLocale === undefined) return;
@@ -95,6 +127,15 @@ export function useSettingsViewModel() {
       }
       updateLanguageProfile(result.value);
       setLearningSaved(true);
+      if (profile && settings && typeof localApp.widgets === 'function') {
+        localApp
+          .widgets(
+            { ownerId: profile.id, languageProfileId: languageProfile.id },
+            settings.uiLocale,
+          )
+          .publishSnapshot()
+          .catch(() => {});
+      }
     } finally {
       pending.current = false;
       setSavingLearning(false);
@@ -126,6 +167,50 @@ export function useSettingsViewModel() {
     }
   }
 
+  async function selectLiveActivity(enabled: boolean) {
+    if (!profile || !languageProfile || !settings || pendingWidget.current) {
+      return;
+    }
+    pendingWidget.current = true;
+    setSavingWidget(true);
+    setWidgetError(false);
+    try {
+      const next = await localApp
+        .widgets(
+          { ownerId: profile.id, languageProfileId: languageProfile.id },
+          settings.uiLocale,
+        )
+        .setLiveActivity(enabled);
+      if (next) setWidgetPrivacy(next);
+      else setWidgetError(true);
+    } finally {
+      pendingWidget.current = false;
+      setSavingWidget(false);
+    }
+  }
+
+  async function selectLockContent(enabled: boolean, reconfirmOnly = false) {
+    if (!profile || !languageProfile || !settings || pendingWidget.current) {
+      return;
+    }
+    pendingWidget.current = true;
+    setSavingWidget(true);
+    setWidgetError(false);
+    try {
+      const next = await localApp
+        .widgets(
+          { ownerId: profile.id, languageProfileId: languageProfile.id },
+          settings.uiLocale,
+        )
+        .setLockContent(enabled, reconfirmOnly);
+      if (next) setWidgetPrivacy(next);
+      else setWidgetError(true);
+    } finally {
+      pendingWidget.current = false;
+      setSavingWidget(false);
+    }
+  }
+
   return {
     preference,
     systemAppearanceKey,
@@ -154,6 +239,11 @@ export function useSettingsViewModel() {
     selectAutoSaveHighlightedVocabulary,
     savingAutoSave,
     autoSaveError,
+    widgetPrivacy,
+    savingWidget,
+    widgetError,
+    selectLiveActivity,
+    selectLockContent,
     hasWorkspace: workspace !== null,
     canGoBack: Boolean(navigation?.canGoBack()),
     openBackup: () => navigation?.navigate('BackupRestore'),

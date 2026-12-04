@@ -8,6 +8,17 @@ export interface Spec extends TurboModule {
   load(session: string, fileId: string): Promise<string>;
   control(session: string, action: string, value: number): Promise<string>;
   stop(session: string): Promise<void>;
+  queueCapabilities(): Promise<string>;
+  queueStart(session: string, payloadJson: string): Promise<string>;
+  queueControl(session: string, action: string, value: number): Promise<string>;
+  queueAppend(session: string, itemsJson: string): Promise<string>;
+  queueStop(session: string): Promise<void>;
+  widgetReadPrivacy(): Promise<string>;
+  widgetSetLiveActivity(enabled: number): Promise<string>;
+  widgetSetLockContent(enabled: number, reconfirmOnly: number): Promise<string>;
+  widgetHandleRestore(outcome: string): Promise<string>;
+  widgetPublishSnapshot(snapshotJson: string): Promise<string>;
+  widgetUpdateQueueMetadata(metadataJson: string): Promise<void>;
   requestMicrophone(): Promise<string>;
   recordStart(session: string): Promise<void>;
   recordState(session: string): Promise<string>;

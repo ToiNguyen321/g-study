@@ -2,6 +2,8 @@ import { useIsFocused } from '@react-navigation/native';
 import { useEffect, useState } from 'react';
 import type { ComponentProps } from 'react';
 
+import { View } from 'react-native';
+
 import type { OfflineConfig } from '@/domain/entities/audio/offline-tts';
 import type {
   AudioResult,
@@ -9,7 +11,6 @@ import type {
 } from '@/domain/entities/audio/sample-audio';
 import { Block } from '@/presentation/components/block';
 import { Button } from '@/presentation/components/button';
-import { Card } from '@/presentation/components/card';
 import { Loading } from '@/presentation/components/loading';
 import { MaterialAudio } from '@/presentation/components/material-audio';
 import { Text } from '@/presentation/components/text';
@@ -58,7 +59,7 @@ function KittenArticleAudio(props: Omit<Props, 'provider'>) {
     );
   }
   return (
-    <Card testID="reader.audio.material.panel">
+    <View testID="reader.audio.material.panel">
       <Block gap="sm">
         <Text t18n="reader.audio.provider.kitten" variant="label" />
         {!selection ? (
@@ -91,6 +92,6 @@ function KittenArticleAudio(props: Omit<Props, 'provider'>) {
         )}
         {props.headerActions}
       </Block>
-    </Card>
+    </View>
   );
 }

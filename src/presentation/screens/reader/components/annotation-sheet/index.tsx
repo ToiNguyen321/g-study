@@ -117,6 +117,40 @@ export function AnnotationSheet(props: AnnotationSheetProps) {
           )}
         </Block>
       )}
+      <Input
+        labelKey="reader.annotation.note"
+        value={model.note}
+        onChangeText={model.setNote}
+        multiline
+        errorKey={
+          model.error?.code === 'noteRequired'
+            ? readerErrorKey(model.error)
+            : undefined
+        }
+        disabled={busy || selectionMissing}
+        renderInput={inputProps => <BottomSheetTextInput {...inputProps} />}
+        testID="reader.annotation.note"
+      />
+      {model.canSaveWordNote && (
+        <Pressable
+          accessibilityRole="checkbox"
+          accessibilityLabel={translate('reader.annotation.saveWordNote')}
+          accessibilityState={{ checked: model.saveWordNote, disabled: busy }}
+          disabled={busy}
+          onPress={() => model.setSaveWordNote(checked => !checked)}
+          style={styles.noteOption}
+          testID="reader.annotation.saveWordNote"
+        >
+          <View style={styles.noteCheckbox(model.saveWordNote)}>
+            {model.saveWordNote && (
+              <Icon name="check" size="xs" tone="action" />
+            )}
+          </View>
+          <View style={styles.noteOptionLabel}>
+            <Text t18n="reader.annotation.saveWordNote" />
+          </View>
+        </Pressable>
+      )}
       {!original && (
         <Block gap="sm">
           <View style={styles.sentenceActions}>
@@ -223,9 +257,9 @@ export function AnnotationSheet(props: AnnotationSheetProps) {
                 accessibilityLabel={translate(colorLabelKeys[swatch])}
                 accessibilityState={{
                   checked: selected,
-                  disabled: model.saving,
+                  disabled: busy || selectionMissing,
                 }}
-                disabled={model.saving}
+                disabled={busy || selectionMissing}
                 onPress={() => model.setColor(swatch)}
                 style={styles.swatch(swatch, selected)}
                 testID={`reader.annotation.color.${swatch}`}
@@ -236,40 +270,6 @@ export function AnnotationSheet(props: AnnotationSheetProps) {
           })}
         </View>
       </Block>
-      <Input
-        labelKey="reader.annotation.note"
-        value={model.note}
-        onChangeText={model.setNote}
-        multiline
-        errorKey={
-          model.error?.code === 'noteRequired'
-            ? readerErrorKey(model.error)
-            : undefined
-        }
-        disabled={model.saving || model.confirm !== null}
-        renderInput={inputProps => <BottomSheetTextInput {...inputProps} />}
-        testID="reader.annotation.note"
-      />
-      {model.canSaveWordNote && (
-        <Pressable
-          accessibilityRole="checkbox"
-          accessibilityLabel={translate('reader.annotation.saveWordNote')}
-          accessibilityState={{ checked: model.saveWordNote, disabled: busy }}
-          disabled={busy}
-          onPress={() => model.setSaveWordNote(checked => !checked)}
-          style={styles.noteOption}
-          testID="reader.annotation.saveWordNote"
-        >
-          <View style={styles.noteCheckbox(model.saveWordNote)}>
-            {model.saveWordNote && (
-              <Icon name="check" size="xs" tone="action" />
-            )}
-          </View>
-          <View style={styles.noteOptionLabel}>
-            <Text t18n="reader.annotation.saveWordNote" />
-          </View>
-        </Pressable>
-      )}
       {model.error && model.error.code !== 'noteRequired' && (
         <Text
           t18n={readerErrorKey(model.error)}
@@ -317,7 +317,7 @@ export function AnnotationSheet(props: AnnotationSheetProps) {
         </Card>
       ) : (
         <Block gap="sm">
-          {(!original || original.kind === 'highlight') && (
+          {(!model.annotation || model.annotation.kind === 'highlight') && (
             <Button
               t18n={
                 model.autoSaveHighlightedVocabulary
@@ -343,7 +343,7 @@ export function AnnotationSheet(props: AnnotationSheetProps) {
             loading={model.saving}
             testID="reader.annotation.save"
           />
-          {original && (
+          {model.annotation && (
             <Button
               t18n="reader.annotation.delete"
               variant="ghost"

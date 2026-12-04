@@ -209,7 +209,11 @@ export function createSqliteReaderRepository(
       if (updated === undefined)
         return { kind: 'left', error: { code: 'conflict' } };
       const annotation = mapAnnotation(updated);
-      await saveAnnotationVocabulary(transaction, annotation, vocabulary);
+      await saveAnnotationVocabulary(
+        transaction,
+        annotation,
+        vocabulary && { ...vocabulary, previousNote: original.note },
+      );
       return { kind: 'right', value: annotation };
     });
   }

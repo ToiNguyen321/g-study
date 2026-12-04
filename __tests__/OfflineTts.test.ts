@@ -96,14 +96,25 @@ test('tạm dừng ở ranh giới câu, tiếp tục phần thiếu và giữ a
     const first = await makeLesson('First', 'Shared sentence. New sentence.');
     const second = await makeLesson('Second', 'Shared sentence.');
 
+    const progressHistory: Array<{ ready: number; currentIndex?: number }> = [];
     expect(
       unwrap(
         await service.run(config, first, status => {
+          progressHistory.push({
+            ready: status.ready,
+            currentIndex: status.currentIndex,
+          });
           if (status.ready === 1)
             service.requestStop(first[0].materialId, 'paused');
         }),
       ),
     ).toBe('paused');
+    expect(progressHistory).toEqual([
+      { ready: 0, currentIndex: undefined },
+      { ready: 0, currentIndex: 0 },
+      { ready: 1, currentIndex: 0 },
+      { ready: 1, currentIndex: undefined },
+    ]);
     expect(synthesize).toHaveBeenCalledTimes(1);
     expect(unwrap(await service.run(config, first, () => {}))).toBe(
       'completed',

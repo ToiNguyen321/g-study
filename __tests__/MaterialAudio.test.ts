@@ -130,6 +130,52 @@ test('dừng giữa câu không phát hay gửi câu tiếp theo', async () => {
   expect(options.player.stop).toHaveBeenCalledWith('audio');
 });
 
+test('tiếp tục phát các WAV đã tải khi ở nền và dừng ở câu chưa tải khi ở nền', async () => {
+  const options = fixture();
+  let background = false;
+  options.onProgress.mockImplementation(update => {
+    if (update.index === 0 && !update.preparing) background = true;
+  });
+
+  const cachedResult = await playMaterial({
+    ...options,
+    generateMissing: false,
+    isBackground: () => background,
+  });
+  expect(cachedResult).toEqual(success({ played: 2, skipped: 1 }));
+  expect(options.player.load.mock.calls).toEqual([
+    ['audio', 'first'],
+    ['audio', 'third'],
+  ]);
+  expect(options.player.stop).toHaveBeenCalledWith('audio');
+
+  const gapOptions = fixture();
+  background = false;
+  gapOptions.onProgress.mockImplementation(update => {
+    if (update.index === 0 && !update.preparing) background = true;
+  });
+  const gapResult = await playMaterial({
+    ...gapOptions,
+    generateMissing: true,
+    isBackground: () => background,
+  });
+  expect(gapResult).toEqual({ kind: 'left', error: { code: 'missing' } });
+  expect(gapOptions.audio.generate).not.toHaveBeenCalled();
+  expect(gapOptions.player.load.mock.calls).toEqual([['audio', 'first']]);
+});
+
+test('không phát trạng thái preparing giữa các câu đã tải sẵn', async () => {
+  const options = fixture();
+  options.audio.read.mockImplementation(async source => success(asset(source)));
+  const result = await playMaterial({ ...options, generateMissing: false });
+  expect(result).toEqual(success({ played: 3, skipped: 0 }));
+  const preparingIndexes = options.onProgress.mock.calls
+    .map(([progress]) => progress)
+    .filter(progress => progress.preparing)
+    .map(progress => progress.index);
+  expect(preparingIndexes).toEqual([0]);
+});
+
 test('nhảy tới câu chỉ phát khi có audio bắt đầu tại câu đó', async () => {
   const options = fixture();
   const result = await playMaterial({
@@ -187,7 +233,8 @@ test('Gemini chỉ tạo hậu tố đoạn đầu khi bắt đầu giữa đo�
   expect(jumped.slice(1)).toEqual(full.slice(1));
 });
 
-test('lặp cả bài phát lại từ đầu khi loop bật và dừng sau lượt hiện tại khi tắt', async () => {
+test('lặp cả bài đợi 5 giây trước khi phát lại từ đầu', async () => {
+  jest.useFakeTimers();
   const options = fixture();
   let loopEnabled = true;
   let plays = 0;
@@ -205,19 +252,52 @@ test('lặp cả bài phát lại từ đầu khi loop bật và dừng sau lư�
     });
   });
 
-  const result = await playMaterial({
-    ...options,
-    generateMissing: false,
-    loop: () => loopEnabled,
-  });
+  try {
+    const result = playMaterial({
+      ...options,
+      generateMissing: false,
+      loop: () => loopEnabled,
+    });
+    await jest.advanceTimersByTimeAsync(0);
+    expect(plays).toBe(2);
+    await jest.advanceTimersByTimeAsync(4999);
+    expect(plays).toBe(2);
+    await jest.advanceTimersByTimeAsync(1);
 
-  expect(result).toEqual(success({ played: 4, skipped: 1 }));
-  expect(options.player.load.mock.calls).toEqual([
-    ['audio', 'first'],
-    ['audio', 'third'],
-    ['audio', 'first'],
-    ['audio', 'third'],
-  ]);
+    expect(await result).toEqual(success({ played: 4, skipped: 1 }));
+    expect(options.player.load.mock.calls).toEqual([
+      ['audio', 'first'],
+      ['audio', 'third'],
+      ['audio', 'first'],
+      ['audio', 'third'],
+    ]);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test('dừng trong khoảng nghỉ hủy bộ hẹn giờ và không bắt đầu vòng mới', async () => {
+  jest.useFakeTimers();
+  const options = fixture();
+  try {
+    const result = playMaterial({
+      ...options,
+      generateMissing: false,
+      loop: true,
+    });
+    await jest.advanceTimersByTimeAsync(0);
+    expect(options.player.load).toHaveBeenCalledTimes(2);
+    options.controller.abort();
+    expect(await result).toMatchObject({
+      kind: 'left',
+      error: { code: 'cancelled' },
+    });
+    expect(jest.getTimerCount()).toBe(0);
+    expect(options.player.load).toHaveBeenCalledTimes(2);
+    expect(options.player.stop).toHaveBeenCalledWith('audio');
+  } finally {
+    jest.useRealTimers();
+  }
 });
 
 test('loop bật nhưng cả bài chưa có audio thì thoát an toàn không lặp vô hạn', async () => {

@@ -5,8 +5,55 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { audit, newFeature } from './docs.mjs';
-const source=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-function fixture(t){const root=fs.mkdtempSync(path.join(os.tmpdir(),'rn-docs-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));fs.mkdirSync(path.join(root,'app-docs/features'),{recursive:true});fs.mkdirSync(path.join(root,'app-docs/rules'),{recursive:true});for(const f of ['app-docs/BASE.json','app-docs/rules/FEATURE_SPECIFICATION.md'])fs.copyFileSync(path.join(source,f),path.join(root,f));fs.writeFileSync(path.join(root,'AGENTS.md'),'# Fixture\n');fs.writeFileSync(path.join(root,'app-docs/rules/ENGINEERING.md'),'# Fixture\n');fs.writeFileSync(path.join(root,'app-docs/IMPLEMENTATION_STATUS.md'),'# Fixture\n');return root;}
+
+const fixtureFiles = [
+  'app-docs/BASE.json',
+  'app-docs/rules/FEATURE_SPECIFICATION.md',
+];
+
+/** Locate the canonical docs from either scripts/ or app-docs/scripts/. */
+function findFixtureSource(scriptDirectory) {
+  const candidates = [
+    path.resolve(scriptDirectory, '..'),
+    path.resolve(scriptDirectory, '..', '..'),
+  ];
+  const source = candidates.find(candidate =>
+    fixtureFiles.every(file =>
+      fs.statSync(path.join(candidate, file), { throwIfNoEntry: false })?.isFile(),
+    ),
+  );
+  if (!source) {
+    throw new Error(`Cannot locate the documentation fixtures from ${scriptDirectory}`);
+  }
+  return source;
+}
+
+const source = findFixtureSource(path.dirname(fileURLToPath(import.meta.url)));
+
+function fixture(t) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rn-docs-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(root, 'app-docs/features'), { recursive: true });
+  fs.mkdirSync(path.join(root, 'app-docs/rules'), { recursive: true });
+  for (const file of fixtureFiles) {
+    fs.copyFileSync(path.join(source, file), path.join(root, file));
+  }
+  fs.writeFileSync(path.join(root, 'AGENTS.md'), '# Fixture\n');
+  fs.writeFileSync(path.join(root, 'app-docs/rules/ENGINEERING.md'), '# Fixture\n');
+  fs.writeFileSync(path.join(root, 'app-docs/IMPLEMENTATION_STATUS.md'), '# Fixture\n');
+  return root;
+}
+
+test('finds canonical fixtures from both script layouts', t => {
+  const root = fixture(t);
+  assert.equal(findFixtureSource(path.join(root, 'scripts')), root);
+  assert.equal(findFixtureSource(path.join(root, 'app-docs/scripts')), root);
+  assert.throws(
+    () => findFixtureSource(path.join(root, 'app-docs/features/nested/scripts')),
+    /Cannot locate the documentation fixtures/,
+  );
+});
+
 function draft(root,id='T16',ui=true){return newFeature(root,{id,slug:'FILTER',title:'Lọc danh sách',ui});}
 function set(root,file,fn){const p=path.join(root,file);fs.writeFileSync(p,fn(fs.readFileSync(p,'utf8')));}
 function ready(root,id='T16',ui=true){const f=draft(root,id,ui);set(root,f,s=>s.replace(/\[\[[\s\S]*?\]\]/g,'Mô tả hành vi và kết quả thực tế.'));return f;}

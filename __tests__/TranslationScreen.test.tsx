@@ -71,18 +71,17 @@ function message(
   );
 }
 
-async function openReader(root: ReactTestInstance) {
+async function openReader(
+  root: ReactTestInstance,
+  source = 'A habit takes time. Try again.',
+) {
   const library = findByRole(root, 'tab').find(
     tab => tab.props.accessibilityLabel === translate('library.title'),
   )!;
   await press(library);
   await click(root, 'library.button.add');
   await enter(root, 'library.editor.input.title', 'Luyện dịch');
-  await enter(
-    root,
-    'library.editor.input.source',
-    'A habit takes time. Try again.',
-  );
+  await enter(root, 'library.editor.input.source', source);
   await click(root, 'library.editor.save');
   await click(root, 'library.preview.read');
 }
@@ -215,6 +214,34 @@ test('Reader chọn nguồn KittenTTS rõ ràng và giữ lựa chọn trong phi
   await click(root, 'reader.audio.material.offlineSetup');
   expect(findNative(root, 'offlineTts.lesson.root')).toHaveLength(1);
   expect(mockRequest).not.toHaveBeenCalled();
+});
+
+test('Reader ưu tiên nghĩa tự ghi khi câu có bản dịch AI và cho mở lại bản dịch', async () => {
+  const root = await render(<App />);
+  await openReader(root, 'A routine starts today. Keep going.');
+  mockRequest.mockResolvedValueOnce(wire({ translatedText: 'Bản dịch AI.' }));
+  await click(root, 'reader.sentenceTools.open');
+  await click(root, 'reader.translation.quick');
+  expect(findNative(root, 'reader.translation.current')[0].props.children).toBe(
+    'Bản dịch AI.',
+  );
+
+  await click(root, 'reader.select');
+  await click(root, 'reader.annotation.word.2');
+  await enter(root, 'reader.annotation.note', 'Nếp sinh hoạt');
+  await click(root, 'reader.annotation.save');
+  expect(findNative(root, 'reader.annotation.inline.2')[0].props.children).toBe(
+    'Nếp sinh hoạt',
+  );
+  expect(findNative(root, 'reader.translation.current')).toHaveLength(0);
+  await click(root, 'reader.controls.toggle');
+  await click(root, 'reader.mode.notes');
+  expect(findNative(root, 'reader.translation.current')).toHaveLength(0);
+  await click(root, 'reader.sentenceTools.open');
+  await click(root, 'reader.translation.toggle');
+  expect(findNative(root, 'reader.translation.current')[0].props.children).toBe(
+    'Bản dịch AI.',
+  );
 });
 
 test('đổi từ đang chọn bỏ qua phản hồi giải nghĩa từ lựa chọn cũ', async () => {
@@ -355,8 +382,11 @@ test('gợi ý nghĩa Gemini trong form từ giữ bản nhập khi lỗi, chỉ
     findNative(root, 'vocabulary.editor.suggestion')[0].props.children,
   ).toBe('Thói quen');
   expect(
-    (await mockConnection.database.execute('SELECT id FROM vocabulary_senses'))
-      .rows,
+    (
+      await mockConnection.database.execute(
+        "SELECT sense.id FROM vocabulary_senses sense JOIN vocabulary word ON word.id = sense.vocabulary_id WHERE word.normalized_form = 'habit'",
+      )
+    ).rows,
   ).toHaveLength(0);
   await click(root, 'vocabulary.editor.apply');
   await enter(root, 'vocabulary.editor.meaning', 'Thói quen hằng ngày');
@@ -364,7 +394,7 @@ test('gợi ý nghĩa Gemini trong form từ giữ bản nhập khi lỗi, chỉ
   expect(
     (
       await mockConnection.database.execute(
-        'SELECT meaning FROM vocabulary_senses',
+        "SELECT sense.meaning FROM vocabulary_senses sense JOIN vocabulary word ON word.id = sense.vocabulary_id WHERE word.normalized_form = 'habit'",
       )
     ).rows,
   ).toEqual([{ meaning: 'Thói quen hằng ngày' }]);

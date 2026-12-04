@@ -22,6 +22,8 @@ import type {
 
 let nextSession = 0;
 
+type SeekRequest = { value: number; relative: boolean };
+
 export function useSampleAudioPlayer(
   { materialId, segmentId, contentVersion, text }: SampleAudioSource,
   cacheOnly = false,
@@ -64,6 +66,8 @@ export function useSampleAudioPlayer(
     pending: boolean;
     polling: boolean;
     action: number;
+    snapshot: PlayerSnapshot | null;
+    seeks: SeekRequest[] | null;
   } | null>(null);
 
   useEffect(() => {
@@ -82,6 +86,8 @@ export function useSampleAudioPlayer(
       pending: false,
       polling: false,
       action: 0,
+      snapshot: null as PlayerSnapshot | null,
+      seeks: null as SeekRequest[] | null,
     };
     session.current = current;
     setAsset(undefined);
@@ -140,13 +146,16 @@ export function useSampleAudioPlayer(
             if (loaded.error.code !== 'cancelled') setError(loaded.error);
             return;
           }
+          current.snapshot = loaded.value;
           setState(loaded.value);
           const started = await player.command(current.id, 'play');
           if (signal.aborted) return;
           if (started.kind === 'left') {
+            current.snapshot = null;
             setState(null);
             if (started.error.code !== 'cancelled') setError(started.error);
           } else {
+            current.snapshot = started.value;
             setState(started.value);
           }
         } finally {
@@ -194,9 +203,13 @@ export function useSampleAudioPlayer(
         if (current.controller.signal.aborted || current.action !== action)
           return;
         if (result.kind === 'left') {
+          current.snapshot = null;
           setState(null);
           if (result.error.code !== 'cancelled') setError(result.error);
-        } else setState(result.value);
+        } else {
+          current.snapshot = result.value;
+          setState(result.value);
+        }
       } finally {
         current.polling = false;
       }
@@ -224,17 +237,27 @@ export function useSampleAudioPlayer(
     }
   }
 
-  async function control(command: PlayerCommand, value?: number) {
+  async function control(
+    command: PlayerCommand,
+    value?: number,
+    relative = false,
+  ) {
     const current = session.current;
     if (
       !current ||
-      current.pending ||
       !asset ||
       voicePending.current ||
       current.controller.signal.aborted
     )
       return;
+    if (current.pending) {
+      if (command === 'seek' && value !== undefined)
+        current.seeks?.push({ value, relative });
+      return;
+    }
     current.pending = true;
+    const seeks: SeekRequest[] = [];
+    current.seeks = seeks;
     current.action++;
     setError(null);
     const {
@@ -242,7 +265,8 @@ export function useSampleAudioPlayer(
       controller: { signal },
     } = current;
     try {
-      if (state === null) {
+      let snapshot = current.snapshot;
+      if (snapshot === null) {
         const loaded = await player.load(id, asset.fileId);
         if (signal.aborted) return;
         if (loaded.kind === 'left') {
@@ -250,15 +274,41 @@ export function useSampleAudioPlayer(
           if (loaded.error.code !== 'cancelled') setError(loaded.error);
           return;
         }
-        setState(loaded.value);
+        snapshot = loaded.value;
+        current.snapshot = snapshot;
+        setState(snapshot);
       }
-      const result = await player.command(id, command, value);
-      if (signal.aborted) return;
-      if (result.kind === 'left') {
-        setState(null);
-        if (result.error.code !== 'cancelled') setError(result.error);
-      } else setState(result.value);
+      // Apply each relative action to the position acknowledged by the previous command.
+      let next: { command: PlayerCommand; value?: number; relative: boolean } =
+        { command, value, relative };
+      while (!signal.aborted) {
+        const target =
+          next.command === 'seek' && next.value !== undefined
+            ? Math.min(
+                snapshot.durationMs,
+                Math.max(
+                  0,
+                  (next.relative ? snapshot.positionMs : 0) + next.value,
+                ),
+              )
+            : next.value;
+        const result = await player.command(id, next.command, target);
+        if (signal.aborted) return;
+        if (result.kind === 'left') {
+          current.snapshot = null;
+          setState(null);
+          if (result.error.code !== 'cancelled') setError(result.error);
+          return;
+        }
+        snapshot = result.value;
+        current.snapshot = snapshot;
+        setState(snapshot);
+        const seek = seeks.shift();
+        if (!seek) break;
+        next = { command: 'seek', ...seek };
+      }
     } finally {
+      current.seeks = null;
       current.pending = false;
     }
   }
@@ -293,6 +343,7 @@ export function useSampleAudioPlayer(
     error,
     generating,
     control,
+    seekBy: (offsetMs: number) => control('seek', offsetMs, true),
     generate,
     reload: () => setAttempt(value => value + 1),
   };

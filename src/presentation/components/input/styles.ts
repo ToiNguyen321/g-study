@@ -3,7 +3,9 @@ import { StyleSheet } from 'react-native-unistyles';
 export const styles = StyleSheet.create(
   ({ colors, dimensions, radius, spacing, typography, borderWidths }) => ({
     input: {
-      ...typography.body,
+      // Omit lineHeight on single-line TextInput so iOS centers text vertically instead of pushing it down.
+      fontSize: typography.body.fontSize,
+      fontWeight: typography.body.fontWeight,
       backgroundColor: colors.bg.surface,
       borderColor: colors.border.control,
       borderRadius: radius.md,
@@ -12,12 +14,14 @@ export const styles = StyleSheet.create(
       minHeight: dimensions.minTouchTarget,
       paddingHorizontal: spacing.md,
       paddingVertical: spacing.sm,
+      textAlignVertical: 'center',
     },
     focused: {
       borderColor: colors.border.focus,
       borderWidth: borderWidths.focus,
     },
     multiline: {
+      lineHeight: typography.body.lineHeight,
       minHeight: dimensions.multilineInputHeight,
       textAlignVertical: 'top',
     },

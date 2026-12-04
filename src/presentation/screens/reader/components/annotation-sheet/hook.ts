@@ -24,23 +24,29 @@ import { useLearningSuggestion } from '@/presentation/hooks/use-learning-suggest
 import { useVocabulary } from '@/presentation/hooks/use-vocabulary';
 
 type SelectionMode = 'word' | 'phrase' | 'whole';
+type NoteDraft = { note: string; color: HighlightColor };
 
 export type AnnotationSheetProps = {
   location: ReaderLocation;
   segment: ReaderSegment;
   original?: Annotation;
+  sentenceAnnotations: readonly Annotation[];
   reader: ReaderService;
   dismiss: () => void;
   registerClose: (close: () => void) => void;
   onSaveVocabulary: (selection: ReaderSelection) => void;
   onVocabularySaved?: () => void;
-  onMutation: (result: ReaderResult<Annotation | null>) => void;
+  onMutation: (
+    result: ReaderResult<Annotation | null>,
+    original?: Annotation,
+  ) => void;
 };
 
 export function useAnnotationSheet({
   location,
   segment,
   original,
+  sentenceAnnotations,
   reader,
   dismiss,
   registerClose,
@@ -58,11 +64,26 @@ export function useAnnotationSheet({
   const [selectedWords, setSelectedWords] = useState<Set<number>>(
     new Set(original ? [original.start] : []),
   );
-  const [note, setNote] = useState(original?.note ?? '');
+  const [drafts, setDrafts] = useState<Map<string, NoteDraft>>(() => new Map());
   const [saveWordNote, setSaveWordNote] = useState(true);
-  const [color, setColor] = useState<HighlightColor>(
-    original?.color ?? defaultHighlightColor,
-  );
+  const selectionKey = selection && `${selection.start}:${selection.end}`;
+  const annotation =
+    original ??
+    (selection &&
+      sentenceAnnotations.find(
+        entry =>
+          entry.kind === 'note' &&
+          entry.start === selection.start &&
+          entry.end === selection.end &&
+          entry.text === selection.text,
+      )) ??
+    undefined;
+  const savedNote = annotation?.note ?? '';
+  const savedColor = annotation?.color ?? defaultHighlightColor;
+  const draft = selectionKey === null ? undefined : drafts.get(selectionKey);
+  const note = draft?.note ?? savedNote;
+  const color = draft?.color ?? savedColor;
+  const dirty = drafts.size > 0;
   const [keywordMeaning, setKeywordMeaning] = useState<
     AiOutputs['explainVocabulary'] | null
   >(null);
@@ -82,7 +103,7 @@ export function useAnnotationSheet({
   >(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<ReaderError | null>(null);
-  const canSaveHighlightedVocabulary = !original && mode !== 'whole';
+  const canSaveHighlightedVocabulary = !annotation && mode !== 'whole';
   const canSaveWordNote =
     mode !== 'whole' &&
     selection !== null &&
@@ -98,16 +119,27 @@ export function useAnnotationSheet({
       if (pending.current) {
         return;
       }
-      if (
-        note === (original?.note ?? '') &&
-        color === (original?.color ?? defaultHighlightColor)
-      ) {
+      if (!dirty) {
         dismiss();
       } else {
         setConfirm('discard');
       }
     });
-  }, [color, dismiss, note, original, registerClose]);
+  }, [dirty, dismiss, registerClose]);
+
+  // Drafts stay with their exact range when the user tries another occurrence.
+  function updateDraft(next: NoteDraft) {
+    if (selectionKey === null || pending.current) return;
+    setDrafts(previous => {
+      const updated = new Map(previous);
+      if (next.note === savedNote && next.color === savedColor) {
+        updated.delete(selectionKey);
+      } else {
+        updated.set(selectionKey, next);
+      }
+      return updated;
+    });
+  }
 
   function clearKeywordState() {
     setKeywordMeaning(null);
@@ -228,13 +260,13 @@ export function useAnnotationSheet({
           ? ({ saveWordNote: true } as const)
           : undefined;
       let result: ReaderResult<Annotation | null>;
-      if (action === 'delete' && original) {
-        const deleted = await reader.deleteAnnotation(original);
+      if (action === 'delete' && annotation) {
+        const deleted = await reader.deleteAnnotation(annotation);
         result =
           deleted.kind === 'left' ? deleted : { kind: 'right', value: null };
-      } else if (original) {
+      } else if (annotation) {
         result = await reader.updateAnnotation(
-          original,
+          annotation,
           action === 'highlight' ? null : note,
           color,
           wordNote,
@@ -259,7 +291,7 @@ export function useAnnotationSheet({
               : undefined),
         );
       }
-      onMutation(result);
+      onMutation(result, annotation);
       if (result.kind === 'right') {
         if (
           wordNote ||
@@ -280,13 +312,14 @@ export function useAnnotationSheet({
 
   return {
     words,
+    annotation,
     note,
-    setNote,
+    setNote: (value: string) => updateDraft({ note: value, color }),
     canSaveWordNote,
     saveWordNote,
     setSaveWordNote,
     color,
-    setColor,
+    setColor: (value: HighlightColor) => updateDraft({ note, color: value }),
     mode,
     changeMode,
     selectedWords,
@@ -305,7 +338,7 @@ export function useAnnotationSheet({
     setConfirm,
     openVocabulary() {
       if (!selection || pending.current) return;
-      if (note.trim().length > 0) {
+      if (dirty) {
         setConfirm('vocabulary');
       } else {
         onSaveVocabulary(selection);

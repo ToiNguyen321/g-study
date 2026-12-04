@@ -28,6 +28,21 @@ export type MaterialAudioProgress = {
 
 export type MaterialAudioPosition = { index: number; positionMs: number };
 
+const articleRepeatDelayMs = 5_000;
+
+function waitBeforeRepeat(signal: AbortSignal): Promise<void> {
+  return new Promise(resolve => {
+    const timer = setTimeout(finish, articleRepeatDelayMs);
+    signal.addEventListener('abort', finish, { once: true });
+
+    function finish() {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', finish);
+      resolve();
+    }
+  });
+}
+
 export function locateMaterialAudioPosition(
   durations: readonly number[],
   elapsedMs: number,
@@ -58,6 +73,7 @@ export async function playMaterial({
   takeSeek,
   onProgress,
   wait,
+  isBackground,
 }: {
   audio: AudioSource;
   player: SampleAudioPlayer;
@@ -73,9 +89,11 @@ export async function playMaterial({
   takeSeek?: () => MaterialAudioPosition | null;
   onProgress(progress: MaterialAudioProgress): void;
   wait(): Promise<void>;
+  isBackground?: () => boolean;
 }): Promise<AudioResult<{ played: number; skipped: number }>> {
   let skipped = 0;
   let totalPlayed = 0;
+  let hasStartedPlayback = false;
   let position: MaterialAudioPosition = { index: 0, positionMs: 0 };
   try {
     while (!signal.aborted) {
@@ -87,12 +105,23 @@ export async function playMaterial({
         const source = sources[index];
         position = { index: index + 1, positionMs: 0 };
         if (signal.aborted) return audioFailure('cancelled');
-        onProgress({ index, total: sources.length, source, preparing: true });
+        if (!hasStartedPlayback) {
+          onProgress({ index, total: sources.length, source, preparing: true });
+        }
         const cached = await audio.read(source);
         if (signal.aborted) return audioFailure('cancelled');
         if (cached.kind === 'left') return cached;
         let asset = cached.value;
         if (!asset && generateMissing) {
+          if (isBackground?.()) return audioFailure('missing');
+          if (hasStartedPlayback) {
+            onProgress({
+              index,
+              total: sources.length,
+              source,
+              preparing: true,
+            });
+          }
           const generated = await audio.generate(source, signal, true);
           if (signal.aborted) return audioFailure('cancelled');
           if (generated.kind === 'left') return generated;
@@ -121,12 +150,14 @@ export async function playMaterial({
           current = moved.value;
         }
         if (!isPaused?.()) {
+          if (signal.aborted) return audioFailure('cancelled');
           const started = await player.command(session, 'play');
           if (signal.aborted) return audioFailure('cancelled');
           if (started.kind === 'left') return started;
           current = started.value;
         }
         function reportPlayback() {
+          hasStartedPlayback = true;
           onProgress({
             index,
             total: sources.length,
@@ -161,6 +192,9 @@ export async function playMaterial({
       }
       const shouldLoop = typeof loop === 'function' ? loop() : loop;
       if (!shouldLoop || passPlayed === 0 || signal.aborted) break;
+      await waitBeforeRepeat(signal);
+      if (signal.aborted) return audioFailure('cancelled');
+      if (typeof loop === 'function' && !loop()) break;
     }
     return { kind: 'right', value: { played: totalPlayed, skipped } };
   } catch {
