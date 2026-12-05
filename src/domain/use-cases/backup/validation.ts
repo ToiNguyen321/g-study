@@ -1,4 +1,5 @@
 import { sampleAudioMaxBytes } from '@/domain/entities/audio/sample-audio';
+import { parseLearningSetupPreferences } from '@/domain/entities/local-profile/learning-setup';
 import {
   backupFailure,
   backupFormatVersion,
@@ -333,6 +334,16 @@ function validateData(
   if (parsedArrays.languageProfiles.length === 0) {
     return backupFailure('invalidData');
   }
+  parsedArrays.languageProfiles = parsedArrays.languageProfiles.map(
+    profile => ({
+      ...profile,
+      archived: schemaVersion < 19 ? 0 : profile.archived,
+      learning_goals: schemaVersion < 20 ? '[]' : profile.learning_goals,
+      learning_level: schemaVersion < 20 ? 'unknown' : profile.learning_level,
+      daily_study_minutes:
+        schemaVersion < 20 ? null : profile.daily_study_minutes,
+    }),
+  );
   const reviewCards = parsedArrays.reviewCards.map(row =>
     schemaVersion < 17 ? { ...row, suspended: 0, scheduler_state: null } : row,
   );
@@ -354,7 +365,13 @@ function validateData(
       typeof goal !== 'number' ||
       !Number.isSafeInteger(goal) ||
       goal < 1 ||
-      goal > 100
+      goal > 100 ||
+      (profile.archived !== 0 && profile.archived !== 1) ||
+      !parseLearningSetupPreferences(
+        profile.learning_goals,
+        profile.learning_level,
+        profile.daily_study_minutes,
+      )
     ) {
       return backupFailure('invalidData');
     }
@@ -380,12 +397,31 @@ function validateData(
   }
 
   // Credentials and gateway configs must never be imported from a backup.
+  if (
+    schemaVersion >= 20 &&
+    settings.onboarding_completed !== 0 &&
+    settings.onboarding_completed !== 1
+  )
+    return backupFailure('invalidData');
   const sanitizedSettings: Record<string, unknown> = {
     ...settings,
+    primary_language:
+      schemaVersion < 20
+        ? parsedArrays.languageProfiles.find(
+            profile => profile.id === settings.active_language_profile_id,
+          )?.explanation_language ?? 'vi'
+        : settings.primary_language,
+    onboarding_completed: 1,
     auto_save_highlighted_vocabulary: autoSave,
     ai_enabled: 0,
     provider_config_id: null,
   };
+  if (
+    typeof sanitizedSettings.primary_language !== 'string' ||
+    (sanitizedSettings.onboarding_completed !== 0 &&
+      sanitizedSettings.onboarding_completed !== 1)
+  )
+    return backupFailure('invalidData');
 
   const audioAssets: BackupAssetRow[] = [];
   const paths = new Set<string>();

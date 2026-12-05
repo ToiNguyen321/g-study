@@ -52,7 +52,7 @@ export function useStudyDeepLinkAndWidgets(
       if (
         (target.kind === 'reader' || target.kind === 'vocabulary') &&
         target.profileId &&
-        target.profileId !== profile.id
+        target.profileId !== languageProfile.id
       ) {
         navigationRef.navigate('Tabs', { screen: 'Home' });
         showToast('deepLink.unavailable', { tone: 'info' });
@@ -146,6 +146,13 @@ export function useStudyDeepLinkAndWidgets(
     });
     return () => sub.remove();
   }, [profile.id, languageProfile.id, settings.uiLocale]);
+
+  useEffect(
+    () => () => {
+      requestSeq.current += 1;
+    },
+    [profile.id, languageProfile.id],
+  );
 
   useEffect(() => {
     if (!navigationReady) return;

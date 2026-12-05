@@ -1,4 +1,5 @@
 import { Pressable, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
 
 import { themeModes } from '@/domain/entities/local-profile/theme-mode';
 import { translate } from '@/locales/i18n';
@@ -23,6 +24,7 @@ import { styles } from './styles';
 
 export function SettingsScreen() {
   const model = useSettingsViewModel();
+  const navigation = useNavigation();
   const { preference, systemAppearanceKey } = model;
 
   return (
@@ -107,6 +109,68 @@ export function SettingsScreen() {
 
           {model.hasWorkspace && (
             <>
+              <Card>
+                <Block gap="sm">
+                  <Text t18n="settings.uiLanguage" variant="sectionTitle" />
+                  {(['vi', 'en'] as const).map(locale => (
+                    <Button
+                      key={locale}
+                      text={locale === 'vi' ? 'Tiếng Việt' : 'English'}
+                      variant={
+                        model.uiLocale === locale ? 'secondary' : 'outline'
+                      }
+                      selected={model.uiLocale === locale}
+                      onPress={() => model.selectUiLocale(locale)}
+                      testID={`settings.uiLocale.${locale}`}
+                    />
+                  ))}
+                  {model.uiLocaleError && (
+                    <Text t18n="settings.uiLanguageError" tone="error" />
+                  )}
+                </Block>
+              </Card>
+              <Card>
+                <Block gap="sm">
+                  <Text
+                    t18n="settings.primaryLanguage"
+                    variant="sectionTitle"
+                  />
+                  <Text t18n="settings.primaryDescription" tone="secondary" />
+                  {(['vi', 'en'] as const).map(language => (
+                    <Button
+                      key={language}
+                      text={language === 'vi' ? 'Tiếng Việt' : 'English'}
+                      selected={model.primaryLanguage === language}
+                      variant={
+                        model.primaryLanguage === language
+                          ? 'secondary'
+                          : 'outline'
+                      }
+                      onPress={() => model.selectPrimaryLanguage(language)}
+                      testID={`settings.primary.${language}`}
+                    />
+                  ))}
+                  {model.primaryError && (
+                    <Text t18n="settings.primaryError" tone="error" />
+                  )}
+                </Block>
+              </Card>
+              <Card>
+                <Button
+                  t18n="profiles.title"
+                  variant="outline"
+                  onPress={() => navigation.navigate('MyLanguages')}
+                  testID="settings.profiles"
+                />
+              </Card>
+              <Card>
+                <Button
+                  t18n="setup.title"
+                  variant="outline"
+                  onPress={() => navigation.navigate('LearningSetup')}
+                  testID="settings.learningSetup"
+                />
+              </Card>
               <Card>
                 <Block gap="md">
                   <Text

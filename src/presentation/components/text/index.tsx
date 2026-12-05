@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Text as NativeText } from 'react-native';
 import type { TextProps as NativeTextProps } from 'react-native';
 
-import { translate } from '@/locales/i18n';
+import { translate, useUiLocale } from '@/locales/i18n';
 import type { TranslationKey } from '@/locales/i18n';
 import type { TypographyVariant } from '@/styles/theme';
 
@@ -53,6 +53,7 @@ export function Text({
   children,
   ...nativeProps
 }: TextProps) {
+  const locale = useUiLocale();
   return (
     <NativeText
       {...nativeProps}
@@ -62,7 +63,7 @@ export function Text({
         align ? alignStyles[align] : undefined,
       ]}
     >
-      {t18n === undefined ? children : translate(t18n)}
+      {t18n === undefined ? children : translate(t18n, locale)}
     </NativeText>
   );
 }

@@ -4,7 +4,7 @@
 ```json
 {
   "featureId": "T18",
-  "specVersion": "0.1.0",
+  "specVersion": "0.2.1",
   "ownerTasks": ["T18"],
   "dependsOn": ["T19_ONBOARDING.md", "F02_READER.md", "F03_VOCABULARY.md"],
   "ui": true,
@@ -19,7 +19,7 @@ Từ điển offline là nguồn tham khảo cho Reader, Vocabulary và Import; 
 
 Required: tự tìm theo profile, ưu tiên dung lượng thấp, không ép tải, giữ app nhanh. Observed: GStudy dùng OP-SQLite, F03 vocabulary/sense/occurrence riêng theo profile, T14 installer tài nguyên có lifecycle/security, DATA_SECURITY §7 ràng buộc artifact. Nguồn từng nghiên cứu (chưa audit data/license/schema/tốc độ thực tế): [FreeDict](https://freedict.org/documentation/), [WikDict](https://www.wikdict.com/page/download), [Skypedia](https://github.com/skypediacode/english-vietnamese-dictionary), [CC-CEDICT](https://www.mdbg.net/chinese/dictionary?page=cc-cedict), [Kaikki](https://kaikki.org/dictionary/). Danh mục upstream để discovery phía build, không phải nguồn auto-trust trong runtime. Ưu tiên một cặp en→vi có dữ liệu tốt; chỉ mở cặp khác khi audit nguồn và T19 capability thật. Không giả có gói tinh gọn 5 MB. Không có source app/asset thực để đo hoặc chứng minh giấy phép.
 
-Dependency: T19 Phase A gate T19.05 (không đợi onboarding B); F02/F03 giữ ownership học liệu. T19.07/T17 tiêu thụ catalog/lookup khi T18.06 đạt gate interface; T18 không phụ thuộc T17. T14 là reference lifecycle, không copy engine hoặc buộc tải TTS. Rules DATA_SECURITY/DATA_CONTRACT/ENGINEERING/ UI_UX/THEME và Design System áp dụng.
+Dependency: T19 Phase A gate T19.05 (không đợi onboarding B); F02/F03 giữ ownership học liệu. T18.07 công bố Dictionary Contract Ready sau audit; T17 Core dùng unavailable adapter, T19.07 và T17.09 dùng production khi T18.06 đạt; T18 không phụ thuộc T17. T14 là reference lifecycle, không copy engine hoặc buộc tải TTS. Rules DATA_SECURITY/DATA_CONTRACT/ENGINEERING/ UI_UX/THEME và Design System áp dụng.
 
 ## 2. Nghiệp vụ
 
@@ -108,22 +108,30 @@ Không tải/mở/parse pack ở boot hoặc switch profile; chỉ mở khi tra 
 
 Performance spike cùng release device/fixture T19.01, đo download/installed/peak staging bytes, cold/warm lookup p50/p95 (100 exact hits/misses/phrases/aliases có fixture, 20 cold opens), batch 100/1000 qua chunks, query plans/count, RSS/JS heap peak, UI frame-time khi scroll Reader và install. Coverage: corpus tối thiểu 20 bài mẫu không PII, 1.000 token/cụm đã gắn expected lookup/meaning do người kiểm tra, báo hit/ambiguity/meaning appropriateness riêng; từ thường gặp và long-tail, không coi hit là nghĩa đúng. So mini vs full candidate và baseline app không pack. Ngân sách đề xuất chưa đo: pack compact ≤5 MiB tải/≤12 MiB installed, ≥90% hit trên tập phổ biến đã định nghĩa (báo riêng phrase/long-tail, review chất lượng), p95 warm exact ≤50 ms end-to-end, cold open+lookup ≤250 ms, batch 100 ≤500 ms, 1.000 chunk ≤5 s; khi install không làm Reader scroll dropped-frame tăng >2 điểm phần trăm so cùng workload, không thêm JS long task >100 ms, RSS steady sau close trở về trong +10% baseline sau ổn định; no startup regression ngoài T19 budget. T18.01 chốt budget/fixture sau spike với owner, không claim đạt trước đo, không hạ threshold tùy tiện. Nếu native/quality/size gate chưa đạt, giữ pack không recommend/activate, manual/AI path hoạt động; không buộc T19 onboarding chờ.
 
+Phạm vi đo lookup: warm từ request repository đến kết quả mapped trong app với handle mở; cold gồm mở handle, query và map; batch tính từ một request các keys đến kết quả mapped đủ thứ tự, gồm mọi chunk. Đo query SQLite và mapping riêng cùng end-to-end cold/warm/batch, không cộng p95 từng pha. Import preview có dictionary end-to-end do T17 đo, không tính download/install hay AI vào lookup. Dung lượng và install đo riêng; báo lỗi/cancel riêng khỏi latency thành công. Các ngưỡng mục 5 giữ nguyên, ngưỡng end-to-end bổ sung chỉ là đề xuất cần owner chốt.
+
+Audit và baseline tiếp tục song song implementation an toàn: thiếu thiết bị hoặc benchmark không chặn code; dependency nghiệm thu/release và native QA vẫn giữ. Thứ tự subtask có thể điều chỉnh khi nhánh độc lập, ghi lý do và không đánh dấu gate đạt khi thiếu bằng chứng.
+
 ## 6. Kế hoạch triển khai
 
 | Task | Nội dung | Dependency | AC |
 |---|---|---|---|
-| T18.01 | Audit nguồn, license, fixture, build/size/coverage spike và OP-SQLite read-only/streaming/perf baseline, host trust proposal | none | AC-01, AC-12 |
-| T18.02 | Build tool, normalized SQLite schema, curated manifest/catalog/pair resolver (sau duyệt nguồn/trust) | T18.01 | AC-02, AC-03, AC-04 |
+| T18.01 | Audit nguồn/license, fixture, khả thi adapter và baseline trước implementation | none | AC-01, AC-14 |
+| T18.02 | Build tool, normalized SQLite schema, curated manifest/catalog/pair resolver (sau duyệt nguồn/trust) | T18.01,T18.07 | AC-02, AC-03, AC-04 |
 | T18.03 | Registry/installer/update/remove/recovery, space/security/lease, fake file tests | T18.02 | AC-05, AC-06, AC-07, AC-08 |
 | T18.04 | Read-only lookup/batch, provenance mapper/backup, Reader/Vocabulary integration | T18.03 | AC-09, AC-10, AC-11 |
 | T18.05 | Management UI, recommendation contract T19, offline/error states | T18.03,T18.04 | AC-03, AC-05, AC-07, AC-09, AC-13 |
-| T18.06 | Gate native/performance/security/quality, export contract cho T17/T19.07 | T18.05 | AC-01, AC-04, AC-05, AC-06, AC-07, AC-08, AC-09, AC-10, AC-11, AC-12, AC-13 |
+| T18.06 | Dictionary Production Ready: native/performance/security/license/quality và real adapter | T18.05,T18.07 | AC-01, AC-02, AC-03, AC-04, AC-05, AC-06, AC-07, AC-08, AC-09, AC-10, AC-11, AC-12, AC-13 |
+
+| T18.07 | Dictionary Contract Ready: typed boundary, unavailable semantics và consumer fixtures | T18.01 | AC-15 |
+
+Contract Ready không có nghĩa có pack thật: contract mô tả pair/scope, result match/ambiguous/missing/unavailable/error, provenance, batch order/dedupe/chunk, cancellation/stale và version compatibility; fake contract tests kiểm cả consumers, không dùng mock làm production evidence. Production Ready là T18.06 với real pack, license/trust, integration, native và AC-12; không publish/activate trước gate. T18.07 không phụ thuộc T19.05 hay T17; integration T18.04 cần T19.05. T18.01 đo baseline app/adapter khả thi trong quá trình implementation, AC-12 đo candidate sau build; không yêu cầu after ở audit.
 
 ## 7. Nghiệm thu và kiểm thử
 
 Flow tests theo Engineering 2.3/6.2 tại screen `__test__/`, Reader/Vocabulary entry tests tại owner, pure catalog/normalization/lookup/installer tests cạnh module, integration DB/file temp thật, fake network/native at boundary. CI không tải file lớn hoặc license chưa duyệt, fixture tiny valid/corrupt. Native release Android/iOS, profile switch/background/low space/audio regression; ghi evidence status. No production content/credentials.
 
-- AC-01 — Audit nguồn/phiên bản/license/provenance/host trust và adapter khả thi trước code/download publish. Kiểm thử: review source URL/version/license thực, fixture reproducible, report permission và benchmark plan; nguồn không đạt bị loại.
+- AC-01 — Audit nguồn/phiên bản/license/provenance/host trust và adapter khả thi trước publish. Kiểm thử: review source URL/version/license thực, fixture reproducible, report permission và benchmark plan; nguồn không đạt bị loại.
 - AC-02 — Build pack chuẩn hóa giữ đúng meaning/reading/source, không merge sai sense hoặc fake fields. Kiểm thử: fixture Unicode, duplicate headword/multi-sense/IPA/Pinyin, missing field, deterministic build/content/count/hash; validate license attribution.
 - AC-03 — Tìm đúng target→explanation, canonical/script compatibility, ưu tiên pack đủ quality, dedupe theo identity, no reverse/pivot silent. Kiểm thử: chọn vi/en và en/zh, missing/direct/installed/update/multiple profiles, invalid catalog cached fallback, UI đúng size metadata/no fake match.
 - AC-04 — Catalog trust/version/schema/bytes validation, không execute artifact hoặc tải URL tùy ý. Kiểm thử: fake unsigned/tampered hash, untrusted host/redirect, wrong format/schema, oversized catalog/archive/traversal/symlink, unexpected DB schema; reject trước activate.
@@ -137,6 +145,14 @@ Flow tests theo Engineering 2.3/6.2 tại screen `__test__/`, Reader/Vocabulary 
 - AC-12 — Size/coverage/latency/RSS/frame budgets đạt ngưỡng đã duyệt trên fixture và device mục 5, startup không eagerly open pack. Kiểm thử: release native benchmark mini/full candidate, p95/cold/warm/batch/scroll while install, query plan và traces; report chưa đo NOT RUN, không publish pack nếu gate fail.
 - AC-13 — UI C01–C16 applicable, light/dark, font lớn, loading/error/no match/offline, accurate progress, no new tabs. Kiểm thử: flow S17→S01→install→lookup→remove, VoiceOver/TalkBack, 320/390/430 dp, back/dirty and restore focus; T19 recommendation consumer fake catalog.
 
+- AC-14 — Baseline trước implementation: fixture, thiết bị release, phương pháp và số đo app/adapter khả thi, cùng đề xuất budget được ghi và trình owner; không yêu cầu pack production hay after. Kiểm thử: review báo cáo, raw aggregate/trace và thiết bị; thiếu evidence ghi NOT RUN.
+- AC-15 — Dictionary Contract Ready có boundary typed versioned và unavailable rõ, không đòi pack production. Kiểm thử: contract fixtures match/missing/ambiguous/unavailable/error, batch mapping/order, scope, cancel/stale, provenance và consumer T17/T19; không network/ghi học liệu khi unavailable.
+
 ## 8. Quyết định và giới hạn
 
-Đã thống nhất tải theo nhu cầu/cặp ngôn ngữ, không AI tìm URL, không bắt buộc dùng từ điển, ưu tiên nhẹ. Đề xuất curated static catalog, SQLite compact pack build ngoài app, một pack/cặp P0, không pivot mặc định. Nguồn/host/signature/license/schema/limits/budget là quyết định kỹ thuật cần audit/chủ dự án duyệt trước publish/implementation; chưa có file dictionary thật hoặc số đo, không tuyên bố 5 MiB/90% khả thi cho mọi ngôn ngữ. T18.01 xác minh en→vi trước, cặp khác chỉ theo T19 capability; nếu chưa có nguồn đủ license/quality thì P0 lookup không activate cho cặp đó, hiển thị no match. Rollback tắt recommendation/lookup, preserve installed/user data và lịch, không reset DB. Không đổi T14 engine, không thêm server/package, không sửa migration cũ. Status/approval tại IMPLEMENTATION_STATUS.
+Delta v0.2.1: cho phép implementation an toàn song song audit/baseline; giữ nghiệm thu và gate release, không tự cấp PASS.
+
+
+Delta v0.2.0: AC-14 baseline tách AC-12 production; T18.07/AC-15 Contract Ready độc lập T18.06 Production Ready. Gate native, security, license và quality giữ nguyên.
+
+Đã thống nhất tải theo nhu cầu/cặp ngôn ngữ, không AI tìm URL, không bắt buộc dùng từ điển, ưu tiên nhẹ. Đề xuất curated static catalog, SQLite compact pack build ngoài app, một pack/cặp P0, không pivot mặc định. Nguồn/host/signature/license/schema/limits/budget là quyết định kỹ thuật cần audit/chủ dự án duyệt trước publish; chưa có file dictionary thật hoặc số đo, không tuyên bố 5 MiB/90% khả thi cho mọi ngôn ngữ. T18.01 xác minh en→vi trước, cặp khác chỉ theo T19 capability; nếu chưa có nguồn đủ license/quality thì P0 lookup không activate cho cặp đó, hiển thị no match. Rollback tắt recommendation/lookup, preserve installed/user data và lịch, không reset DB. Không đổi T14 engine, không thêm server/package, không sửa migration cũ. Status/approval tại IMPLEMENTATION_STATUS.

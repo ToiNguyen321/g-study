@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { useLocalWorkspace } from '@/app/local-workspace-provider';
+import { trackProfileCleanup } from '@/infrastructure/media/profile-cleanup';
 import { composeRecording } from '@/di/recording';
 import type {
   ReaderLocation,
@@ -152,10 +153,14 @@ export function useRecordingViewModel({
     return () => {
       current.current = null;
       session.controller.abort();
-      Promise.allSettled([
-        recording.cancel(session.id),
-        player.stop(session.id),
-      ]);
+      // A profile switch must wait for this asynchronous native teardown.
+      trackProfileCleanup(async () => {
+        const results = await Promise.allSettled([
+          recording.cancel(session.id),
+          player.stop(session.id),
+        ]);
+        if (results.some(result => result.status === 'rejected')) throw new Error('Recording cleanup failed.');
+      });
     };
   }, [
     focused,

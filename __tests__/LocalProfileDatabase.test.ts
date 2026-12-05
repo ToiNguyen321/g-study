@@ -52,7 +52,7 @@ test('khởi tạo nguyên tử, gộp lần mở đồng thời và đọc lạ
     });
     expect(
       (await connection.database.execute('PRAGMA user_version')).rows,
-    ).toEqual([{ user_version: 17 }]);
+    ).toEqual([{ user_version: 20 }]);
     expect(
       (await connection.database.execute('PRAGMA journal_mode')).rows,
     ).toEqual([{ journal_mode: 'wal' }]);
@@ -217,4 +217,251 @@ test('migration phiên bản 2 thêm chế độ hệ thống và giữ dữ li�
   } finally {
     close();
   }
+});
+
+test('switch profile atomically keeps unsupported and foreign profiles unchanged', async () => {
+  const { database, close } = openTestDatabase();
+  try {
+    await migrateLocalDatabase(database);
+    const repo = createSqliteLocalProfileRepository(database, now);
+    const initial = await repo.initialize();
+    if (initial.kind !== 'right') throw initial.error.cause;
+    const owner = initial.value.profile.id;
+    const insert = async (target: string, explanation: string) =>
+      (
+        await database.execute(
+          `INSERT INTO language_profiles (owner_id, created_at, updated_at, target_language, explanation_language, locale, daily_review_goal)
+         VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+          [
+            owner,
+            now().toISOString(),
+            now().toISOString(),
+            target,
+            explanation,
+            'en-US',
+            20,
+          ],
+        )
+      ).rows[0].id as string;
+    const english = await insert('en', 'fr');
+    const unsupported = await insert('zh', 'vi');
+    expect((await repo.switchLanguageProfile(owner, english)).kind).toBe(
+      'right',
+    );
+    const edited = await repo.updateLearningPreferences(
+      { id: initial.value.languageProfile.id, ownerId: owner },
+      { dailyReviewGoal: 42, preferredVoice: null },
+    );
+    expect(edited).toMatchObject({
+      kind: 'right',
+      value: { id: initial.value.languageProfile.id, dailyReviewGoal: 42 },
+    });
+    expect(await repo.initialize()).toMatchObject({
+      kind: 'right',
+      value: { languageProfile: { id: english } },
+    });
+    expect((await repo.switchLanguageProfile(owner, unsupported)).kind).toBe(
+      'left',
+    );
+    expect((await repo.switchLanguageProfile('foreign', english)).kind).toBe(
+      'left',
+    );
+    expect(await repo.initialize()).toMatchObject({
+      kind: 'right',
+      value: { languageProfile: { id: english } },
+    });
+    expect(
+      (
+        await database.execute(
+          'SELECT id FROM language_profiles WHERE id = ?',
+          [unsupported],
+        )
+      ).rows,
+    ).toHaveLength(1);
+    expect(
+      await repo.setLanguageProfileArchived(owner, english, true),
+    ).toMatchObject({
+      kind: 'right',
+      value: { languageProfile: { id: initial.value.languageProfile.id } },
+    });
+    expect(await repo.switchLanguageProfile(owner, english)).toMatchObject({
+      kind: 'left',
+    });
+    expect(
+      await repo.setLanguageProfileArchived(
+        owner,
+        initial.value.languageProfile.id,
+        true,
+      ),
+    ).toMatchObject({ kind: 'left' });
+    expect(await repo.initialize()).toMatchObject({
+      kind: 'right',
+      value: { languageProfile: { id: initial.value.languageProfile.id } },
+    });
+    expect(
+      await repo.setLanguageProfileArchived(owner, english, false),
+    ).toMatchObject({ kind: 'right' });
+    expect(await repo.listLanguageProfiles(owner)).toEqual(
+      expect.objectContaining({
+        kind: 'right',
+        value: expect.arrayContaining([
+          expect.objectContaining({ id: english, archived: false }),
+        ]),
+      }),
+    );
+    await database.execute(
+      'UPDATE language_profiles SET archived = 1 WHERE id = ?',
+      [initial.value.languageProfile.id],
+    );
+    expect(await repo.initialize()).toMatchObject({
+      kind: 'right',
+      value: { languageProfile: { id: english } },
+    });
+    expect(
+      (
+        await database.execute(
+          'SELECT archived FROM language_profiles WHERE id = ?',
+          [initial.value.languageProfile.id],
+        )
+      ).rows,
+    ).toEqual([{ archived: 1 }]);
+  } finally {
+    close();
+  }
+});
+
+test('keeps setup drafts per profile and commits only the selected profile', async () => {
+  const { database, close } = openTestDatabase();
+  try {
+    await migrateLocalDatabase(database);
+    const repo = createSqliteLocalProfileRepository(database, now);
+    const initial = await repo.initialize();
+    if (initial.kind !== 'right') throw initial.error.cause;
+    const owner = initial.value.profile.id;
+    const first = initial.value.languageProfile.id;
+    await database.execute(
+      `INSERT INTO language_profiles (id, owner_id, created_at, updated_at, target_language, explanation_language, locale, daily_review_goal) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        'second',
+        owner,
+        now().toISOString(),
+        now().toISOString(),
+        'en',
+        'fr',
+        'en-US',
+        20,
+      ],
+    );
+    const a = {
+      version: 1 as const,
+      profileId: first,
+      step: 2 as const,
+      preferences: {
+        goals: ['work' as const],
+        level: 'basic' as const,
+        dailyStudyMinutes: 10 as const,
+      },
+    };
+    const b = {
+      version: 1 as const,
+      profileId: 'second',
+      step: 3 as const,
+      preferences: {
+        goals: ['travel' as const],
+        level: 'advanced' as const,
+        dailyStudyMinutes: null,
+      },
+    };
+    expect((await repo.saveLearningSetupDraft(owner, a)).kind).toBe('right');
+    expect((await repo.switchLanguageProfile(owner, 'second')).kind).toBe(
+      'right',
+    );
+    expect((await repo.saveLearningSetupDraft(owner, b)).kind).toBe('right');
+    expect((await repo.completeLearningSetup(owner, b)).kind).toBe('right');
+    expect((await repo.switchLanguageProfile(owner, first)).kind).toBe('right');
+    expect(await repo.readLearningSetupDraft(owner, first)).toEqual({
+      kind: 'right',
+      value: a,
+    });
+    expect(await repo.readLearningSetup(owner, 'second')).toEqual({
+      kind: 'right',
+      value: b.preferences,
+    });
+  } finally {
+    close();
+  }
+});
+
+test('fresh setup survives reopening while upgraded workspaces remain complete', async () => {
+  const { database, close } = openTestDatabase();
+  try {
+    const marker = { exists: async () => false, ensure: async () => {} };
+    const app = createLocalApp(async () => database, now, true, marker);
+    const first = await app.initialize();
+    if (first.kind !== 'right') throw first.error.cause;
+    expect(first.value.settings.onboardingCompleted).toBe(false);
+    const draft = {
+      version: 1 as const,
+      profileId: first.value.languageProfile.id,
+      step: 2 as const,
+      preferences: {
+        goals: ['work' as const],
+        level: 'basic' as const,
+        dailyStudyMinutes: 10 as const,
+      },
+    };
+    expect(
+      (await app.saveLearningSetupDraft(first.value.profile.id, draft)).kind,
+    ).toBe('right');
+    const reopened = createLocalApp(async () => database, now, true, marker);
+    expect(await reopened.initialize()).toMatchObject({
+      kind: 'right',
+      value: { settings: { onboardingCompleted: false } },
+    });
+    expect(
+      await reopened.readLearningSetupDraft(
+        first.value.profile.id,
+        draft.profileId,
+      ),
+    ).toEqual({ kind: 'right', value: draft });
+    expect(
+      (await reopened.completeLearningSetup(first.value.profile.id, draft))
+        .kind,
+    ).toBe('right');
+    expect(await reopened.initialize()).toMatchObject({
+      kind: 'right',
+      value: { settings: { onboardingCompleted: true } },
+    });
+  } finally {
+    close();
+  }
+});
+
+test('an unreadable installation marker never forces setup from an empty database', async () => {
+  const { database, close } = openTestDatabase();
+  try {
+    const app = createLocalApp(async () => database, now, true, {
+      exists: async () => { throw new Error('marker unavailable'); },
+      ensure: async () => {},
+    });
+    expect(await app.initialize()).toMatchObject({ kind: 'right', value: { settings: { onboardingCompleted: true } } });
+  } finally { close(); }
+});
+
+test('corrupt setup drafts require confirmation before discard', async () => {
+  const { database, close } = openTestDatabase();
+  try {
+    await migrateLocalDatabase(database);
+    const repo = createSqliteLocalProfileRepository(database, now);
+    const initial = await repo.initialize();
+    if (initial.kind !== 'right') throw initial.error.cause;
+    const owner = initial.value.profile.id;
+    const profile = initial.value.languageProfile.id;
+    await database.execute('UPDATE app_settings SET onboarding_draft = ? WHERE owner_id = ?', ['{broken', owner]);
+    expect((await repo.readLearningSetupDraft(owner, profile)).kind).toBe('left');
+    expect((await repo.discardLearningSetupDraft(owner, profile, false)).kind).toBe('left');
+    expect((await database.execute('SELECT onboarding_draft FROM app_settings')).rows[0].onboarding_draft).toBe('{broken');
+    expect((await repo.discardLearningSetupDraft(owner, profile, true)).kind).toBe('right');
+    expect(await repo.readLearningSetupDraft(owner, profile)).toEqual({ kind: 'right', value: null });
+  } finally { close(); }
 });

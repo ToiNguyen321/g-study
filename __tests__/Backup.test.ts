@@ -77,6 +77,20 @@ test('F08-A2: export và restore giữ nguyên nội dung, phiên bản cũ, t�
       ownerId: workspace.profile.id,
       languageProfileId: workspace.languageProfile.id,
     };
+    await sourceDb.database.execute(
+      `INSERT INTO language_profiles (id, owner_id, created_at, updated_at, target_language, explanation_language, locale, daily_review_goal, archived)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+      [
+        'archived-profile',
+        scope.ownerId,
+        now().toISOString(),
+        now().toISOString(),
+        'en',
+        'fr',
+        'en-US',
+        20,
+      ],
+    );
 
     // Configure settings with AI enabled + providerConfigId (must be sanitized out of backup).
     await sourceDb.database.execute(
@@ -289,6 +303,14 @@ test('F08-A2: export và restore giữ nguyên nội dung, phiên bản cũ, t�
 
     const restoredWorkspace = value(await targetApp.initialize());
     expect(restoredWorkspace.profile.id).toBe(workspace.profile.id);
+    expect(
+      (
+        await targetDb.database.execute(
+          'SELECT archived FROM language_profiles WHERE id = ?',
+          ['archived-profile'],
+        )
+      ).rows,
+    ).toEqual([{ archived: 1 }]);
     expect(restoredWorkspace.profile.id).not.toBe(oldTarget.profile.id);
     expect(restoredWorkspace.settings.themeMode).toBe('dark');
     expect(restoredWorkspace.settings.providerConfigId).toBeNull();

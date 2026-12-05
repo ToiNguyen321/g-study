@@ -23,7 +23,7 @@ let initialUrl: string | null = null;
 jest.mock('@/app/local-workspace-provider', () => ({
   useLocalWorkspace: () => ({
     profile: { id: profileId },
-    languageProfile: { id: 'lp-1', explanationLanguage: 'vi' },
+    languageProfile: { id: profileId, explanationLanguage: 'vi' },
     settings: { uiLocale: 'vi' },
   }),
 }));

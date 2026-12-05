@@ -196,9 +196,11 @@ Ví dụ chỉ minh họa cách tổ chức; dùng API, testID, kết quả và 
 - Khi thay API/props/default của shared component, MUST tìm caller hiện tại, nêu compatibility, test các caller bị ảnh hưởng. Chỉ promote screen-local → feature-local → shared khi có nhu cầu reuse thật và contract chung phù hợp; không tự tạo `component-v2` song song vô thời hạn.
 - Khi thay implementation, nêu owner, caller chuyển đổi, giới hạn giữ code cũ và điều kiện bỏ. Mã phục vụ migration/history chỉ bỏ khi hợp đồng hỗ trợ dữ liệu cũ cho phép. Không refactor toàn repo vì chỉ một caller cần đổi.
 - Tác vụ async phức tạp SHOULD có job/action ID, mã lỗi và thời gian xử lý phục vụ debug qua logger hiện có. Không log nội dung riêng tư, PII hoặc credential; quy định môi trường, retention và mức log. Không tự cài telemetry/service.
-- Khi hiệu năng là yêu cầu, spec ghi workload, thiết bị/build, metric, cách đo và ngưỡng đã duyệt; chưa có benchmark thì ghi spike để chốt. Không áp một SLA/FPS cho mọi dự án, không đồng nhất file nhỏ với hiệu năng tốt.
+- Khi hiệu năng là yêu cầu, spec ghi workload, thiết bị/build, metric, cách đo và ngưỡng đã duyệt; chưa có benchmark thì ghi NOT RUN, tiếp tục implementation an toàn và chốt bằng chứng trước nghiệm thu/release; audit là công việc liên tục, không phải điểm bắt buộc dừng. Không áp một SLA/FPS cho mọi dự án, không đồng nhất file nhỏ với hiệu năng tốt.
 - Rule có thể kiểm tra SHOULD được ánh xạ vào gate đã có: import boundary, i18n keys, migration ordering, circular dependency. Chưa có tool thì review thủ công; không tuyên bố đã enforce hay tự cài lint framework. Script `docs.mjs` chỉ enforce hợp đồng tài liệu, không kiểm tra kiến trúc source.
 - `DONE` của task không phải quyền release. Ghi implementation, automated QA, native QA, waiver và release gate riêng ở status tổng. Lỗi mất dữ liệu/security/corruption đã xác minh không được che bằng lint PASS hay waiver thủ tục.
 
 ## 8. Đặc tả trước implementation
 Áp dụng [FEATURE_SPECIFICATION](FEATURE_SPECIFICATION.md). Tính năng mới dùng duy nhất mẫu hiện hành, không mỗi task tạo một bộ docs khác. AC có cách kiểm thử; BR/UI/TC ID khi cần truy vết, không dùng lint docs thay review nghiệp vụ. Thay contract sau approval phải cập nhật specVersion, impact và duyệt phần thay đổi; không tự đổi việc đã giao.
+
+Khi đã được giao feature, chủ động chuyển subtask, tự quyết contract kỹ thuật nội bộ và migration/recovery tương thích; giữ nguyên yêu cầu bảo toàn dữ liệu, security, test và gate release. Thiếu thiết bị không biến NOT RUN thành PASS và không chặn các phần độc lập an toàn.

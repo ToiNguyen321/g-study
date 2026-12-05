@@ -461,7 +461,7 @@ export function useMaterialAudio(
           .updateQueueMetadata({
             materialId,
             contentVersion,
-            profileId: profile.id,
+            profileId: languageProfile.id,
             title: document.title ?? '',
             items: queueSources.map(src => ({
               sentencePreview: src.text,

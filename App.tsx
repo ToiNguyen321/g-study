@@ -21,6 +21,7 @@ import { OverlayProvider } from '@/presentation/components/overlay-host';
 import { AppNavigation } from '@/presentation/navigation/app-navigation';
 import { useStudyDeepLinkAndWidgets } from '@/presentation/navigation/use-study-deep-link';
 import { ThemePreferenceProvider } from '@/styles/theme-provider';
+import { setUiLocale } from '@/locales/i18n';
 
 function ThemedStatusBar() {
   const { rt } = useUnistyles();
@@ -33,16 +34,22 @@ function ThemedStatusBar() {
 
 function ThemedNavigation() {
   const { rt } = useUnistyles();
+  const { settings } = useLocalWorkspace();
   const navigationRef = useNavigationContainerRef();
   const [navReady, setNavReady] = useState(false);
-  useStudyDeepLinkAndWidgets(navigationRef, navReady);
+  const setupRequired = settings.onboardingCompleted === false;
+  useStudyDeepLinkAndWidgets(navigationRef, navReady && !setupRequired);
   return (
     <AppNavigation
       ref={
         navigationRef as unknown as ComponentProps<typeof AppNavigation>['ref']
       }
       theme={navigationThemes[rt.themeName ?? 'light']}
-      onReady={() => setNavReady(true)}
+      onReady={() => {
+        setNavReady(true);
+        if (setupRequired)
+          navigationRef.navigate('LearningSetup', { required: true });
+      }}
     />
   );
 }
@@ -59,11 +66,14 @@ function StartupAppearance({ children }: { children: ReactNode }) {
 }
 
 function ReadyApp() {
-  const { settings } = useLocalWorkspace();
+  const { settings, languageProfile } = useLocalWorkspace();
   const preference = useThemePreference(settings.themeMode, mode =>
     localApp.setThemeMode(settings, mode),
   );
   const [themeReady, setThemeReady] = useState(false);
+  useLayoutEffect(() => {
+    setUiLocale(settings.uiLocale === 'vi' ? 'vi' : 'en');
+  }, [settings.uiLocale]);
 
   useLayoutEffect(() => {
     applyThemeMode(preference.mode);
@@ -78,7 +88,9 @@ function ReadyApp() {
     <ThemePreferenceProvider preference={preference}>
       <ThemedStatusBar />
       <OverlayProvider>
-        <ThemedNavigation />
+        <ThemedNavigation
+          key={`${languageProfile.id}-${settings.onboardingCompleted}`}
+        />
       </OverlayProvider>
     </ThemePreferenceProvider>
   );

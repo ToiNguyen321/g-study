@@ -27,9 +27,9 @@
 | T14 | [T14_OFFLINE_TTS](features/T14_OFFLINE_TTS.md) | LEGACY | Đã cập nhật luồng sửa model và cấu hình ONNX iOS | Jest còn lỗi baseline | iOS Simulator tải Nano INT8 và tạo WAV PASS | PARTIAL | Chờ kiểm chứng luồng thay thế/khôi phục qua UI và AC-10 trên thiết bị |
 | T15 | [T15_FLASHCARDS](features/T15_FLASHCARDS.md) | LEGACY | Cố định popup Chọn bộ thẻ và sửa vòng xoay 3D hai mặt | 9 suites / 25 tests Jest, typecheck, ESLint, Prettier PASS | iPhone 17 Pro iOS 26.5: đổi tab và lật thẻ hai chiều PASS | PARTIAL | Chưa đo FPS hoặc thử Android/thiết bị thật; `ReviewMistakeScreen` có lỗi baseline `vocabulary.review` đã ghi |
 | T16 | [T16_IOS_BACKGROUND_AUDIO_WIDGETS](features/T16_IOS_BACKGROUND_AUDIO_WIDGETS.md) | READY_FOR_REVIEW | Đã triển khai queue nền, Live Activity, Study Widgets, S17 và deep link; đã cấu hình App Groups cho app và extension | Build Debug Simulator, `yarn typecheck`, Jest widget và deep link 3/3 suites (12/12 tests) PASS | iPhone 17 Pro Simulator iOS 26.5: cài, mở và ghi snapshot hợp lệ vào App Group PASS | PARTIAL | Cần kiểm tra hiển thị widget trên Home Screen, Live Activity, Release và provisioning trên iPhone thật |
-| T17 | [T17_VOCABULARY_IMPORT](features/T17_VOCABULARY_IMPORT.md) | READY_FOR_REVIEW | Chưa triển khai | NOT RUN | NOT RUN | SPECIFIED | Spec v0.1.1: giữ tên deck qua archive, unique/transaction/AC đồng bộ; chờ review contract, tích hợp sau T19.05/T18.06 |
-| T18 | [T18_OFFLINE_DICTIONARY](features/T18_OFFLINE_DICTIONARY.md) | READY_FOR_REVIEW | Chưa triển khai | NOT RUN | NOT RUN | SPECIFIED | Catalog/pack SQLite; audit nguồn, license, trust, size/quality và native benchmark; sau T19.05 |
-| T19 | [T19_ONBOARDING](features/T19_ONBOARDING.md) | READY_FOR_REVIEW | Chưa triển khai | NOT RUN | NOT RUN | SPECIFIED | Spec v0.1.1: rõ setup cài mới và explanation riêng từng profile; Phase A trước T18/T17, Phase B sau interface T18; audit/budget cần duyệt |
+| T17 | [T17_VOCABULARY_IMPORT](features/T17_VOCABULARY_IMPORT.md) | READY_FOR_REVIEW | Chưa triển khai | NOT RUN | NOT RUN | SPECIFIED | Spec v0.2.0: tách baseline/after và Core/production dictionary; chờ review; T19.05/T18.07 trước Core, T18.06 trước integration |
+| T18 | [T18_OFFLINE_DICTIONARY](features/T18_OFFLINE_DICTIONARY.md) | READY_FOR_REVIEW | Chưa triển khai | NOT RUN | NOT RUN | SPECIFIED | Spec v0.2.0: T18.07 Contract Ready, T18.06 Production Ready; audit/license/trust/native chưa đạt |
+| T19 | [T19_ONBOARDING](features/T19_ONBOARDING.md) | READY_FOR_REVIEW | Chưa triển khai | NOT RUN | NOT RUN | SPECIFIED | Spec v0.2.0: Foundation T19.05 tách activation target thứ hai T19.09; baseline/after riêng, audit/budget cần duyệt |
 
 Các task cross-feature đọc dependency trong spec: T06 còn F02/F03/AI_PROVIDER/PRACTICE, T08/T10/T11 còn PRACTICE, T12 còn PRACTICE; T14/T15 dùng delta đã đặc tả. Không suy ra T13 đã làm chỉ vì có smoke cũ.
 
@@ -324,3 +324,63 @@ Bằng chứng phần mềm cũ vẫn là snapshot lịch sử, không được 
 - T17: tên deck canonical giữ qua archive cho mọi deck chưa soft-delete cùng owner/profile; đồng bộ BR-04, unique constraint logic và AC-10. Kiểm tra create/rename/import/restore cùng transaction, thêm kịch bản trùng tên archived và concurrent import rollback.
 - Kiểm chứng tại checkout macOS: `node app-docs/scripts/docs.mjs check --all --ready` PASS; T17/T18/T19 STRUCTURE_READY. `node --test app-docs/scripts/docs.test.mjs` PASS 24/24. `git diff --check -- app-docs/features/T17_VOCABULARY_IMPORT.md app-docs/features/T19_ONBOARDING.md app-docs/IMPLEMENTATION_STATUS.md` PASS. Đây là gate tài liệu; app/Jest/native/performance NOT RUN vì không đổi code. Kết quả 23 test Linux ở lượt SPEC trước là bằng chứng lịch sử, không thay thế kết quả checkout hiện tại.
 - Self-review tài liệu: ba findings đã được xử lý ở BR/UI/data/AC liên quan; chưa xác minh source/native. Các quyết định audit/license/trust/capability/budget đã nêu trong spec vẫn cần bằng chứng/phê duyệt trước implementation; không tự cấp waiver hoặc chuyển task.
+
+
+## 05/12/2026 · T17.01 — kiểm tra source bước đầu
+
+- Snapshot nền `d80d0ae`; đã bắt đầu audit read-only theo yêu cầu triển khai T17. Chưa hoàn thành T17.01, chưa có thay đổi code T17.
+- Đã đối chiếu `005-vocabulary.ts`: identity Vocabulary theo owner/profile/normalized form/type; sense theo vocabulary/ngôn ngữ/nghĩa chuẩn hóa; review card theo sense/direction. `sqlite-review-repository.ts` hiện tính các nhóm bài và chủ đề từ occurrence và tag bài; đây chưa phải bằng chứng có custom deck membership theo T17. Manifest có OP-SQLite 19.0.4; chưa kết luận phương án file picker/parser.
+- T19.05 và T18.06 chưa đạt; source audit đầy đủ, baseline release trên thiết bị, quyết định contract và performance budget T17.01: NOT RUN/chưa chốt. Không coi tìm kiếm source bước đầu là audit hoàn chỉnh hoặc gate đã đạt. Chưa có kết quả kiểm thử app/native cho T17.
+
+
+## 05/12/2026 · T17.01 — audit source tiếp tục
+
+- Source snapshot `d80d0ae`; status là thay đổi tài liệu duy nhất chưa commit. `005-vocabulary.ts` có unique owner/profile/normalized_form/type, sense owner/vocabulary/explanation/normalized_meaning và card owner/sense/direction. `sqlite-vocabulary-repository.ts` dùng transaction riêng cho từng thao tác, tạo card khi thêm sense; T17 batch atomic cần boundary mới hoặc tái sử dụng logic tại transaction chung, không gọi lặp API tự mở transaction và giả là atomic.
+- `src/di/local-app.ts` inject `englishLanguageProcessor` cố định; profile scope có truyền nhưng chưa đủ chứng minh chuyển profile/capability T19. Review repository tính All/material/topic từ card/occurrence/tags; cần audit kỹ contract T15 và source hiện tại trước khi thêm membership. DI review dùng default `legacy-srs`, dù source có adapter FSRS; không suy ra gate FSRS đã đạt.
+- `migrate.ts` đăng ký 18 migration; `018-reader-note-senses.ts` là data migration; `src/domain/entities/backup/backup.ts` vẫn gán backup schema version 17, export dùng hằng số đó. Chênh lệch version cần đánh giá tương thích restore/migration bằng fixture trước khi thiết kế backup T17; chưa khẳng định gây mất dữ liệu. `sqlite-backup-repository.ts` export/restore danh sách bảng tường minh, membership mới cần được thêm qua contract/validation/restore được duyệt.
+- Manifest/lock chưa thấy CSV parser hay document picker dependency. iOS `GStudyMedia.mm` có document picker cho ZIP backup; chưa xác minh Android hay khả năng mở TXT/CSV/JSON/stream bounded; không mặc định API đó dùng được cho T17. `AiInputs` có `explainVocabulary` đơn và chưa thấy task extraction; không tự thay public AI contract. Test tham chiếu: `__tests__/Backup.test.ts`, `__tests__/VocabularyScreen.test.tsx`, `src/presentation/screens/review/__test__/review-setup.test.tsx`.
+- Thiết bị: `adb devices` không có thiết bị; `xcrun devicectl list devices` thấy iPhone 15 Pro Max paired/available, chưa chạy benchmark; `xcrun simctl list devices booted` không có simulator booted. Baseline release, workload, latency/memory/frame và đối chiếu Android/iPhone theo spec: NOT RUN. Chưa xác minh toàn bộ lockfile/native API, scheduler session, backup restore schema 17/18, parser/fixture hoặc AC-01/16; T17.01 chưa DONE, T17.02/.03 chưa bắt đầu. T19.05/T18.06 chưa đạt.
+
+
+## 05/12/2026 · T17.01 — baseline tự động và file picker
+
+- `yarn test --runInBand __tests__/Backup.test.ts __tests__/VocabularyScreen.test.tsx src/presentation/screens/review/__test__/review-setup.test.tsx`: FAIL 1 suite/1 test, PASS 2 suites/4 tests. `VocabularyScreen.test.tsx:83` không tìm thấy `vocabulary.open` sau lọc trạng thái/khôi phục; chưa xác định là lỗi app hay test, không coi là regression T17. Backup và review-setup PASS. Lần chạy đầu trong sandbox không kết nối được Watchman; chạy lại ngoài sandbox cho kết quả trên.
+- iOS `GStudyMedia.mm:709` và Android `GStudyMediaModule.kt:644` đều chỉ expose picker backup ZIP; iOS đọc bounded rồi mã hóa base64, interface `NativeGStudyMedia.pickBackupFile` dùng riêng backup. Không coi đây là picker TXT/CSV/TSV/JSON hay streaming cho T17. Chưa triển khai adapter hoặc thêm dependency.
+- T17.01 chưa đủ AC-01/AC-16: cần điều tra test baseline, fixture và thiết bị release theo spec, đo và chốt budget; T19.05/T18.06 chưa đạt. Chưa đổi spec/gate để bỏ dependency hoặc ghi DONE; T17 implementation NOT RUN.
+
+
+## 05/12/2026 · T17 — parser bước đầu
+
+- Theo yêu cầu code T17, thêm hàm parser CSV/TSV thuần cho delimiter được chọn rõ; hỗ trợ BOM, quoted delimiter, escaped quote, newline và báo lỗi quote sai. Chưa có boundary giới hạn bytes/rows, mapping, UI, lưu DB hoặc tích hợp; chưa dùng parser với input người dùng. T17.03 chưa hoàn tất.
+- `yarn test --runInBand --watchman=false __tests__/VocabularyImportDelimited.test.ts`: PASS 2/2. Baseline test Vocabulary trước đó FAIL; native/performance NOT RUN. T17.01 chưa hoàn tất và ngân sách chưa duyệt; phần code này chưa được xác nhận đạt gate trước code của spec, không kết luận AC hay task DONE. T19.05/T18.06 vẫn chưa đạt.
+
+
+## 05/12/2026 · SPEC/REVIEW T17–T19 — phân tách gate
+
+- T17/T18/T19 đều v0.2.0, READY_FOR_REVIEW; không tự APPROVED. Giữ các quyết định deck uniqueness, profile identity, explanation và onboarding. Đối chiếu audit snapshot d80d0ae và bằng chứng baseline đã ghi; không suy diễn implementation, benchmark hay native QA đạt. Parser source/test có sẵn giữ nguyên, không sửa trong lượt SPEC.
+- T17: AC-17 audit/baseline trước code tách AC-16 sau implementation; T17.04–07 Core dùng unavailable adapter sau T19.05 và T18.07, T17.09 tích hợp T18.06 thật và T17.10 tích hợp AI, T17.08 gate toàn bộ. Phạm vi parser/duplicate/preview/dictionary/commit/end-to-end được định nghĩa, không tự nới số.
+- T18: AC-14 baseline và AC-15/T18.07 Contract Ready tách AC-12/T18.06 Production Ready; production vẫn yêu cầu native, license, trust, security, chất lượng và hiệu năng. T19: AC-18 baseline tách AC-16 after; Foundation T19.05 tách activation T19.09/AC-15, target thứ hai luôn disabled trước capability/native QA.
+- Quyết định owner còn mở: contract dictionary version/result/cancellation, source/license/host/trust, AI schema, profile/deck delta, fixture và ngân sách sau baseline, thiết bị; không cấp waiver hoặc approval. Audit và baseline thiết bị trước/after, integration thật và release: NOT RUN.
+
+- Gate tài liệu sau cập nhật: `node app-docs/scripts/docs.mjs check --all --ready` PASS, T17/T18/T19 STRUCTURE_READY; `git diff --check` phạm vi bốn file PASS. Checker chỉ kiểm cấu trúc/dependency nội bộ, không thay review nghiệp vụ hay phê duyệt.
+
+
+## 05/12/2026 · T19 — capability foundation bước đầu
+
+- Thêm resolver thuần cho processor tiếng Anh theo language tag, từ chối tag sai/ngôn ngữ chưa hỗ trợ thay vì fallback English; chưa nối DI/UI, chưa chứng minh capability đầy đủ hoặc bật target thứ hai. Test `yarn test --runInBand --watchman=false __tests__/LanguageCapabilities.test.ts`: PASS 2/2. Native Hermes/Intl, locale variants và hiệu năng: NOT RUN. T19.01/.02 chưa hoàn tất; T19/T18/T17 chưa DONE.
+
+
+## 05/12/2026 · Quy trình implementation
+
+- Theo quyền chủ dự án, AGENTS/ENGINEERING và T17–T19 v0.2.1 cho phép audit/baseline song song code an toàn, tự chuyển subtask và quyết định kỹ thuật nội bộ; giữ nguyên gate nghiệm thu/release, bảo toàn dữ liệu và security. Docs checker PASS; thay đổi implementation T19 chưa có trong lượt này.
+
+
+## 05/12/2026 · T19 — profile repository bước đầu
+
+- Bổ sung transaction chọn profile thuộc owner, chỉ chọn ngôn ngữ có processor, no-op khi chọn lại và giữ profile không hỗ trợ; đưa method qua DI. Chưa nối UI, session/media guards hoặc recovery, chưa hoàn tất T19.
+- `yarn typecheck` PASS trước khi nối method DI; test mới chuyển profile PASS, suite `LocalProfileDatabase.test.ts` FAIL 1/6 do assertion baseline user_version 17 trong khi registry hiện 18. Native/benchmark NOT RUN.
+
+## 05/12/2026 · T17/T19 — giới hạn parser và kiểm tra nền
+
+- Parser CSV/TSV hỗ trợ giới hạn số hàng/cột do caller chỉ định, báo lỗi thay vì trả dữ liệu một phần; byte/encoding vẫn phải được kiểm tra trước khi decode, chưa có caller hoặc luồng import. Giới hạn nghiệp vụ vẫn chờ quyết định; T17.03 chưa hoàn tất.
+- Cập nhật assertion migration cài mới từ 17 lên 18 theo registry hiện có; không thay migration hay schema. `yarn test --runInBand --watchman=false __tests__/LanguageCapabilities.test.ts __tests__/VocabularyImportDelimited.test.ts __tests__/LocalProfileDatabase.test.ts`: PASS 3 suites/11 tests. `yarn typecheck`, ESLint phạm vi sửa và `git diff --check`: PASS. Native, performance và các gate T17–T19 còn lại: NOT RUN; không đánh dấu DONE.

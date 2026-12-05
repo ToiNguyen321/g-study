@@ -4,7 +4,7 @@ import type { ComponentRef, ReactNode, Ref } from 'react';
 import { TextInput } from 'react-native';
 import type { TextInputProps } from 'react-native';
 
-import { translate } from '@/locales/i18n';
+import { translate, useUiLocale } from '@/locales/i18n';
 import type { TranslationKey } from '@/locales/i18n';
 import { Block } from '@/presentation/components/block';
 import { Text } from '@/presentation/components/text';
@@ -50,6 +50,7 @@ export function Input({
 }: InputProps) {
   const [focused, setFocused] = useState(false);
   const { theme } = useUnistyles();
+  useUiLocale();
 
   const field: TextInputProps = {
     ...inputProps,

@@ -1,7 +1,7 @@
 import type { ResultState } from '@/core/result-state';
 
 export const backupFormatVersion = 1;
-export const currentSchemaVersion = 17;
+export const currentSchemaVersion = 20;
 export const maxBackupArchiveBytes = 100 * 1024 * 1024;
 export const maxBackupEntries = 10_000;
 

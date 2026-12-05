@@ -33,6 +33,20 @@ function mapRecord(row: SqliteRow) {
   };
 }
 
+/** Maps one stored learning profile independently of the currently active profile. */
+export function mapLanguageProfile(
+  language: SqliteRow,
+): LocalWorkspace['languageProfile'] {
+  return {
+    ...mapRecord(language),
+    targetLanguage: readText(language, 'target_language'),
+    explanationLanguage: readText(language, 'explanation_language'),
+    locale: readText(language, 'locale'),
+    dailyReviewGoal: readInteger(language, 'daily_review_goal'),
+    preferredVoice: readNullableText(language, 'preferred_voice'),
+  };
+}
+
 export function mapWorkspace(
   owner: SqliteRow,
   language: SqliteRow,
@@ -55,6 +69,9 @@ export function mapWorkspace(
     );
   }
   const themeMode = settings.theme_mode;
+  const onboardingCompleted = readInteger(settings, 'onboarding_completed');
+  if (onboardingCompleted !== 0 && onboardingCompleted !== 1)
+    throw new Error('Invalid onboarding state.');
   if (!isThemeMode(themeMode)) {
     throw new Error('Invalid local database field: theme_mode.');
   }
@@ -63,20 +80,15 @@ export function mapWorkspace(
       id: readText(owner, 'id'),
       createdAt: readText(owner, 'created_at'),
     },
-    languageProfile: {
-      ...mapRecord(language),
-      targetLanguage: readText(language, 'target_language'),
-      explanationLanguage: readText(language, 'explanation_language'),
-      locale: readText(language, 'locale'),
-      dailyReviewGoal: readInteger(language, 'daily_review_goal'),
-      preferredVoice: readNullableText(language, 'preferred_voice'),
-    },
+    languageProfile: mapLanguageProfile(language),
     settings: {
       ...mapRecord(settings),
       activeLanguageProfileId: readText(settings, 'active_language_profile_id'),
       aiEnabled: aiEnabled === 1,
       providerConfigId: readNullableText(settings, 'provider_config_id'),
       uiLocale: readText(settings, 'ui_locale'),
+      primaryLanguage: readText(settings, 'primary_language'),
+      onboardingCompleted: onboardingCompleted === 1,
       themeMode,
       autoSaveHighlightedVocabulary: autoSaveHighlightedVocabulary === 1,
     },

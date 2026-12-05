@@ -23,6 +23,8 @@ export type LocalWorkspace = {
     aiEnabled: boolean;
     providerConfigId: string | null;
     uiLocale: string;
+    primaryLanguage?: string;
+    onboardingCompleted?: boolean;
     themeMode: ThemeMode;
     autoSaveHighlightedVocabulary: boolean;
   };

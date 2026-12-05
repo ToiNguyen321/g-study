@@ -2,7 +2,7 @@ import { useUnistyles } from 'react-native-unistyles';
 import type { ComponentRef, ReactNode, Ref } from 'react';
 import { ActivityIndicator, Pressable } from 'react-native';
 
-import { translate } from '@/locales/i18n';
+import { translate, useUiLocale } from '@/locales/i18n';
 import type { TranslationKey } from '@/locales/i18n';
 import { Text } from '@/presentation/components/text';
 
@@ -45,8 +45,9 @@ export function Button({
   text,
 }: ButtonProps) {
   const { theme } = useUnistyles();
+  const locale = useUiLocale();
   const inactive = disabled || loading;
-  const label = t18n === undefined ? text : translate(t18n);
+  const label = t18n === undefined ? text : translate(t18n, locale);
 
   return (
     <Pressable

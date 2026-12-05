@@ -6,6 +6,11 @@ import { createSqliteReviewRepository } from '@/data/repositories/review/sqlite-
 import { createSqliteStudyRepository } from '@/data/repositories/review/sqlite-study-repository';
 import type { BackupMediaPort } from '@/domain/entities/backup/backup';
 import type { LearningPreferencesInput } from '@/domain/repositories/local-profile-repository';
+import type {
+  LearningSetupDraft,
+  LearningSetupPreferences,
+} from '@/domain/entities/local-profile/learning-setup';
+import { firstRunSetupEnabled } from '@/domain/entities/local-profile/rollout';
 import { createBackup } from '@/domain/use-cases/backup/backup';
 import { createDashboard } from '@/domain/use-cases/dashboard/dashboard';
 import { createMistakes } from '@/domain/use-cases/mistake/mistake';
@@ -36,6 +41,7 @@ import type { QueueLiveActivityMetadata } from '@/domain/entities/widget/study-w
 import { buildStudyWidgetSnapshot } from '@/domain/use-cases/widget/study-widget';
 import { readStudyWidgetSourceData } from '@/data/repositories/widget/sqlite-widget-repository';
 import { createNativeStudyWidgetBridge } from '@/infrastructure/media/native-study-widget';
+import { drainProfileCleanups } from '@/infrastructure/media/profile-cleanup';
 import { createKittenSpeechProvider } from '@/infrastructure/media/kitten-tts';
 import { nativeSampleAudio } from '@/infrastructure/media/native-sample-audio';
 import type { LocalWorkspace } from '@/domain/entities/local-profile/local-workspace';
@@ -53,11 +59,15 @@ import { createTranslation } from '@/domain/use-cases/translation/translation';
 import { createReader } from '@/domain/use-cases/reader/reader';
 import { createVocabulary } from '@/domain/use-cases/vocabulary/vocabulary';
 import { openLocalDatabase } from '@/infrastructure/storage/open-local-database';
+import { installationMarker } from '@/infrastructure/storage/installation-marker';
+import type { InstallationMarker } from '@/infrastructure/storage/installation-marker';
 
 /** Composes one database connection and coalesces concurrent startup requests. */
 export function createLocalApp(
   openDatabase: () => Promise<SqliteDatabase>,
   now: () => Date,
+  firstRunSetup = firstRunSetupEnabled,
+  marker?: InstallationMarker,
 ) {
   let database: SqliteDatabase | undefined;
   let pending: Promise<ResultState<LocalWorkspace>> | undefined;
@@ -65,37 +75,45 @@ export function createLocalApp(
   let widgetGenerationId = '00000000-0000-4000-8000-000000000001';
   let widgetRevision = 0;
   let pendingWidgetPublish: Promise<void> | undefined;
+  let widgetScopeGeneration = 0;
   const widgetBridge = createNativeStudyWidgetBridge();
   const offlineByProfile = new Map<string, OfflineTtsService>();
   const offlineProvider = createKittenSpeechProvider();
   const audioFilesInUse = new Map<string, readonly string[]>();
+  const audioKinds = new Map<string, 'player' | 'queue'>();
   const nativePlayer = nativeSampleAudio.player;
   const nativeQueue = nativeSampleAudio.queue;
   const offlinePlayer: typeof nativePlayer = {
     async load(session, fileId) {
       audioFilesInUse.set(session, [fileId]);
+      audioKinds.set(session, 'player');
       const result = await nativePlayer.load(session, fileId);
-      if (result.kind === 'left') audioFilesInUse.delete(session);
+      if (result.kind === 'left') {
+        audioFilesInUse.delete(session);
+        audioKinds.delete(session);
+      }
       return result;
     },
     command: nativePlayer.command,
     async stop(session) {
-      try {
-        await nativePlayer.stop(session);
-      } finally {
-        audioFilesInUse.delete(session);
-      }
+      await nativePlayer.stop(session);
+      audioFilesInUse.delete(session);
+      audioKinds.delete(session);
     },
   };
   const offlineQueue: MaterialQueuePlayer = {
     capabilities: nativeQueue.capabilities,
     async start(session, input) {
+      audioKinds.set(session, 'queue');
       audioFilesInUse.set(
         session,
         input.items.map(item => item.fileId),
       );
       const result = await nativeQueue.start(session, input);
-      if (result.kind === 'left') audioFilesInUse.delete(session);
+      if (result.kind === 'left') {
+        audioFilesInUse.delete(session);
+        audioKinds.delete(session);
+      }
       return result;
     },
     control: nativeQueue.control,
@@ -108,13 +126,20 @@ export function createLocalApp(
       return nativeQueue.append(session, items);
     },
     async stop(session) {
-      try {
-        await nativeQueue.stop(session);
-      } finally {
-        audioFilesInUse.delete(session);
-      }
+      await nativeQueue.stop(session);
+      audioFilesInUse.delete(session);
+      audioKinds.delete(session);
     },
   };
+
+  async function invalidateWidgetScope(): Promise<boolean> {
+    widgetScopeGeneration += 1;
+    await pendingWidgetPublish?.catch(() => {});
+    // The native recovery path revokes the runtime grant without changing the
+    // persisted preference, and ends activities carrying the previous scope.
+    const privacy = await widgetBridge.handleRestore('failure');
+    return privacy !== null && !privacy.pendingError;
+  }
 
   async function initialize(): Promise<ResultState<LocalWorkspace>> {
     try {
@@ -127,16 +152,30 @@ export function createLocalApp(
         );
         recoveredTts = true;
       }
-      return await createSqliteLocalProfileRepository(
+      // An unreadable marker fails closed: an empty database alone is not proof
+      // of a fresh install and must not force setup on a returning user.
+      const markerExists = firstRunSetup && marker ? await marker.exists().catch(() => null) : null;
+      const result = await createSqliteLocalProfileRepository(
         database,
         now,
+        firstRunSetup && markerExists === false,
       ).initialize();
+      if (result.kind === 'right' && marker) marker.ensure().catch(() => {});
+      return result;
     } catch (cause) {
       return { kind: 'left', error: { code: 'storage', cause } };
     }
   }
 
   return {
+    /** Stop tracked playback before committing a profile change. */
+    async stopProfilePlayback() {
+      await drainProfileCleanups();
+      for (const [session, kind] of [...audioKinds]) {
+        if (kind === 'queue') await offlineQueue.stop(session);
+        else await offlinePlayer.stop(session);
+      }
+    },
     offlinePlayer,
     offlineQueue,
     offlineTts(scope: MaterialScope) {
@@ -337,6 +376,212 @@ export function createLocalApp(
       );
       return createAiService(options, cache);
     },
+    async switchLanguageProfile(ownerId: string, profileId: string) {
+      if (database === undefined) {
+        return {
+          kind: 'left',
+          error: {
+            code: 'storage',
+            cause: new Error('Local database is unavailable.'),
+          },
+        } as const;
+      }
+      let active;
+      try {
+        ({
+          rows: [active],
+        } = await database.execute(
+          'SELECT active_language_profile_id FROM app_settings WHERE owner_id = ? AND singleton = 1',
+          [ownerId],
+        ));
+      } catch (cause) {
+        return { kind: 'left', error: { code: 'storage', cause } } as const;
+      }
+      if (!active)
+        return {
+          kind: 'left',
+          error: {
+            code: 'storage',
+            cause: new Error('Profile owner unavailable.'),
+          },
+        } as const;
+      if (
+        active?.active_language_profile_id !== profileId &&
+        !(await invalidateWidgetScope())
+      ) {
+        return {
+          kind: 'left',
+          error: {
+            code: 'storage',
+            cause: new Error('Could not invalidate previous widget scope.'),
+          },
+        } as const;
+      }
+      return createSqliteLocalProfileRepository(
+        database,
+        now,
+      ).switchLanguageProfile(ownerId, profileId);
+    },
+    async listLanguageProfiles(ownerId: string) {
+      if (!database)
+        return {
+          kind: 'left',
+          error: {
+            code: 'storage',
+            cause: new Error('Local database is unavailable.'),
+          },
+        } as const;
+      return createSqliteLocalProfileRepository(
+        database,
+        now,
+      ).listLanguageProfiles(ownerId);
+    },
+    async readLearningSetup(ownerId: string, profileId: string) {
+      if (!database)
+        return {
+          kind: 'left',
+          error: {
+            code: 'storage',
+            cause: new Error('Local database is unavailable.'),
+          },
+        } as const;
+      return createSqliteLocalProfileRepository(
+        database,
+        now,
+      ).readLearningSetup(ownerId, profileId);
+    },
+    async readLearningSetupDraft(ownerId: string, profileId: string) {
+      if (!database)
+        return {
+          kind: 'left',
+          error: {
+            code: 'storage',
+            cause: new Error('Local database is unavailable.'),
+          },
+        } as const;
+      return createSqliteLocalProfileRepository(
+        database,
+        now,
+      ).readLearningSetupDraft(ownerId, profileId);
+    },
+    async discardLearningSetupDraft(ownerId: string, profileId: string, discardCorrupt: boolean) {
+      if (!database) return { kind: 'left', error: { code: 'storage', cause: new Error('Local database is unavailable.') } } as const;
+      return createSqliteLocalProfileRepository(database, now).discardLearningSetupDraft(ownerId, profileId, discardCorrupt);
+    },
+    async saveLearningSetupDraft(ownerId: string, draft: LearningSetupDraft) {
+      if (!database)
+        return {
+          kind: 'left',
+          error: {
+            code: 'storage',
+            cause: new Error('Local database is unavailable.'),
+          },
+        } as const;
+      return createSqliteLocalProfileRepository(
+        database,
+        now,
+      ).saveLearningSetupDraft(ownerId, draft);
+    },
+    async completeLearningSetup(ownerId: string, draft: LearningSetupDraft) {
+      if (!database)
+        return {
+          kind: 'left',
+          error: {
+            code: 'storage',
+            cause: new Error('Local database is unavailable.'),
+          },
+        } as const;
+      return createSqliteLocalProfileRepository(
+        database,
+        now,
+      ).completeLearningSetup(ownerId, draft);
+    },
+    async saveLearningSetup(
+      ownerId: string,
+      profileId: string,
+      preferences: LearningSetupPreferences,
+    ) {
+      if (!database)
+        return {
+          kind: 'left',
+          error: {
+            code: 'storage',
+            cause: new Error('Local database is unavailable.'),
+          },
+        } as const;
+      return createSqliteLocalProfileRepository(
+        database,
+        now,
+      ).saveLearningSetup(ownerId, profileId, preferences);
+    },
+    async createLanguageProfile(
+      ownerId: string,
+      target: string,
+      explanation: string,
+    ) {
+      if (!database)
+        return {
+          kind: 'left',
+          error: {
+            code: 'storage',
+            cause: new Error('Local database is unavailable.'),
+          },
+        } as const;
+      return createSqliteLocalProfileRepository(
+        database,
+        now,
+      ).createLanguageProfile(ownerId, target, explanation);
+    },
+    async setLanguageProfileArchived(
+      ownerId: string,
+      profileId: string,
+      archived: boolean,
+    ) {
+      if (!database)
+        return {
+          kind: 'left',
+          error: {
+            code: 'storage',
+            cause: new Error('Local database is unavailable.'),
+          },
+        } as const;
+      let active;
+      try {
+        ({
+          rows: [active],
+        } = await database.execute(
+          'SELECT active_language_profile_id FROM app_settings WHERE owner_id = ? AND singleton = 1',
+          [ownerId],
+        ));
+      } catch (cause) {
+        return { kind: 'left', error: { code: 'storage', cause } } as const;
+      }
+      if (!active)
+        return {
+          kind: 'left',
+          error: {
+            code: 'storage',
+            cause: new Error('Profile owner unavailable.'),
+          },
+        } as const;
+      if (
+        archived &&
+        active?.active_language_profile_id === profileId &&
+        !(await invalidateWidgetScope())
+      ) {
+        return {
+          kind: 'left',
+          error: {
+            code: 'storage',
+            cause: new Error('Could not invalidate previous widget scope.'),
+          },
+        } as const;
+      }
+      return createSqliteLocalProfileRepository(
+        database,
+        now,
+      ).setLanguageProfileArchived(ownerId, profileId, archived);
+    },
     async setThemeMode(
       scope: Pick<LocalWorkspace['settings'], 'id' | 'ownerId'>,
       mode: ThemeMode,
@@ -354,6 +599,42 @@ export function createLocalApp(
         scope,
         mode,
       );
+    },
+    async setUiLocale(
+      scope: Pick<LocalWorkspace['settings'], 'id' | 'ownerId'>,
+      locale: 'vi' | 'en',
+    ): Promise<ResultState<void>> {
+      if (!database)
+        return {
+          kind: 'left',
+          error: {
+            code: 'storage',
+            cause: new Error('Local database is unavailable.'),
+          },
+        };
+      widgetScopeGeneration += 1;
+      await pendingWidgetPublish?.catch(() => {});
+      return createSqliteLocalProfileRepository(database, now).setUiLocale(
+        scope,
+        locale,
+      );
+    },
+    async setPrimaryLanguage(
+      scope: Pick<LocalWorkspace['settings'], 'id' | 'ownerId'>,
+      language: 'vi' | 'en',
+    ): Promise<ResultState<void>> {
+      if (!database)
+        return {
+          kind: 'left',
+          error: {
+            code: 'storage',
+            cause: new Error('Local database is unavailable.'),
+          },
+        };
+      return createSqliteLocalProfileRepository(
+        database,
+        now,
+      ).setPrimaryLanguage(scope, language);
     },
     async updateLearningPreferences(
       scope: Pick<LocalWorkspace['languageProfile'], 'id' | 'ownerId'>,
@@ -405,12 +686,22 @@ export function createLocalApp(
       };
       const publishSnapshot = async () => {
         if (database === undefined) return;
+        const scopeGeneration = widgetScopeGeneration;
         const runPublish = async () => {
+          if (scopeGeneration !== widgetScopeGeneration) return;
+          const {
+            rows: [active],
+          } = await database!.execute(
+            'SELECT active_language_profile_id FROM app_settings WHERE owner_id = ? AND singleton = 1',
+            [scope.ownerId],
+          );
+          if (active?.active_language_profile_id !== scope.languageProfileId)
+            return;
           const [sourceData, privacy] = await Promise.all([
             readStudyWidgetSourceData(database!, scope),
             widgetBridge.readPrivacy(),
           ]);
-          if (!sourceData) return;
+          if (!sourceData || scopeGeneration !== widgetScopeGeneration) return;
           const timeZone =
             Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
           widgetRevision += 1;
@@ -419,7 +710,7 @@ export function createLocalApp(
             generationId: widgetGenerationId,
             revision: widgetRevision,
             privacyEpoch: privacy.privacyEpoch,
-            profileId: scope.ownerId,
+            profileId: scope.languageProfileId,
             timeZone,
             uiLocale,
             lockContentAllowed: privacy.lockContentAllowed,
@@ -430,12 +721,17 @@ export function createLocalApp(
           });
           await widgetBridge.publishSnapshot(snapshot);
         };
-        pendingWidgetPublish = (pendingWidgetPublish ?? Promise.resolve())
-          .then(runPublish, runPublish)
-          .finally(() => {
+        const nextPublish = (pendingWidgetPublish ?? Promise.resolve()).then(
+          runPublish,
+          runPublish,
+        );
+        pendingWidgetPublish = nextPublish;
+        try {
+          await nextPublish;
+        } finally {
+          if (pendingWidgetPublish === nextPublish)
             pendingWidgetPublish = undefined;
-          });
-        await pendingWidgetPublish;
+        }
       };
       return {
         readPrivacy: () => widgetBridge.readPrivacy(),
@@ -466,4 +762,4 @@ export function createLocalApp(
   };
 }
 
-export const localApp = createLocalApp(openLocalDatabase, () => new Date());
+export const localApp = createLocalApp(openLocalDatabase, () => new Date(), firstRunSetupEnabled, installationMarker);

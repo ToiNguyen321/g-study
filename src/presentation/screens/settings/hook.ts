@@ -11,6 +11,7 @@ import { sampleAudioDefaultVoice } from '@/domain/entities/audio/sample-audio';
 import type { ThemeMode } from '@/domain/entities/local-profile/theme-mode';
 import type { StudyWidgetPrivacyState } from '@/domain/entities/widget/study-widget';
 import type { TranslationKey } from '@/locales/i18n';
+import { setUiLocale, useUiLocale } from '@/locales/i18n';
 import { useThemePreferenceState } from '@/styles/theme-provider';
 
 export const supportedLocales = ['en-US', 'en-GB'] as const;
@@ -22,6 +23,7 @@ export const appearanceLabels = {
 } satisfies Record<ThemeMode, TranslationKey>;
 
 export function useSettingsViewModel() {
+  useUiLocale();
   const { rt } = useUnistyles();
   const navigation = useContext(NavigationContext);
   const workspace = useOptionalLocalWorkspace();
@@ -43,6 +45,10 @@ export function useSettingsViewModel() {
   const pending = useRef(false);
   const pendingAutoSave = useRef(false);
   const pendingWidget = useRef(false);
+  const pendingUiLocale = useRef(false);
+  const pendingPrimary = useRef(false);
+  const [uiLocaleError, setUiLocaleError] = useState(false);
+  const [primaryError, setPrimaryError] = useState(false);
   const [savingAutoSave, setSavingAutoSave] = useState(false);
   const [autoSaveError, setAutoSaveError] = useState(false);
   const [widgetPrivacy, setWidgetPrivacy] =
@@ -54,6 +60,33 @@ export function useSettingsViewModel() {
   const savedGoal = languageProfile?.dailyReviewGoal;
   const savedLocale = languageProfile?.locale;
   const savedVoice = languageProfile?.preferredVoice;
+  async function selectUiLocale(next: 'vi' | 'en') {
+    if (!settings || pendingUiLocale.current || settings.uiLocale === next)
+      return;
+    pendingUiLocale.current = true;
+    const result = await localApp.setUiLocale(settings, next);
+    if (result.kind === 'right') {
+      setUiLocale(next);
+      await reloadWorkspace();
+      setUiLocaleError(false);
+    } else setUiLocaleError(true);
+    pendingUiLocale.current = false;
+  }
+  async function selectPrimaryLanguage(next: 'vi' | 'en') {
+    if (
+      !settings ||
+      pendingPrimary.current ||
+      settings.primaryLanguage === next
+    )
+      return;
+    pendingPrimary.current = true;
+    const result = await localApp.setPrimaryLanguage(settings, next);
+    if (result.kind === 'right') {
+      await reloadWorkspace();
+      setPrimaryError(false);
+    } else setPrimaryError(true);
+    pendingPrimary.current = false;
+  }
 
   useEffect(() => {
     if (
@@ -245,6 +278,12 @@ export function useSettingsViewModel() {
     selectLiveActivity,
     selectLockContent,
     hasWorkspace: workspace !== null,
+    uiLocale: settings?.uiLocale,
+    uiLocaleError,
+    selectUiLocale,
+    primaryLanguage: settings?.primaryLanguage ?? 'vi',
+    primaryError,
+    selectPrimaryLanguage,
     canGoBack: Boolean(navigation?.canGoBack()),
     openBackup: () => navigation?.navigate('BackupRestore'),
     openOfflineAudio: () => navigation?.navigate('OfflineVoice'),

@@ -15,6 +15,7 @@ import { Loading } from '@/presentation/components/loading';
 import { ScreenWrapper } from '@/presentation/components/screen-wrapper';
 
 type WorkspaceActions = {
+  publishWorkspace: (workspace: LocalWorkspace) => void;
   updateLanguageProfile: (
     languageProfile: LocalWorkspace['languageProfile'],
   ) => void;
@@ -23,6 +24,7 @@ type WorkspaceActions = {
 
 const LocalWorkspaceContext = createContext<LocalWorkspace | null>(null);
 const WorkspaceActionsContext = createContext<WorkspaceActions>({
+  publishWorkspace: () => {},
   updateLanguageProfile: () => {},
   reloadWorkspace: async () => ({
     kind: 'left',
@@ -79,7 +81,10 @@ export function LocalWorkspaceProvider({
   const updateLanguageProfile = useCallback(
     (languageProfile: LocalWorkspace['languageProfile']) => {
       setResult(current =>
-        current?.kind === 'right'
+        current?.kind === 'right' &&
+        current.value.languageProfile.id === languageProfile.id &&
+        current.value.profile.id === languageProfile.ownerId &&
+        languageProfile.revision >= current.value.languageProfile.revision
           ? {
               kind: 'right',
               value: { ...current.value, languageProfile },
@@ -99,7 +104,18 @@ export function LocalWorkspaceProvider({
   }, [initialize]);
 
   const actions = useMemo(
-    () => ({ updateLanguageProfile, reloadWorkspace }),
+    () => ({
+      updateLanguageProfile,
+      reloadWorkspace,
+      publishWorkspace: (workspace: LocalWorkspace) =>
+        setResult(current =>
+          current?.kind === 'right' &&
+          current.value.profile.id === workspace.profile.id &&
+          current.value.settings.revision > workspace.settings.revision
+            ? current
+            : { kind: 'right', value: workspace },
+        ),
+    }),
     [updateLanguageProfile, reloadWorkspace],
   );
 

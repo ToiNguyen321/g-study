@@ -18,6 +18,8 @@ import { autoSaveHighlightedVocabularyMigration } from './migrations/015-auto-sa
 import { offlineTtsMigration } from './migrations/016-offline-tts';
 import { smartFlashcardsMigration } from './migrations/017-smart-flashcards';
 import { readerNoteSensesMigration } from './migrations/018-reader-note-senses';
+import { languageProfileArchiveMigration } from './migrations/019-language-profile-archive';
+import { learningSetupMigration } from './migrations/020-learning-setup';
 
 const migrations = [
   localProfileMigration,
@@ -38,6 +40,8 @@ const migrations = [
   offlineTtsMigration,
   smartFlashcardsMigration,
   readerNoteSensesMigration,
+  languageProfileArchiveMigration,
+  learningSetupMigration,
 ];
 
 /** Enables connection constraints and upgrades to the current schema without dropping data. */

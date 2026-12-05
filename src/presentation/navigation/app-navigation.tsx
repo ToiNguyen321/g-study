@@ -8,16 +8,18 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createStaticNavigation } from '@react-navigation/native';
 import type { StaticParamList } from '@react-navigation/native';
 
-import { translate } from '@/locales/i18n';
+import { translate, useUiLocale } from '@/locales/i18n';
 import type { TranslationKey } from '@/locales/i18n';
 import { Header } from '@/presentation/components/header';
 import { IconButton } from '@/presentation/components/icon-button';
 import { BackupRestoreScreen } from '@/presentation/screens/backup-restore';
 import { HomeScreen } from '@/presentation/screens/home';
 import { ListeningScreen } from '@/presentation/screens/listening';
+import { LearningSetupScreen } from '@/presentation/screens/learning-setup';
 import { LibraryScreen } from '@/presentation/screens/library';
 import { MistakeDetailScreen } from '@/presentation/screens/mistake-detail';
 import { MistakesScreen } from '@/presentation/screens/mistakes';
+import { MyLanguagesScreen } from '@/presentation/screens/my-languages';
 import { OfflineLessonAudioScreen } from '@/presentation/screens/offline-lesson-audio';
 import { OfflineVoiceScreen } from '@/presentation/screens/offline-voice';
 import { PracticeScreen } from '@/presentation/screens/practice';
@@ -32,6 +34,45 @@ import { VocabularyScreen } from '@/presentation/screens/vocabulary';
 import { WordDetailScreen } from '@/presentation/screens/word-detail';
 
 import { TabBar } from './tab-bar';
+import { useLocalWorkspace } from '@/app/local-workspace-provider';
+import { Button } from '@/presentation/components/button';
+import { View } from 'react-native';
+import { useOverlays } from '@/presentation/components/overlay-host/hook';
+import type { OverlayHandle } from '@/presentation/components/overlay-host/hook';
+import { ProfileSwitcher } from '@/presentation/components/profile-switcher';
+import { languageLabel } from '@/presentation/utils/language-label';
+import { styles } from './styles';
+
+function HomeHeaderActions() {
+  useUiLocale();
+  const navigation = useNavigation();
+  const { languageProfile } = useLocalWorkspace();
+  const overlays = useOverlays();
+  function openProfiles() {
+    let handle: OverlayHandle;
+    handle = overlays.showBottomSheet(
+      <ProfileSwitcher
+        onClose={() => handle.dismiss()}
+        onManage={() => {
+          handle.dismiss();
+          navigation.navigate('MyLanguages');
+        }}
+      />,
+      { titleKey: 'profiles.title' },
+    );
+  }
+  return (
+    <View style={styles.homeActions}>
+      <Button
+        text={languageLabel(languageProfile.targetLanguage)}
+        variant="ghost"
+        onPress={openProfiles}
+        testID="home.profile"
+      />
+      <SettingsHeaderAction testID="home.settings" />
+    </View>
+  );
+}
 
 function SettingsHeaderAction({ testID }: { testID: string }) {
   const navigation = useNavigation();
@@ -76,7 +117,12 @@ const AppTabs = createBottomTabNavigator({
   screens: {
     Home: {
       screen: HomeScreen,
-      options: tabOptions('home.title', 'navigation.tab.home', 'home.settings'),
+      options: {
+        ...tabOptions('home.title', 'navigation.tab.home'),
+        header: () => (
+          <Header titleKey="home.title" rightAction={<HomeHeaderActions />} />
+        ),
+      },
     },
     Library: {
       screen: LibraryScreen,
@@ -112,6 +158,8 @@ const AppStack = createNativeStackNavigator({
   screens: {
     Tabs: AppTabs,
     Settings: SettingsScreen,
+    MyLanguages: MyLanguagesScreen,
+    LearningSetup: LearningSetupScreen,
     OfflineVoice: OfflineVoiceScreen,
     OfflineLessonAudio: OfflineLessonAudioScreen,
     BackupRestore: BackupRestoreScreen,
