@@ -641,6 +641,9 @@ function ReaderContent({
       <Header
         title={document?.title ?? translate('reader.title')}
         onBack={goBack}
+        onContentLayout={({ nativeEvent }) =>
+          model.setHeaderHeight(nativeEvent.layout.height)
+        }
         testID="reader.header"
         rightAction={
           document &&

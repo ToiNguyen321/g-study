@@ -113,7 +113,7 @@ export function LibraryScreen() {
           />
         </Block>
       ),
-      { titleKey: 'library.moreActions' },
+      { titleKey: 'library.moreActions', scroll: true },
     );
   }
 

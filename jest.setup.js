@@ -8,10 +8,31 @@ jest.mock('react-native-gesture-handler', () => ({
   GestureHandlerRootView: jest.requireActual('react-native').View,
 }));
 
-jest.mock('@gorhom/bottom-sheet', () => ({
-  ...jest.requireActual('@gorhom/bottom-sheet/mock'),
-  __esModule: true,
-}));
+jest.mock('@gorhom/bottom-sheet', () => {
+  const React = require('react');
+  const { View } = jest.requireActual('react-native');
+  const mock = jest.requireActual('@gorhom/bottom-sheet/mock');
+
+  class BottomSheet extends mock.default {
+    render() {
+      const { handleComponent: Handle, handleIndicatorStyle } = this.props;
+      return React.createElement(
+        React.Fragment,
+        null,
+        Handle &&
+          React.createElement(Handle, { indicatorStyle: handleIndicatorStyle }),
+        super.render(),
+      );
+    }
+  }
+
+  return {
+    ...mock,
+    default: BottomSheet,
+    BottomSheetHandle: View,
+    __esModule: true,
+  };
+});
 
 jest.mock('react-native-svg', () => {
   const React = require('react');

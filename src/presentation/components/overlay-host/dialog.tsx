@@ -19,6 +19,8 @@ export function Dialog({
 }) {
   const { content, handle, options, kind } = entry;
   const popup = kind === 'popup';
+  const height = popup ? options.height : undefined;
+  const bodyStyle = popup && height === undefined ? styles.scroll : styles.root;
   const contentNode = renderContent(content, handle);
 
   return (
@@ -40,7 +42,11 @@ export function Dialog({
         )}
         <View
           accessibilityViewIsModal
-          style={[styles.panel, popup ? styles.popup : styles.fullscreen]}
+          style={[
+            styles.panel,
+            popup ? styles.popup : styles.fullscreen,
+            height !== undefined && { height },
+          ]}
           testID={`app.${kind}.surface`}
         >
           <OverlayChrome
@@ -50,7 +56,7 @@ export function Dialog({
           />
           {options.scroll ? (
             <ScrollView
-              style={popup ? styles.scroll : styles.root}
+              style={bodyStyle}
               contentContainerStyle={styles.content}
               keyboardShouldPersistTaps="handled"
               contentInsetAdjustmentBehavior="never"
@@ -59,9 +65,7 @@ export function Dialog({
               {contentNode}
             </ScrollView>
           ) : (
-            <View style={[styles.content, !popup && styles.root]}>
-              {contentNode}
-            </View>
+            <View style={[styles.content, bodyStyle]}>{contentNode}</View>
           )}
         </View>
       </KeyboardAvoidingView>

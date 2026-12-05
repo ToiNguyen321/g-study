@@ -64,6 +64,8 @@ Reader font tùy chọn 16/18/20/22, line height khoảng 1.65 lần; tôn trọ
 ## Layout
 spacing: xs=4, sm=8, md=12, lg=16, xl=24, xxl=32, xxxl=40. Radius: sm=8, md=12, lg=16, xl=24, pill=999. Border 1 dp; focus 2 dp. Screen padding ngang 16, tablet 24; content maxWidth 720 căn giữa (Reader 640); khoảng cách section 24; card padding 16, gap 12. Header minHeight 56, bottom tabs minHeight 56 + safe inset. Button/input minHeight 48; icon 20/24, touch target tối thiểu 48×48. Card border thay shadow; sheet có shadow nhẹ theo base. Không dùng width/height tuyệt đối cho text/card; minHeight và wrap.
 
+Popup và bottom sheet chừa vùng header của màn hình bên dưới. Tiêu đề và nút đóng của overlay nằm cố định phía trên phần nội dung cuộn. Popup tự cuộn phần nội dung, hoặc giao việc cuộn cho danh sách bên trong nếu màn hình đã có danh sách cuộn riêng. Popup hoặc sheet có nội dung thay đổi trong lúc thao tác có thể dùng chiều cao cố định trong vùng này. Overlay tác vụ ngắn có thể vừa với nội dung.
+
 ## Theme runtime
 ThemeMode = 'system' | 'light' | 'dark', mặc định system; lưu preference local qua settings hiện tại. React Native useColorScheme hoặc cơ chế base; update khi hệ thống đổi, kể cả navigation, StatusBar, native modal và splash nếu base hỗ trợ. Không flash sai theme khi khởi động: hydrate preference trước render navigation hoặc dùng loading surface đồng nhất. Token object typed, light/dark có cùng shape. Đăng ký theme qua Unistyles, dùng `StyleSheet.create` để đọc semantic token và `UnistylesRuntime` để áp dụng chế độ đã lưu. React Context cung cấp trạng thái của form cài đặt. Không lưu theme resolved vào database; chỉ mode preference. Theme không phụ thuộc AI, network. Đối chiếu token thật với source; không tự đổi brand đã được chủ dự án duyệt.
 

@@ -8,10 +8,10 @@
 ## Nghiệp vụ và nghiệm thu
 Nhu cầu: đọc, chọn chữ, lưu nghĩa/ghi chú không rời ngữ cảnh. Đầu vào materialId, segment hiện tại, khoảng chọn chính xác. Đầu ra Annotation, ReadingProgress, occurrence tùy chọn qua F03. Reader chỉ hiện version hiện tại; bật/tắt gốc/song ngữ, placeholder thiếu bản dịch, chuyển câu, tiếp tục vị trí. Chọn từ/cụm/cả câu trong một segment. Dùng native selection nếu trả đúng range; nếu không dùng chọn token/cụm với start/end chính xác hoặc thao tác chọn cả câu. Không đoán indexOf khi từ lặp. Highlight chồng lấn render xác định (chỉ báo ghi chú + trạng thái từ); không chỉ dùng màu. Trạng thái từ theo F03; nhận diện qua tài liệu có thể chỉ khớp token/cụm chuẩn hóa chính xác, không bắt buộc lemmatization. Cho sửa/xóa ghi chú thủ công.
 
-Ở T03, Thư viện mở Reader bằng ID từ tài liệu đang hoạt động hoặc từ nút trong bản xem trước. Chọn một từ, hai đầu của một cụm hoặc cả câu. Ghi chú, đánh dấu, vị trí và cỡ chữ được lưu local. Lưu từ vựng thuộc T04. Hiển thị song ngữ và nhập bản dịch thuộc T06. Phần Reader bổ sung theo yêu cầu chủ dự án lưu ba mức giãn dòng Hẹp/Vừa/Rộng. Ghi chú của đoạn được tô màu hiện chữ nhỏ bên trên từ hoặc đầu cụm đã chọn. Có thể mở mục ghi chú để đọc nội dung đầy đủ.
+Ở T03, Thư viện mở Reader bằng ID từ tài liệu đang hoạt động hoặc từ nút trong bản xem trước. Chọn một từ, các từ liền nhau hoặc cả câu. Ghi chú, đánh dấu, vị trí và cỡ chữ được lưu local. Lưu từ vựng thuộc T04. Hiển thị song ngữ và nhập bản dịch thuộc T06. Phần Reader bổ sung theo yêu cầu chủ dự án lưu ba mức giãn dòng Hẹp/Vừa/Rộng. Ghi chú của đoạn được tô màu hiện chữ nhỏ bên trên từ hoặc đầu cụm đã chọn. Có thể mở mục ghi chú để đọc nội dung đầy đủ.
 
 ### Nghiệm thu
-- F02-A1: chọn từ lặp thứ hai lưu đúng range; test emoji/Unicode giữ slice.
+- F02-A1: chọn từ lặp thứ hai lưu đúng range; test emoji/Unicode giữ slice. Chạm lại một từ để bỏ chọn. Chỉ bật nút lưu khi đã chọn một từ, một dãy từ liền nhau hoặc cả câu.
 - F02-A2: thêm/sửa/xóa annotation và vị trí đọc còn sau mở lại.
 - F02-A3: lưu từ mở F03 kèm từ, context, range; hủy không tạo bản ghi.
 - F02-A4: song ngữ hiện bản dịch hiện tại đã lưu; offline/thiếu AI có phương án thủ công.
@@ -19,7 +19,7 @@ Nhu cầu: đọc, chọn chữ, lưu nghĩa/ghi chú không rời ngữ cảnh.
 
 ### Chọn chữ để ghi chú
 
-Nút **Ghi chú từ** mở bảng chọn chữ trực tiếp từ thanh Reader hoặc Công cụ câu. Khi mở bảng, chưa có chữ nào được chọn. Ở chế độ Một từ, chạm một từ để chọn hoặc thay thế từ đang chọn. Ở chế độ Cụm từ, chạm hai đầu của cụm theo thứ tự bất kỳ. App lấy cả phần văn bản ở giữa từ câu gốc. Chọn cả câu là một thao tác riêng. Chọn lại đúng khoảng đã ghi chú trong câu sẽ điền sẵn nội dung và màu. Lưu cập nhật ghi chú đó theo revision hiện tại. Hai lần xuất hiện của cùng một từ có bản nháp và ghi chú riêng. Bảng chỉ cho lưu ghi chú, tô màu, giải nghĩa hoặc thêm từ vựng khi đã chọn xong.
+Nút **Ghi chú từ** mở bảng chọn chữ trực tiếp từ thanh Reader hoặc Công cụ câu. Khi mở bảng, chưa có chữ nào được chọn. Chạm để chọn từng từ và chạm lại để bỏ chọn. Một từ hoặc một dãy từ liền nhau tạo thành khoảng hợp lệ theo offset của câu gốc. Nếu có từ chưa chọn nằm giữa hai từ đã chọn, bảng giữ trạng thái từng từ và khóa lưu ghi chú, tô màu, giải nghĩa và thêm từ vựng cho đến khi khoảng chọn hợp lệ. Chọn cả câu là một thao tác riêng. Chọn lại đúng khoảng đã ghi chú trong câu sẽ điền sẵn nội dung và màu. Lưu cập nhật ghi chú đó theo revision hiện tại. Hai lần xuất hiện của cùng một từ có bản nháp và ghi chú riêng.
 
 ### Chế độ đọc
 
@@ -67,8 +67,9 @@ Task T03/T04/T06 · [F02](F02_READER.md), [F03](F03_VOCABULARY.md).
    [Nội dung ghi chú ...]
    [Lưu ghi chú]
 ```
-- Hiện chính xác selected text + context; action lưu từ mở S07 hoặc sheet form tương đương; chưa T04 thì không hiện CTA giả. Ghi chú thêm/sửa/xóa có xác nhận xóa; cancel không ghi dữ liệu. AI gợi ý editable, không tự lưu. T03 dùng chọn từ hoặc chọn hai đầu của cụm theo offset UTF-16. Có nút chọn cả câu. Sheet scroll/keyboard, đóng trả focus Reader.
-- Mặc định ở chế độ Một từ và chưa có lựa chọn. Chế độ Cụm từ chỉ cho lưu sau khi chạm hai từ khác nhau. Đổi chế độ xóa lựa chọn hiển thị và giữ bản nháp để khôi phục khi chọn lại đúng khoảng. Chọn cả câu xác nhận phạm vi cả câu ngay.
+- Hiện chính xác khoảng chọn và câu gốc theo offset UTF-16. Thao tác lưu từ mở S07 hoặc sheet form tương đương. Ghi chú thêm/sửa/xóa có xác nhận xóa; hủy không ghi dữ liệu. Gợi ý AI có thể sửa và cần xác nhận lưu. Sheet hỗ trợ cuộn và bàn phím, đóng trả focus về Reader.
+- Dùng cùng một hàng chọn cho từ đơn và cụm từ. Từ rời vẫn hiện trạng thái đã chọn để người dùng có thể chọn thêm từ ở giữa hoặc bỏ chọn. **Chọn cả câu** chọn ngay toàn bộ câu; bấm lại để xóa lựa chọn. Bản nháp được giữ theo khoảng và khôi phục khi chọn lại đúng khoảng.
+- Sheet Ghi chú từ mở tới mép dưới của header Reader và giữ chiều cao khi khoảng chọn hoặc trạng thái lưu thay đổi. Tiêu đề và nút đóng đứng yên khi cuộn phần nội dung. Đóng sheet vẫn kiểm tra bản nháp chưa lưu.
 - Khi bật tự lưu và đang chọn từ hoặc cụm, nút **Tô màu và lưu từ** xác nhận lưu từ cùng ngữ cảnh và nghĩa gợi ý đang hiển thị, nếu có. Nút **Tô màu đánh dấu** dùng cho cả câu và khi tắt tùy chọn.
 - Khi ghi chú một từ, **Lưu ghi chú này vào Từ vựng** bật mặc định. Lưu mới hoặc sửa ghi chú khi ô được tick cũng lưu nội dung vào ghi chú cá nhân của mục từ và gắn đúng ngữ cảnh. Bỏ tick chỉ lưu ghi chú trong bài. Trong Công cụ câu, **Sửa ghi chú từ vựng** mở trình chỉnh sửa mục từ đã lưu.
 

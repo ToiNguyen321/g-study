@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
+import type { ViewProps } from 'react-native';
 import { ThemedSafeAreaView } from '@/presentation/components/themed-safe-area-view';
 
 import type { TranslationKey } from '@/locales/i18n';
@@ -15,12 +16,14 @@ export function Header({
   subtitleKey,
   onBack,
   rightAction,
+  onContentLayout,
   safeArea = true,
   testID,
 }: {
   subtitleKey?: TranslationKey;
   onBack?: () => void;
   rightAction?: ReactNode;
+  onContentLayout?: ViewProps['onLayout'];
   safeArea?: boolean;
   testID?: string;
 } & (
@@ -33,7 +36,7 @@ export function Header({
       style={styles.header}
       testID={testID}
     >
-      <View style={styles.content}>
+      <View style={styles.content} onLayout={onContentLayout}>
         {onBack && (
           <IconButton
             icon="back"

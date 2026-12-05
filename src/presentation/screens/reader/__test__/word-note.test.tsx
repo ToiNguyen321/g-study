@@ -66,11 +66,19 @@ test('Reader saves checked word notes to Vocabulary, edits existing words, and r
   }
   await click('reader.annotation.word.0');
   expect(noteValue()).toBe('');
+  await click('reader.annotation.word.0');
+  expect(findNative(root, 'reader.annotation.selectedText')).toHaveLength(0);
+  expect(
+    findNative(root, 'reader.annotation.save')[0].props.accessibilityState
+      .disabled,
+  ).toBe(true);
   await click('reader.annotation.word.5');
   expect(noteValue()).toBe('First note');
   await enter('reader.annotation.note', 'Edited in Reader');
+  await click('reader.annotation.word.5');
   await click('reader.annotation.word.0');
   expect(noteValue()).toBe('');
+  await click('reader.annotation.word.0');
   await click('reader.annotation.word.5');
   expect(noteValue()).toBe('Edited in Reader');
   await click('reader.annotation.save');

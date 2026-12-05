@@ -23,7 +23,6 @@ import {
 import { useLearningSuggestion } from '@/presentation/hooks/use-learning-suggestion';
 import { useVocabulary } from '@/presentation/hooks/use-vocabulary';
 
-type SelectionMode = 'word' | 'phrase' | 'whole';
 type NoteDraft = { note: string; color: HighlightColor };
 
 export type AnnotationSheetProps = {
@@ -57,13 +56,33 @@ export function useAnnotationSheet({
   const { languageProfile, settings } = useLocalWorkspace();
   const vocabulary = useVocabulary();
   const ai = useLearningSuggestion();
-  const [mode, setMode] = useState<SelectionMode>('word');
-  const [selection, setSelection] = useState<ReaderSelection | null>(
-    original ?? null,
+  const [selectionState, setSelectionState] = useState<
+    ReadonlySet<number> | 'whole'
+  >(() => new Set());
+  const wholeSentence = selectionState === 'whole';
+  const selectedWords = wholeSentence ? null : selectionState;
+  const words = useMemo(
+    () => (original ? [] : readerWords(segment.text)),
+    [original, segment.text],
   );
-  const [selectedWords, setSelectedWords] = useState<Set<number>>(
-    new Set(original ? [original.start] : []),
-  );
+  const firstIndex = words.findIndex(word => selectedWords?.has(word.start));
+  const selectedCount = selectedWords?.size ?? 0;
+  const selectedRange =
+    firstIndex === -1
+      ? []
+      : words.slice(firstIndex, firstIndex + selectedCount);
+  // Individual taps toggle independently. Only an unbroken token range can be saved.
+  const hasSelectionGap =
+    selectedRange.length !== selectedCount ||
+    selectedRange.some(word => !selectedWords?.has(word.start));
+  const start = selectedRange[0]?.start;
+  const end = selectedRange[selectedRange.length - 1]?.end;
+  let selection: ReaderSelection | null = original ?? null;
+  if (wholeSentence) {
+    selection = { start: 0, end: segment.text.length, text: segment.text };
+  } else if (!hasSelectionGap && start !== undefined && end !== undefined) {
+    selection = { start, end, text: segment.text.slice(start, end) };
+  }
   const [drafts, setDrafts] = useState<Map<string, NoteDraft>>(() => new Map());
   const [saveWordNote, setSaveWordNote] = useState(true);
   const selectionKey = selection && `${selection.start}:${selection.end}`;
@@ -103,16 +122,10 @@ export function useAnnotationSheet({
   >(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<ReaderError | null>(null);
-  const canSaveHighlightedVocabulary = !annotation && mode !== 'whole';
+  const canSaveHighlightedVocabulary = !annotation && !wholeSentence;
   const canSaveWordNote =
-    mode !== 'whole' &&
-    selection !== null &&
-    isSingleReaderWord(selection.text);
+    !wholeSentence && selection !== null && isSingleReaderWord(selection.text);
   const pending = useRef(false);
-  const words = useMemo(
-    () => (original ? [] : readerWords(segment.text)),
-    [original, segment.text],
-  );
 
   useEffect(() => {
     registerClose(() => {
@@ -148,42 +161,23 @@ export function useAnnotationSheet({
     ai.cancel();
   }
 
-  function changeMode(next: SelectionMode) {
-    if (pending.current || mode === next) return;
-    setMode(next);
-    setSelectedWords(new Set());
-    setSelection(
-      next === 'whole'
-        ? { start: 0, end: segment.text.length, text: segment.text }
-        : null,
-    );
+  function toggleWholeSentence() {
+    if (pending.current) return;
+    setSelectionState(previous => (previous === 'whole' ? new Set() : 'whole'));
     setError(null);
     clearKeywordState();
   }
 
   function chooseWord(word: ReaderSelection) {
-    if (pending.current || mode === 'whole') return;
+    if (pending.current) return;
     setError(null);
     clearKeywordState();
-    if (mode === 'word') {
-      setSelection(word);
-      setSelectedWords(new Set([word.start]));
-    } else if (mode === 'phrase') {
-      setSelectedWords(previous => {
-        const next = new Set(previous);
-        if (next.has(word.start)) next.delete(word.start);
-        else next.add(word.start);
-        const selected = words.filter(item => next.has(item.start));
-        if (selected.length === 0) {
-          setSelection(null);
-        } else {
-          const start = selected[0].start;
-          const end = selected[selected.length - 1].end;
-          setSelection({ start, end, text: segment.text.slice(start, end) });
-        }
-        return next;
-      });
-    }
+    setSelectionState(previous => {
+      const next = previous === 'whole' ? new Set<number>() : new Set(previous);
+      if (next.has(word.start)) next.delete(word.start);
+      else next.add(word.start);
+      return next;
+    });
   }
 
   function explainKeyword() {
@@ -320,8 +314,9 @@ export function useAnnotationSheet({
     setSaveWordNote,
     color,
     setColor: (value: HighlightColor) => updateDraft({ note, color: value }),
-    mode,
-    changeMode,
+    wholeSentence,
+    toggleWholeSentence,
+    hasSelectionGap,
     selectedWords,
     selection,
     chooseWord,

@@ -8,7 +8,12 @@ export const styles = StyleSheet.create(
     scrim: { backgroundColor: colors.bg.overlay },
     sheetBackdrop: { backgroundColor: colors.bg.overlay },
     safeArea: { flex: 1 },
-    center: { flex: 1, justifyContent: 'center', padding: spacing.lg },
+    center: {
+      flex: 1,
+      justifyContent: 'center',
+      padding: spacing.lg,
+      paddingTop: dimensions.headerHeight + spacing.lg,
+    },
     panel: { backgroundColor: colors.bg.surface },
     fullscreen: { flex: 1 },
     popup: {

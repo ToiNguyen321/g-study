@@ -11,6 +11,8 @@
 		6AC4421B9DDEAEA54217C748 /* libPods-GStudy.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 8485CE8C4029BA497ADB0775 /* libPods-GStudy.a */; };
 		761780AF2CA45674006654AA /* GStudyMedia.mm in Sources */ = {isa = PBXBuildFile; fileRef = 761780AE2CA45674006654AA /* GStudyMedia.mm */; };
 		761780B12CA45674006654AA /* AVFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 761780B02CA45674006654AA /* AVFoundation.framework */; };
+		761780B32CA45674006654AA /* CoreMedia.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 761780B22CA45674006654AA /* CoreMedia.framework */; };
+		761780B52CA45674006654AA /* MediaPlayer.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 761780B42CA45674006654AA /* MediaPlayer.framework */; };
 		761780ED2CA45674006654EE /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EC2CA45674006654EE /* AppDelegate.swift */; };
 		761780EF2CA45674006654EF /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EE2CA45674006654EF /* SceneDelegate.swift */; };
 		761780FD2CA45674006654FA /* GStudyGemini.mm in Sources */ = {isa = PBXBuildFile; fileRef = 761780FC2CA45674006654FA /* GStudyGemini.mm */; };
@@ -57,12 +59,15 @@
 
 /* Begin PBXFileReference section */
 		13B07F961A680F5B00A75B9A /* GStudy.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GStudy.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		13B07F971A680F5B00A75B9A /* GStudy.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = GStudy.entitlements; path = GStudy/GStudy.entitlements; sourceTree = "<group>"; };
 		13B07FB51A68108700A75B9A /* Images.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Images.xcassets; path = GStudy/Images.xcassets; sourceTree = "<group>"; };
 		13B07FB61A68108700A75B9A /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = Info.plist; path = GStudy/Info.plist; sourceTree = "<group>"; };
 		13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = PrivacyInfo.xcprivacy; path = GStudy/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		3E13D885B9F8D479E0D8108E /* Pods-GStudy.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-GStudy.release.xcconfig"; path = "Target Support Files/Pods-GStudy/Pods-GStudy.release.xcconfig"; sourceTree = "<group>"; };
 		761780AE2CA45674006654AA /* GStudyMedia.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = GStudyMedia.mm; path = GStudy/GStudyMedia.mm; sourceTree = "<group>"; };
 		761780B02CA45674006654AA /* AVFoundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AVFoundation.framework; path = System/Library/Frameworks/AVFoundation.framework; sourceTree = SDKROOT; };
+		761780B22CA45674006654AA /* CoreMedia.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreMedia.framework; path = System/Library/Frameworks/CoreMedia.framework; sourceTree = SDKROOT; };
+		761780B42CA45674006654AA /* MediaPlayer.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MediaPlayer.framework; path = System/Library/Frameworks/MediaPlayer.framework; sourceTree = SDKROOT; };
 		761780EC2CA45674006654EE /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = GStudy/AppDelegate.swift; sourceTree = "<group>"; };
 		761780EE2CA45674006654EF /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SceneDelegate.swift; path = GStudy/SceneDelegate.swift; sourceTree = "<group>"; };
 		761780FC2CA45674006654FA /* GStudyGemini.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = GStudyGemini.mm; path = GStudy/GStudyGemini.mm; sourceTree = "<group>"; };
@@ -80,6 +85,7 @@
 		A1B200092DF0000100112233 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		A1B2000A2DF0000100112233 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
 		A1B2000B2DF0000100112233 /* ActivityKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ActivityKit.framework; path = System/Library/Frameworks/ActivityKit.framework; sourceTree = SDKROOT; };
+		A1B2000C2DF0000100112233 /* GStudyWidgetExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = GStudyWidgetExtension.entitlements; path = GStudyWidgetExtension/GStudyWidgetExtension.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -89,6 +95,8 @@
 			files = (
 				6AC4421B9DDEAEA54217C748 /* libPods-GStudy.a in Frameworks */,
 				761780B12CA45674006654AA /* AVFoundation.framework in Frameworks */,
+				761780B32CA45674006654AA /* CoreMedia.framework in Frameworks */,
+				761780B52CA45674006654AA /* MediaPlayer.framework in Frameworks */,
 				A1B2010B2DF0000100112233 /* WidgetKit.framework in Frameworks */,
 				A1B2010C2DF0000100112233 /* ActivityKit.framework in Frameworks */,
 			);
@@ -110,6 +118,7 @@
 		13B07FAE1A68108700A75B9A /* GStudy */ = {
 			isa = PBXGroup;
 			children = (
+				13B07F971A680F5B00A75B9A /* GStudy.entitlements */,
 				13B07FB51A68108700A75B9A /* Images.xcassets */,
 				761780EC2CA45674006654EE /* AppDelegate.swift */,
 				761780FC2CA45674006654FA /* GStudyGemini.mm */,
@@ -123,31 +132,13 @@
 			name = GStudy;
 			sourceTree = "<group>";
 		};
-		A1B203012DF0000100112233 /* Shared */ = {
-			isa = PBXGroup;
-			children = (
-				A1B200012DF0000100112233 /* StudyWidgetTypes.swift */,
-			);
-			name = Shared;
-			sourceTree = "<group>";
-		};
-		A1B203022DF0000100112233 /* GStudyWidgetExtension */ = {
-			isa = PBXGroup;
-			children = (
-				A1B200032DF0000100112233 /* WidgetTheme.swift */,
-				A1B200042DF0000100112233 /* StudyWidgets.swift */,
-				A1B200052DF0000100112233 /* StudyLiveActivityWidget.swift */,
-				A1B200062DF0000100112233 /* StudyWidgetBundle.swift */,
-				A1B200072DF0000100112233 /* Info.plist */,
-			);
-			name = GStudyWidgetExtension;
-			sourceTree = "<group>";
-		};
 		2D16E6871FA4F8E400B85C8A /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
 				8485CE8C4029BA497ADB0775 /* libPods-GStudy.a */,
 				761780B02CA45674006654AA /* AVFoundation.framework */,
+				761780B22CA45674006654AA /* CoreMedia.framework */,
+				761780B42CA45674006654AA /* MediaPlayer.framework */,
 				A1B200092DF0000100112233 /* WidgetKit.framework */,
 				A1B2000A2DF0000100112233 /* SwiftUI.framework */,
 				A1B2000B2DF0000100112233 /* ActivityKit.framework */,
@@ -194,6 +185,27 @@
 				A1B200082DF0000100112233 /* GStudyWidgetExtension.appex */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		A1B203012DF0000100112233 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				A1B200012DF0000100112233 /* StudyWidgetTypes.swift */,
+			);
+			name = Shared;
+			sourceTree = "<group>";
+		};
+		A1B203022DF0000100112233 /* GStudyWidgetExtension */ = {
+			isa = PBXGroup;
+			children = (
+				A1B200032DF0000100112233 /* WidgetTheme.swift */,
+				A1B200042DF0000100112233 /* StudyWidgets.swift */,
+				A1B200052DF0000100112233 /* StudyLiveActivityWidget.swift */,
+				A1B200062DF0000100112233 /* StudyWidgetBundle.swift */,
+				A1B200072DF0000100112233 /* Info.plist */,
+				A1B2000C2DF0000100112233 /* GStudyWidgetExtension.entitlements */,
+			);
+			name = GStudyWidgetExtension;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -409,6 +421,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = GStudy/GStudy.entitlements;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = WX7J8CMT49;
 				ENABLE_BITCODE = NO;
@@ -440,6 +453,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = GStudy/GStudy.entitlements;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = WX7J8CMT49;
 				INFOPLIST_FILE = GStudy/Info.plist;
@@ -624,6 +638,7 @@
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = GStudyWidgetExtension/GStudyWidgetExtension.entitlements;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = WX7J8CMT49;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -651,6 +666,7 @@
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = GStudyWidgetExtension/GStudyWidgetExtension.entitlements;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = WX7J8CMT49;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -684,20 +700,20 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		A1B202022DF0000100112233 /* Build configuration list for PBXNativeTarget "GStudyWidgetExtension" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				A1B202032DF0000100112233 /* Debug */,
-				A1B202042DF0000100112233 /* Release */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
-		};
 		83CBB9FA1A601CBA00E9B192 /* Build configuration list for PBXProject "GStudy" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				83CBBA201A601CBA00E9B192 /* Debug */,
 				83CBBA211A601CBA00E9B192 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A1B202022DF0000100112233 /* Build configuration list for PBXNativeTarget "GStudyWidgetExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A1B202032DF0000100112233 /* Debug */,
+				A1B202042DF0000100112233 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

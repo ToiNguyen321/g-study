@@ -34,6 +34,7 @@ export function DeckPickerPopup({
       <View style={styles.modeSegmented}>
         <Pressable
           accessibilityRole="button"
+          accessibilityState={{ selected: tab === 'all' }}
           onPress={() => setTab('all')}
           style={[styles.modeTab, tab === 'all' && styles.modeTabActive]}
           testID="review.deck.tab.all"
@@ -46,6 +47,7 @@ export function DeckPickerPopup({
         </Pressable>
         <Pressable
           accessibilityRole="button"
+          accessibilityState={{ selected: tab === 'material' }}
           onPress={() => setTab('material')}
           style={[styles.modeTab, tab === 'material' && styles.modeTabActive]}
           testID="review.deck.tab.material"
@@ -58,6 +60,7 @@ export function DeckPickerPopup({
         </Pressable>
         <Pressable
           accessibilityRole="button"
+          accessibilityState={{ selected: tab === 'topic' }}
           onPress={() => setTab('topic')}
           style={[styles.modeTab, tab === 'topic' && styles.modeTabActive]}
           testID="review.deck.tab.topic"
@@ -71,7 +74,6 @@ export function DeckPickerPopup({
       </View>
 
       <ScrollView
-        style={styles.deckPopupList}
         contentContainerStyle={styles.deckPopupContent}
         automaticallyAdjustsScrollIndicatorInsets={false}
       >

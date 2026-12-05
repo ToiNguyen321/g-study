@@ -14,7 +14,7 @@ import { Text } from '@/presentation/components/text';
 import { themes } from '@/styles/theme';
 import { applyThemeMode } from '@/styles/unistyles';
 
-import { findNative, press, render } from '../test-utils/render';
+import { findByRole, findNative, press, render } from '../test-utils/render';
 
 type OverlayActions = ReturnType<typeof useOverlays>;
 
@@ -56,17 +56,25 @@ test('shows a modal, replaces it with a popup and ignores an old dismiss handle'
   expect(findNative(root, 'app.modal.surface')).toHaveLength(1);
 
   await act(() => {
-    actions.showPopup(({ dismiss }) => (
-      <Button
-        t18n="common.dismiss"
-        onPress={dismiss}
-        testID="test.popup.close"
-      />
-    ));
+    actions.showPopup(
+      ({ dismiss }) => (
+        <Button
+          t18n="common.dismiss"
+          onPress={dismiss}
+          testID="test.popup.close"
+        />
+      ),
+      { titleKey: 'settings.title' },
+    );
     first?.dismiss();
   });
   expect(findNative(root, 'app.modal.surface')).toHaveLength(0);
   expect(findNative(root, 'app.popup.surface')).toHaveLength(1);
+  const popupScroll = root.findByType(ScrollView);
+  expect(findNative(popupScroll, 'test.popup.close')).toHaveLength(1);
+  expect(findNative(popupScroll, 'app.popup.dismiss')).toHaveLength(0);
+  expect(findByRole(popupScroll, 'header')).toHaveLength(0);
+  expect(findByRole(root, 'header')).toHaveLength(1);
   await press(findNative(root, 'test.popup.close')[0]);
   expect(findNative(root, 'app.popup.surface')).toHaveLength(0);
 });
@@ -98,6 +106,8 @@ test('passes snap points to Gorhom and clears the sheet when it closes', async (
       <Text t18n="settings.title" testID="test.sheet.content" />,
       {
         snapPoints: ['50%', '90%'],
+        screenHeaderHeight: 72,
+        titleKey: 'settings.title',
         scroll: true,
       },
     );
@@ -107,7 +117,14 @@ test('passes snap points to Gorhom and clears the sheet when it closes', async (
   expect(sheet.props.snapPoints).toEqual(['50%', '90%']);
   expect(sheet.props.enableDynamicSizing).toBe(false);
   expect(sheet.props.enablePanDownToClose).toBe(true);
-  expect(findNative(root, 'test.sheet.content')).toHaveLength(1);
+  expect(sheet.props.accessible).toBe(false);
+  expect(sheet.props.topInset).toBe(72 + themes.light.borderWidths.default);
+  const scroll = root.findByType(ScrollView);
+  expect(findNative(scroll, 'test.sheet.content')).toHaveLength(1);
+  expect(findNative(scroll, 'app.sheet.dismiss')).toHaveLength(0);
+  expect(findByRole(scroll, 'header')).toHaveLength(0);
+  expect(findNative(root, 'app.sheet.dismiss')).toHaveLength(1);
+  expect(findByRole(root, 'header')).toHaveLength(1);
   await act(() => {
     sheet.props.onClose();
   });

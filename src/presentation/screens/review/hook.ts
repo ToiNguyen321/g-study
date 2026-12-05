@@ -20,18 +20,18 @@ import {
 } from '@/domain/use-cases/review/schedule';
 import { useReview, useStudy } from '@/presentation/hooks/use-review';
 
+import { useCardFlip } from './components/card-flip';
+
 export type ReviewDeckScope =
   | { kind: 'all' }
   | { kind: 'material'; materialId: string }
   | { kind: 'topic'; tag: string };
 
 export const reviewMotion = {
-  flipHalf: 115,
   exit: 170,
   enter: 190,
   progress: 240,
   perspective: 1100,
-  edge: 90,
   tilt: 8,
 } as const;
 const emptyDecks: ReviewDecksSummary = {
@@ -81,8 +81,8 @@ export function useReviewViewModel(
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [statsVisible, setStatsVisible] = useState(false);
-  const [revealed, setRevealed] = useState(false);
-  const [showingFront, setShowingFront] = useState(true);
+  const cardFlip = useCardFlip();
+  const { revealed, finish: finishFlip, reset: resetFlip } = cardFlip;
   const [hint, setHint] = useState(false);
   const [request, retry] = useState(0);
   const [reduced, setReduced] = useState(true);
@@ -92,8 +92,6 @@ export function useReviewViewModel(
   );
   const mounted = useRef(false);
   const pending = useRef(false);
-  const flipping = useRef(false);
-  const angle = useRef(new Animated.Value(0)).current;
   const slide = useRef(new Animated.Value(0)).current;
   const lift = useRef(new Animated.Value(0)).current;
   const fade = useRef(new Animated.Value(1)).current;
@@ -120,7 +118,6 @@ export function useReviewViewModel(
       mounted.current = false;
       listener.remove();
       appListener.remove();
-      angle.stopAnimation();
       slide.stopAnimation();
       lift.stopAnimation();
       fade.stopAnimation();
@@ -128,13 +125,12 @@ export function useReviewViewModel(
       deckScale.stopAnimation();
       deckLift.stopAnimation();
     };
-  }, [angle, slide, lift, fade, scale, deckScale, deckLift]);
+  }, [slide, lift, fade, scale, deckScale, deckLift]);
 
   useEffect(() => {
     allowMotion.current = focused && foreground && !reduced;
     if (allowMotion.current) return;
-    angle.stopAnimation();
-    angle.setValue(0);
+    finishFlip();
     slide.stopAnimation();
     lift.stopAnimation();
     fade.stopAnimation();
@@ -142,7 +138,7 @@ export function useReviewViewModel(
     deckScale.stopAnimation();
     deckLift.stopAnimation();
   }, [
-    angle,
+    finishFlip,
     deckLift,
     deckScale,
     fade,
@@ -204,13 +200,9 @@ export function useReviewViewModel(
   }, [config, focused, repository, request]);
 
   const resetCard = useCallback(() => {
-    angle.stopAnimation();
-    angle.setValue(0);
-    flipping.current = false;
-    setRevealed(false);
-    setShowingFront(true);
+    resetFlip();
     setHint(false);
-  }, [angle]);
+  }, [resetFlip]);
 
   useEffect(() => {
     if (
@@ -366,36 +358,8 @@ export function useReviewViewModel(
   }
 
   function flip() {
-    if (pending.current || flipping.current || !attempt) return;
-    const showBack = showingFront;
-    function apply() {
-      setShowingFront(!showBack);
-      if (showBack) setRevealed(true);
-    }
-    if (!allowMotion.current) {
-      apply();
-      return;
-    }
-    flipping.current = true;
-    const edge = showBack ? reviewMotion.edge : -reviewMotion.edge;
-    Animated.parallel([
-      timing(angle, edge, reviewMotion.flipHalf, Easing.in(Easing.cubic)),
-      timing(scale, 0.96, reviewMotion.flipHalf, Easing.in(Easing.cubic)),
-    ]).start(({ finished }) => {
-      if (!finished || !mounted.current) {
-        flipping.current = false;
-        scale.setValue(1);
-        return;
-      }
-      apply();
-      angle.setValue(-edge);
-      Animated.parallel([
-        timing(angle, 0, reviewMotion.flipHalf, Easing.out(Easing.cubic)),
-        timing(scale, 1, reviewMotion.flipHalf, Easing.out(Easing.cubic)),
-      ]).start(() => {
-        flipping.current = false;
-      });
-    });
+    if (pending.current || !attempt) return;
+    cardFlip.flip(allowMotion.current);
   }
 
   const deckScope: ReviewDeckScope = config.materialId
@@ -429,12 +393,13 @@ export function useReviewViewModel(
     statsVisible,
     setStatsVisible,
     attempt,
-    showingFront,
+    showingFront: cardFlip.showingFront,
+    turning: cardFlip.turning,
     revealed,
     hint,
     setHint,
     flip,
-    angle,
+    angle: cardFlip.angle,
     slide,
     lift,
     fade,
@@ -476,10 +441,7 @@ export function useReviewViewModel(
         (state.session.reveal === 'verified' && !revealed)
       )
         return;
-      if (!pending.current) {
-        angle.stopAnimation();
-        angle.setValue(0);
-      }
+      if (!pending.current) cardFlip.cancel();
       return mutate(
         () =>
           repository.rate(
@@ -499,6 +461,7 @@ export function useReviewViewModel(
     },
     undo(distance: number) {
       if (!state) return;
+      if (!pending.current && state.undoAvailable) cardFlip.cancel();
       return mutate(
         () => repository.undo(state.session.id),
         next => transition(next, -1, distance, true),

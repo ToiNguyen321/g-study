@@ -146,6 +146,13 @@ export const styles = StyleSheet.create(theme => ({
   motionCard: {
     flex: 1,
     minHeight: 0,
+  },
+  cardFace: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
     backfaceVisibility: 'hidden',
   },
   deckLayer: {
@@ -226,8 +233,6 @@ export const styles = StyleSheet.create(theme => ({
     justifyContent: 'center',
   },
   cardBack: {
-    flex: 1,
-    minHeight: 0,
     borderRadius: theme.radius.xl,
     backgroundColor: theme.colors.bg.surface,
     borderWidth: theme.borderWidths.default,
@@ -399,9 +404,12 @@ export const styles = StyleSheet.create(theme => ({
     borderColor: theme.colors.status.success,
   },
   deckPopupRoot: {
+    flex: 1,
     gap: theme.spacing.md,
   },
   deckPopupList: {
+    flexGrow: 0,
+    flexShrink: 1,
     maxHeight: 320,
   },
   deckPopupContent: {

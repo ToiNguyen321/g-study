@@ -107,7 +107,7 @@ export function ReviewScreen({ route }: ReviewRoute) {
           }}
         />
       ),
-      { titleKey: 'review.deck.choose' },
+      { titleKey: 'review.deck.choose', height: '80%', scroll: false },
     );
   }
 
@@ -204,7 +204,7 @@ export function ReviewScreen({ route }: ReviewRoute) {
           )}
         />
       ),
-      { titleKey: 'review.study.viewWords' },
+      { titleKey: 'review.study.viewWords', scroll: false },
     );
   }
 
@@ -451,9 +451,13 @@ export function ReviewScreen({ route }: ReviewRoute) {
     outputRange: ['0%', '100%'],
     extrapolate: 'clamp',
   });
-  const rotateY = model.angle.interpolate({
-    inputRange: [-90, 0, 90],
-    outputRange: ['-90deg', '0deg', '90deg'],
+  const frontRotation = model.angle.interpolate({
+    inputRange: [0, 180],
+    outputRange: ['0deg', '180deg'],
+  });
+  const backRotation = model.angle.interpolate({
+    inputRange: [0, 180],
+    outputRange: ['-180deg', '0deg'],
   });
   const rotateZ = model.slide.interpolate({
     inputRange: [-width, 0, width],
@@ -518,11 +522,9 @@ export function ReviewScreen({ route }: ReviewRoute) {
                 {
                   opacity: model.fade,
                   transform: [
-                    { perspective: reviewMotion.perspective },
                     { translateX: model.slide },
                     { translateY: model.lift },
                     { scale: model.scale },
-                    { rotateY },
                     { rotateZ },
                   ],
                 },
@@ -542,48 +544,82 @@ export function ReviewScreen({ route }: ReviewRoute) {
                 style={styles.cardPressable}
                 testID="review.card"
               >
-                {model.showingFront ? (
-                  <ScrollView
-                    style={styles.cardFrontViewport}
-                    contentContainerStyle={styles.cardFront}
-                    automaticallyAdjustsScrollIndicatorInsets={false}
-                    keyboardShouldPersistTaps="handled"
+                {(model.showingFront || model.turning) && (
+                  <Animated.View
+                    style={[
+                      styles.cardFace,
+                      {
+                        transform: [
+                          { perspective: reviewMotion.perspective },
+                          { rotateY: frontRotation },
+                        ],
+                      },
+                    ]}
+                    accessibilityElementsHidden={!model.showingFront}
+                    importantForAccessibility={
+                      model.showingFront ? 'auto' : 'no-hide-descendants'
+                    }
+                    pointerEvents={model.showingFront ? 'auto' : 'none'}
                   >
-                    <Text
-                      t18n={
-                        production
-                          ? 'review.study.production'
-                          : 'review.study.recognition'
-                      }
-                      tone="onPrimary"
-                      variant="caption"
-                    />
-                    <View style={styles.cardFrontCenter}>
+                    <ScrollView
+                      style={styles.cardFrontViewport}
+                      contentContainerStyle={styles.cardFront}
+                      automaticallyAdjustsScrollIndicatorInsets={false}
+                      keyboardShouldPersistTaps="handled"
+                    >
                       <Text
-                        variant="display"
+                        t18n={
+                          production
+                            ? 'review.study.production'
+                            : 'review.study.recognition'
+                        }
                         tone="onPrimary"
-                        align="center"
-                        testID="review.card.term"
-                      >
-                        {prompt}
-                      </Text>
-                      {!production && card.phonetic && (
-                        <Text tone="onPrimary">{card.phonetic}</Text>
-                      )}
-                      {model.hint && (
-                        <View style={styles.hintBox}>
-                          <Text align="center">{model.currentHint}</Text>
-                        </View>
-                      )}
-                    </View>
-                    <Text
-                      t18n="review.flip"
-                      tone="onPrimary"
-                      variant="caption"
-                    />
-                  </ScrollView>
-                ) : (
-                  <View style={styles.cardBack}>
+                        variant="caption"
+                      />
+                      <View style={styles.cardFrontCenter}>
+                        <Text
+                          variant="display"
+                          tone="onPrimary"
+                          align="center"
+                          testID="review.card.term"
+                        >
+                          {prompt}
+                        </Text>
+                        {!production && card.phonetic && (
+                          <Text tone="onPrimary">{card.phonetic}</Text>
+                        )}
+                        {model.hint && (
+                          <View style={styles.hintBox}>
+                            <Text align="center">{model.currentHint}</Text>
+                          </View>
+                        )}
+                      </View>
+                      <Text
+                        t18n="review.flip"
+                        tone="onPrimary"
+                        variant="caption"
+                      />
+                    </ScrollView>
+                  </Animated.View>
+                )}
+                {(!model.showingFront || model.turning) && (
+                  <Animated.View
+                    style={[
+                      styles.cardFace,
+                      styles.cardBack,
+                      {
+                        transform: [
+                          { perspective: reviewMotion.perspective },
+                          { rotateY: backRotation },
+                        ],
+                      },
+                    ]}
+                    accessibilityElementsHidden={model.showingFront}
+                    importantForAccessibility={
+                      model.showingFront ? 'no-hide-descendants' : 'auto'
+                    }
+                    pointerEvents={model.showingFront ? 'none' : 'auto'}
+                  >
                     <ScrollView
                       contentContainerStyle={styles.cardBackBody}
                       automaticallyAdjustsScrollIndicatorInsets={false}
@@ -614,7 +650,7 @@ export function ReviewScreen({ route }: ReviewRoute) {
                         <Text tone="secondary">{card.personalNote}</Text>
                       )}
                     </ScrollView>
-                  </View>
+                  </Animated.View>
                 )}
               </Pressable>
             </Animated.View>

@@ -1,4 +1,5 @@
-import { AccessibilityInfo, FlatList, Modal, TextInput } from 'react-native';
+import BottomSheet from '@gorhom/bottom-sheet';
+import { AccessibilityInfo, FlatList, TextInput } from 'react-native';
 import { act } from 'react-test-renderer';
 import type { ReactTestInstance } from 'react-test-renderer';
 
@@ -135,6 +136,10 @@ test('mở Reader từ preview, chọn từ thứ hai và giữ tiến độ khi
   await press(findNative(root, 'reader.annotation.word.6')[0]);
   expect(
     findNative(root, 'reader.annotation.selectedText')[0].props.children,
+  ).toBe('Go go');
+  await press(findNative(root, 'reader.annotation.word.3')[0]);
+  expect(
+    findNative(root, 'reader.annotation.selectedText')[0].props.children,
   ).toBe('go');
   await enter(root, 'reader.annotation.note', 'second token');
   await press(findNative(root, 'reader.annotation.save')[0]);
@@ -155,7 +160,7 @@ test('mở Reader từ preview, chọn từ thứ hai và giữ tiến độ khi
   await press(findNative(root, 'reader.sentenceTools.open')[0]);
   await press(findNative(root, 'reader.annotation.open')[0]);
   await enter(root, 'reader.annotation.note', 'draft');
-  await act(async () => root.findByType(Modal).props.onRequestClose());
+  await press(findNative(root, 'app.sheet.dismiss')[0]);
   expect(findNative(root, 'reader.annotation.confirm')).toHaveLength(1);
   await press(findNative(root, 'reader.annotation.confirm')[0]);
   expect(findNative(root, 'reader.annotation.sheet')).toHaveLength(0);
@@ -201,10 +206,27 @@ test('chọn cụm, đổi cỡ chữ và cập nhật Reader khi sửa văn b�
   await press(findNative(root, 'library.preview.read')[0]);
 
   await press(findNative(root, 'reader.select')[0]);
-  await press(findNative(root, 'reader.annotation.mode.phrase')[0]);
+  const sheet = root.findByType(BottomSheet);
+  const { topInset, snapPoints } = sheet.props;
+  expect(snapPoints).toEqual(['100%']);
+  expect(sheet.props.enableDynamicSizing).toBe(false);
   await press(findNative(root, 'reader.annotation.word.0')[0]);
-  await press(findNative(root, 'reader.annotation.word.6')[0]);
   await press(findNative(root, 'reader.annotation.word.11')[0]);
+  expect(findNative(root, 'reader.annotation.selectedText')).toHaveLength(0);
+  for (const action of ['save', 'highlight', 'explainKeyword', 'vocabulary']) {
+    expect(
+      findNative(root, `reader.annotation.${action}`)[0].props
+        .accessibilityState.disabled,
+    ).toBe(true);
+  }
+  await press(findNative(root, 'reader.annotation.word.6')[0]);
+  expect(root.findByType(BottomSheet)).toBe(sheet);
+  expect(sheet.props.snapPoints).toBe(snapPoints);
+  expect(sheet.props.topInset).toBe(topInset);
+  expect(
+    findNative(root, 'reader.annotation.save')[0].props.accessibilityState
+      .disabled,
+  ).toBe(false);
   expect(
     findNative(root, 'reader.annotation.selectedText')[0].props.children,
   ).toBe('Alpha beta gamma');
@@ -212,6 +234,12 @@ test('chọn cụm, đổi cỡ chữ và cập nhật Reader khi sửa văn b�
     findNative(root, 'reader.annotation.word.0')[0].props.accessibilityState
       .selected,
   ).toBe(true);
+  await press(findNative(root, 'reader.annotation.word.6')[0]);
+  expect(
+    findNative(root, 'reader.annotation.save')[0].props.accessibilityState
+      .disabled,
+  ).toBe(true);
+  await press(findNative(root, 'reader.annotation.word.6')[0]);
   await press(findNative(root, 'reader.annotation.word.11')[0]);
   expect(
     findNative(root, 'reader.annotation.word.0')[0].props.accessibilityState
@@ -274,7 +302,7 @@ test('chọn cụm, đổi cỡ chữ và cập nhật Reader khi sửa văn b�
   expect(
     findNative(root, 'reader.annotation.selectedText')[0].props.children,
   ).toBe('Alpha beta gamma.');
-  await press(findNative(root, 'reader.annotation.mode.phrase')[0]);
+  await press(findNative(root, 'reader.annotation.mode.whole')[0]);
   expect(findNative(root, 'reader.annotation.selectedText')).toHaveLength(0);
   await press(findNative(root, 'reader.annotation.word.11')[0]);
   await press(findNative(root, 'reader.annotation.word.6')[0]);

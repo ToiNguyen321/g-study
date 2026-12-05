@@ -237,6 +237,8 @@ Entry từ tab Vocabulary (Từ vựng), nút ôn trên Home/Hôm nay và tab Pr
 - Empty chưa lưu từ: icon + “Đánh dấu từ khi đọc để bắt đầu học”, CTA mở Reader/Vocabulary hiện có. Không có due: “Đã ôn hết thẻ đến hạn”, CTA học thẻ mới nếu có hoặc học tự do. Không giả số 0 nếu DB chưa load.
 - Loading skeleton; lỗi DB: message + Retry; offline bình thường, không có banner mất mạng khi không cần mạng. Pull-to-refresh chỉ đọc lại local nếu pattern hiện tại có.
 
+- Popup **Chọn bộ thẻ** giữ cùng chiều cao khi đổi giữa Tổng hợp, Bài học và Chủ đề. Tiêu đề, nút đóng và hàng tab đứng yên; phần danh sách cuộn riêng.
+
 ### T15-S08 — Reader Detail và Reader đang đọc
 
 **Reader S04:** thêm action `Học từ của bài này` vào nhóm Luyện tập hoặc sheet từ đã lưu hiện có, ngoài ba lựa chọn Dịch/Nghe/Nói. Nếu thực tế có màn preview/chi tiết phù hợp thì thêm card tại đó; không tạo Reader Detail mới chỉ để khớp wireframe. Bố cục dưới minh họa card có thể đặt trong sheet chọn bài/từ.

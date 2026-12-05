@@ -1,35 +1,17 @@
 #include <cmath>
 #import <AVFoundation/AVFoundation.h>
 #import <CommonCrypto/CommonDigest.h>
+#import <CoreMedia/CoreMedia.h>
 #import <MediaPlayer/MediaPlayer.h>
 #import <React/RCTInvalidating.h>
 #import <React/RCTUtils.h>
 #import <ReactCodegen/GStudyGeminiSpec/GStudyGeminiSpec.h>
 #import <UIKit/UIKit.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
-#if __has_include("GStudy-Swift.h")
+
+// The generated Swift header also declares SceneDelegate, so Clang needs its superclass first.
+#import <React-RCTAppDelegate/RCTDefaultReactNativeFactoryDelegate.h>
 #import "GStudy-Swift.h"
-#else
-@interface GStudyWidgetBridge : NSObject
-@property(class, nonatomic, readonly) GStudyWidgetBridge *shared;
-- (BOOL)isLockContentAllowed;
-- (NSString *)readPrivacyJSON;
-- (NSString *)setLiveActivity:(BOOL)enabled;
-- (NSString *)setLockContent:(BOOL)enabled reconfirmOnly:(BOOL)reconfirmOnly;
-- (NSString *)handleRestore:(NSString *)outcome;
-- (NSString *)publishSnapshot:(NSString *)snapshotJson;
-- (void)updateQueueMetadata:(NSString *)metadataJson;
-- (void)syncLiveActivity:(NSString *)sessionId
-               itemIndex:(NSInteger)itemIndex
-              rangeLabel:(NSString *)rangeLabel
-                   speed:(double)speed
-                 playing:(BOOL)playing
-                  paused:(BOOL)paused
-             interrupted:(BOOL)interrupted
-                   ended:(BOOL)ended;
-- (void)endLiveActivity:(NSString *)sessionId;
-@end
-#endif
 
 static const NSUInteger AudioMaxBytes = 3 * 1024 * 1024;
 static const NSUInteger RecordingMaxBytes = 2 * 1024 * 1024;

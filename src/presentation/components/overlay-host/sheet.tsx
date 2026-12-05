@@ -1,11 +1,12 @@
 import { useCallback, useMemo, useRef } from 'react';
-import type { ComponentRef } from 'react';
+import type { ComponentProps, ComponentRef } from 'react';
 import BottomSheet, {
   BottomSheetBackdrop,
+  BottomSheetHandle,
   BottomSheetScrollView,
   BottomSheetView,
 } from '@gorhom/bottom-sheet';
-import { withUnistyles } from 'react-native-unistyles';
+import { useUnistyles, withUnistyles } from 'react-native-unistyles';
 import type { BottomSheetBackdropProps } from '@gorhom/bottom-sheet';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemedSafeAreaView } from '@/presentation/components/themed-safe-area-view';
@@ -26,6 +27,11 @@ export function Sheet({
 }) {
   const { content, handle, options } = entry;
   const insets = useSafeAreaInsets();
+  const { theme } = useUnistyles();
+  const topInset =
+    insets.top +
+    (options.screenHeaderHeight ?? theme.dimensions.headerHeight) +
+    theme.borderWidths.default;
   const sheet = useRef<ComponentRef<typeof BottomSheet>>(null);
   const guarded = options.onRequestClose !== undefined;
   const dismissOnBackdrop = !guarded && (options.dismissOnBackdrop ?? true);
@@ -49,14 +55,21 @@ export function Sheet({
     ),
     [dismissOnBackdrop],
   );
-  const header = (
-    <OverlayChrome
-      titleKey={options.titleKey}
-      dismiss={() =>
-        guarded ? requestDialogClose(entry) : sheet.current?.close()
-      }
-      testID="app.sheet.dismiss"
-    />
+  // Gorhom measures the handle separately, so chrome stays outside the scroll viewport.
+  const renderHandle = useCallback(
+    (props: ComponentProps<typeof BottomSheetHandle>) => (
+      <ThemedSafeAreaView edges={['left', 'right']}>
+        <BottomSheetHandle {...props} />
+        <OverlayChrome
+          titleKey={options.titleKey}
+          dismiss={() =>
+            guarded ? requestDialogClose(entry) : sheet.current?.close()
+          }
+          testID="app.sheet.dismiss"
+        />
+      </ThemedSafeAreaView>
+    ),
+    [entry, guarded, options.titleKey],
   );
   const body = (
     <ThemedSafeAreaView
@@ -67,6 +80,7 @@ export function Sheet({
     </ThemedSafeAreaView>
   );
 
+  // Keep the individual body controls accessible instead of grouping the entire scroll area.
   return (
     <ThemedBottomSheet
       ref={sheet}
@@ -74,7 +88,9 @@ export function Sheet({
       snapPoints={snapPoints}
       enableDynamicSizing={snapPoints === undefined}
       enablePanDownToClose={!guarded}
-      topInset={insets.top}
+      accessible={false}
+      topInset={topInset}
+      handleComponent={renderHandle}
       backdropComponent={renderBackdrop}
       keyboardBlurBehavior="restore"
       android_keyboardInputMode="adjustResize"
@@ -85,14 +101,10 @@ export function Sheet({
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustsScrollIndicatorInsets={false}
         >
-          {header}
           {body}
         </BottomSheetScrollView>
       ) : (
-        <BottomSheetView>
-          {header}
-          {body}
-        </BottomSheetView>
+        <BottomSheetView>{body}</BottomSheetView>
       )}
     </ThemedBottomSheet>
   );

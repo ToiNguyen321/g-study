@@ -86,6 +86,7 @@ export function useReaderViewModel(materialId: string, source?: ReaderSource) {
   const [saving, setSaving] = useState(false);
   const pending = useRef(false);
   const mounted = useRef(false);
+  const headerHeight = useRef<number>(undefined);
   const overlay = useRef<{ dismiss(): void } | null>(null);
 
   useEffect(() => {
@@ -403,6 +404,8 @@ export function useReaderViewModel(materialId: string, source?: ReaderSource) {
           ? 'reader.annotation.edit'
           : 'reader.annotation.noteWord',
         scroll: true,
+        snapPoints: ['100%'],
+        screenHeaderHeight: headerHeight.current,
         onRequestClose: dismiss => (requestClose ? requestClose() : dismiss()),
       },
     );
@@ -746,6 +749,9 @@ export function useReaderViewModel(materialId: string, source?: ReaderSource) {
     selectSegment,
     quickHighlight,
     showAnnotation,
+    setHeaderHeight: (height: number) => {
+      headerHeight.current = height;
+    },
     editVocabularyNote,
     setReadingPreference,
     editMaterial,

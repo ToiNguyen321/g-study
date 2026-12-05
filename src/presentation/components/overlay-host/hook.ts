@@ -12,11 +12,17 @@ type DialogOptions = { titleKey?: TranslationKey; scroll?: boolean };
 type GuardedDialogOptions = DialogOptions & {
   onRequestClose?: (dismiss: () => void) => void;
 };
-type PopupOptions = DialogOptions & { dismissOnBackdrop?: boolean };
-type SheetOptions = PopupOptions &
-  GuardedDialogOptions & {
-    snapPoints?: readonly (number | `${number}%`)[];
-  };
+type PopupOptions = DialogOptions & {
+  dismissOnBackdrop?: boolean;
+  /** Optional fixed fraction of the available space below the screen header. */
+  height?: `${number}%`;
+};
+type SheetOptions = GuardedDialogOptions & {
+  dismissOnBackdrop?: boolean;
+  /** Height of the underlying screen header content, excluding safe area and border. */
+  screenHeaderHeight?: number;
+  snapPoints?: readonly (number | `${number}%`)[];
+};
 type ToastOptions = {
   tone?: 'info' | 'success' | 'error';
   durationMs?: number | null;
@@ -84,7 +90,11 @@ export function useOverlayEntries() {
       showModal: (content, options = {}) =>
         showDialog({ kind: 'modal', content, options }),
       showPopup: (content, options = {}) =>
-        showDialog({ kind: 'popup', content, options }),
+        showDialog({
+          kind: 'popup',
+          content,
+          options: { scroll: true, ...options },
+        }),
       showToast(content, options = {}) {
         const id = ++nextId.current;
         const handle = {

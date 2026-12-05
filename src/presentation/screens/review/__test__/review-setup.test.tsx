@@ -1,4 +1,9 @@
-import { AccessibilityInfo, TextInput } from 'react-native';
+import {
+  AccessibilityInfo,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+} from 'react-native';
 import { act } from 'react-test-renderer';
 
 import { translate } from '@/locales/i18n';
@@ -67,6 +72,26 @@ describe('[Review] Total flashcards fallback and inline article decks', () => {
     await press(studyBar);
     expect(findNative(root, 'review.mode.scheduled')[0]).toBeDefined();
     expect(findNative(root, 'review.mode.practice')[0]).toBeDefined();
+    await press(findNative(root, 'review.deck.open')[0]);
+    const [deckPopup] = findNative(root, 'app.popup.surface');
+    const layout = StyleSheet.flatten(deckPopup.props.style);
+    expect(layout.height).toBe('80%');
+    const [deckList] = deckPopup.findAllByType(ScrollView);
+    expect(findNative(deckList, 'review.deck.tab.material')).toHaveLength(0);
+    expect(findNative(deckList, 'app.popup.dismiss')).toHaveLength(0);
+    await press(findNative(root, 'review.deck.tab.material')[0]);
+    expect(
+      findNative(root, 'review.deck.tab.material')[0].props.accessibilityState
+        .selected,
+    ).toBe(true);
+    expect(findNative(root, 'review.deck.option.all')).toHaveLength(0);
+    expect(findNative(root, 'app.popup.surface')[0]).toBe(deckPopup);
+    expect(StyleSheet.flatten(deckPopup.props.style)).toEqual(layout);
+    await press(findNative(root, 'review.deck.tab.topic')[0]);
+    expect(StyleSheet.flatten(deckPopup.props.style)).toEqual(layout);
+    await press(findNative(root, 'review.deck.tab.all')[0]);
+    await press(findNative(root, 'review.deck.option.all')[0]);
+    expect(findNative(root, 'app.popup.surface')).toHaveLength(0);
     await press(findNative(root, 'review.start')[0]);
     await press(findNative(root, 'review.rating.good')[0]);
     expect(findNative(root, 'review.showResult')).toHaveLength(0);

@@ -26,23 +26,16 @@ const colorLabelKeys = {
   purple: 'reader.annotation.color.purple',
 } as const satisfies Record<(typeof highlightColors)[number], TranslationKey>;
 
-const selectionModes = [
-  ['word', 'reader.annotation.mode.word'],
-  ['phrase', 'reader.annotation.mode.phrase'],
-  ['whole', 'reader.annotation.whole'],
-] as const;
-
 export function AnnotationSheet(props: AnnotationSheetProps) {
   const model = useAnnotationSheet(props);
   const { original } = props;
   const busy = model.saving || model.savingKeyword || model.confirm !== null;
   const selectionMissing = model.selection === null;
-  const selectionHint =
-    model.mode === 'phrase' && selectionMissing
-      ? 'reader.annotation.choosePhraseStart'
-      : model.words.length === 0
-      ? 'reader.annotation.chooseWhole'
-      : 'reader.annotation.chooseWord';
+  const selectionHint = model.hasSelectionGap
+    ? 'reader.annotation.chooseAdjacentWords'
+    : model.words.length === 0
+    ? 'reader.annotation.chooseWhole'
+    : 'reader.annotation.chooseWord';
 
   return (
     <Block gap="md" testID="reader.annotation.sheet">
@@ -71,33 +64,26 @@ export function AnnotationSheet(props: AnnotationSheetProps) {
       {!original && (
         <Block gap="sm">
           <View style={styles.modeOptions}>
-            {selectionModes.map(([mode, label]) => (
-              <Button
-                key={mode}
-                t18n={label}
-                variant={model.mode === mode ? 'secondary' : 'outline'}
-                selected={model.mode === mode}
-                disabled={
-                  busy ||
-                  (mode === 'word' && model.words.length === 0) ||
-                  (mode === 'phrase' && model.words.length < 2)
-                }
-                onPress={() => model.changeMode(mode)}
-                testID={`reader.annotation.mode.${mode}`}
-              />
-            ))}
+            <Button
+              t18n="reader.annotation.whole"
+              variant={model.wholeSentence ? 'secondary' : 'outline'}
+              selected={model.wholeSentence}
+              disabled={busy}
+              onPress={model.toggleWholeSentence}
+              testID="reader.annotation.mode.whole"
+            />
           </View>
-          {model.words.length > 0 && model.mode !== 'whole' && (
+          {model.words.length > 0 && !model.wholeSentence && (
             <FlatList
               horizontal
               contentContainerStyle={styles.wordListContent}
               automaticallyAdjustsScrollIndicatorInsets={false}
               data={model.words}
-              extraData={[model.selection, model.selectedWords, busy]}
+              extraData={[model.selectedWords, busy]}
               keyboardShouldPersistTaps="handled"
               keyExtractor={word => String(word.start)}
               renderItem={({ item: word }) => {
-                const selected = model.selectedWords.has(word.start);
+                const selected = model.selectedWords?.has(word.start) ?? false;
                 return (
                   <Pressable
                     accessibilityRole="button"
