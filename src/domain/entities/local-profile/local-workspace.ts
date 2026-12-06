@@ -1,5 +1,12 @@
 import type { ThemeMode } from './theme-mode';
 
+/** The stored active profile is missing; recovery must be explicitly selected. */
+export class InvalidActiveProfileError extends Error {
+  constructor() {
+    super('The active learning profile is unavailable.');
+  }
+}
+
 type LocalRecord = {
   id: string;
   ownerId: string;
@@ -25,5 +32,7 @@ export type LocalWorkspace = {
     uiLocale: string;
     themeMode: ThemeMode;
     autoSaveHighlightedVocabulary: boolean;
+    onboardingCompleted: boolean;
+    onboardingMaterialId: string | null;
   };
 };

@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		D18000012DF0000100112233 /* dictionary in Resources */ = {isa = PBXBuildFile; fileRef = D18000022DF0000100112233 /* dictionary */; };
 		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
 		6AC4421B9DDEAEA54217C748 /* libPods-GStudy.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 8485CE8C4029BA497ADB0775 /* libPods-GStudy.a */; };
 		761780AF2CA45674006654AA /* GStudyMedia.mm in Sources */ = {isa = PBXBuildFile; fileRef = 761780AE2CA45674006654AA /* GStudyMedia.mm */; };
@@ -58,6 +59,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		D18000022DF0000100112233 /* dictionary */ = {isa = PBXFileReference; lastKnownFileType = folder; name = dictionary; path = ../resources/dictionary; sourceTree = SOURCE_ROOT; };
 		13B07F961A680F5B00A75B9A /* GStudy.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GStudy.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		13B07F971A680F5B00A75B9A /* GStudy.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = GStudy.entitlements; path = GStudy/GStudy.entitlements; sourceTree = "<group>"; };
 		13B07FB51A68108700A75B9A /* Images.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Images.xcassets; path = GStudy/Images.xcassets; sourceTree = "<group>"; };
@@ -165,6 +167,7 @@
 		83CBB9F61A601CBA00E9B192 = {
 			isa = PBXGroup;
 			children = (
+				D18000022DF0000100112233 /* dictionary */,
 				13B07FAE1A68108700A75B9A /* GStudy */,
 				A1B203012DF0000100112233 /* Shared */,
 				A1B203022DF0000100112233 /* GStudyWidgetExtension */,
@@ -288,6 +291,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				D18000012DF0000100112233 /* dictionary in Resources */,
 				81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */,
 				13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */,
 				EDD91BB90677AD94D0D7A56D /* PrivacyInfo.xcprivacy in Resources */,
@@ -433,6 +437,7 @@
 				);
 				MARKETING_VERSION = 1.0;
 				OTHER_LDFLAGS = (
+					"-lz",
 					"$(inherited)",
 					"-ObjC",
 					"-lc++",
@@ -464,6 +469,7 @@
 				);
 				MARKETING_VERSION = 1.0;
 				OTHER_LDFLAGS = (
+					"-lz",
 					"$(inherited)",
 					"-ObjC",
 					"-lc++",

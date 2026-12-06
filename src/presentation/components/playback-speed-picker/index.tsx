@@ -14,10 +14,14 @@ import { Text } from '@/presentation/components/text';
 
 import { styles } from './styles';
 
-const speedTicks = [1.25, 1.2, 1.15, 1.1, 1.05, 1, 0.95, 0.9, 0.85] as const;
+const speedTickCount =
+  Math.round((playbackSpeedMax - playbackSpeedMin) / playbackSpeedStep) + 1;
+const speedTicks = Array.from({ length: speedTickCount }, (_, index) =>
+  Number((playbackSpeedMax - index * playbackSpeedStep).toFixed(2)),
+);
 
 /**
- * YouTube-inspired vertical playback speed selector supporting 0.05x steps in [0.85, 1.25],
+ * YouTube-inspired vertical playback speed selector supporting 0.05x steps in [0.75, 1.5],
  * +/- fine adjustment buttons, and quick preset pills.
  */
 export function PlaybackSpeedPicker({

@@ -114,6 +114,8 @@ function speechWire(bytes = wavFixture()) {
 test('Reader chỉ tạo audio khi yêu cầu, phát cache và dừng khi đổi câu', async () => {
   mockRequest.mockResolvedValue(speechWire());
   const root = await render(<App />);
+  const [skipIntro] = findNative(root, 'onboarding.skip');
+  if (skipIntro) await press(skipIntro);
   const library = findByRole(root, 'tab').find(
     tab => tab.props.accessibilityLabel === translate('library.title'),
   )!;
@@ -124,6 +126,7 @@ test('Reader chỉ tạo audio khi yêu cầu, phát cache và dừng khi đổi
   await click(root, 'library.editor.save');
   await click(root, 'library.preview.read');
   await click(root, 'reader.audio.open');
+  await click(root, 'reader.audio.provider.gemini');
   await click(root, 'reader.audio.sentence.open');
   expect(mockRequest).not.toHaveBeenCalled();
   await click(root, 'sampleAudio.generate');
@@ -165,10 +168,12 @@ test('Reader chỉ tạo audio khi yêu cầu, phát cache và dừng khi đổi
   await click(root, 'sampleAudio.speed');
   await click(root, 'playbackSpeed.decrease');
   expect(mockPlayer.speed).toBe(0.95);
-  await click(root, 'playbackSpeed.preset.0.85');
-  expect(mockPlayer.speed).toBe(0.85);
+  await click(root, 'playbackSpeed.preset.0.75');
+  expect(mockPlayer.speed).toBe(0.75);
   await click(root, 'playbackSpeed.increase');
-  expect(mockPlayer.speed).toBe(0.9);
+  expect(mockPlayer.speed).toBe(0.8);
+  await click(root, 'playbackSpeed.preset.1.5');
+  expect(mockPlayer.speed).toBe(1.5);
   await click(root, 'playbackSpeed.preset.1');
   expect(mockPlayer.speed).toBe(1);
   await click(root, 'app.popup.dismiss');
@@ -247,6 +252,8 @@ test('Gemini gộp câu khi nghe cả bài và tiếp tục đúng đoạn sau H
     .mockResolvedValueOnce(JSON.stringify({ status: 429, body: '{}' }))
     .mockResolvedValue(speechWire());
   const root = await render(<App />);
+  const [skipIntro] = findNative(root, 'onboarding.skip');
+  if (skipIntro) await press(skipIntro);
   const library = findByRole(root, 'tab').find(
     tab => tab.props.accessibilityLabel === translate('library.title'),
   )!;
@@ -266,6 +273,7 @@ test('Gemini gộp câu khi nghe cả bài và tiếp tục đúng đoạn sau H
   await click(root, 'library.editor.save');
   await click(root, 'library.preview.read');
   await click(root, 'reader.audio.open');
+  await click(root, 'reader.audio.provider.gemini');
   await click(root, 'reader.audio.material.open');
 
   await click(root, 'reader.audio.material.generate');
@@ -290,6 +298,8 @@ test('Gemini gộp câu khi nghe cả bài và tiếp tục đúng đoạn sau H
 test('bản thử gửi cả bài trong một request và phát các WAV cắt theo câu', async () => {
   mockRequest.mockReset().mockResolvedValue(speechWire(wavWithPauses(2)));
   const root = await render(<App />);
+  const [skipIntro] = findNative(root, 'onboarding.skip');
+  if (skipIntro) await press(skipIntro);
   const library = findByRole(root, 'tab').find(
     tab => tab.props.accessibilityLabel === translate('library.title'),
   )!;
@@ -304,6 +314,7 @@ test('bản thử gửi cả bài trong một request và phát các WAV cắt t
   await click(root, 'library.editor.save');
   await click(root, 'library.preview.read');
   await click(root, 'reader.audio.open');
+  await click(root, 'reader.audio.provider.gemini');
   await click(root, 'reader.audio.material.open');
   await click(root, 'reader.audio.material.trial');
 
@@ -325,5 +336,42 @@ test('bản thử gửi cả bài trong một request và phát các WAV cắt t
     ).rows,
   ).toHaveLength(2);
   await click(root, 'reader.audio.material.trial');
+  expect(mockRequest).toHaveBeenCalledTimes(1);
+});
+
+test('Reader offline preference reuses a cached Gemini sentence without another request', async () => {
+  mockRequest.mockReset().mockResolvedValue(speechWire());
+  const root = await render(<App />);
+  const skip = findNative(root, 'onboarding.skip')[0];
+  if (skip) await press(skip);
+  await press(
+    findByRole(root, 'tab').find(
+      tab => tab.props.accessibilityLabel === translate('library.title'),
+    )!,
+  );
+  await click(root, 'library.button.add');
+  await enter(root, 'library.editor.input.title', 'Cached Gemini fallback');
+  await enter(
+    root,
+    'library.editor.input.source',
+    'A saved sentence stays available.',
+  );
+  await click(root, 'library.editor.save');
+  await click(root, 'library.preview.read');
+  await click(root, 'reader.audio.open');
+  expect(
+    findNative(root, 'reader.audio.provider.kitten')[0].props.accessibilityState
+      .selected,
+  ).toBe(true);
+  await click(root, 'reader.audio.provider.gemini');
+  await click(root, 'reader.audio.sentence.open');
+  await click(root, 'sampleAudio.generate');
+  expect(mockRequest).toHaveBeenCalledTimes(1);
+  await click(root, 'reader.audio.open');
+  await click(root, 'reader.audio.provider.kitten');
+  await click(root, 'reader.audio.sentence.open');
+  expect(findNative(root, 'sampleAudio.generate')).toHaveLength(0);
+  await click(root, 'sampleAudio.playPause');
+  expect(mockPlayer.playing).toBe(true);
   expect(mockRequest).toHaveBeenCalledTimes(1);
 });

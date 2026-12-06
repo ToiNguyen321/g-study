@@ -42,6 +42,8 @@ async function enter(root: ReactTestInstance, id: string, text: string) {
 
 test('tô màu một từ bằng một thao tác và lưu đúng ngữ cảnh của bài', async () => {
   const root = await render(<App />);
+  const [skipIntro] = findNative(root, 'onboarding.skip');
+  if (skipIntro) await press(skipIntro);
   const library = findByRole(root, 'tab').find(
     tab => tab.props.accessibilityLabel === translate('library.title'),
   );
@@ -77,6 +79,8 @@ test('tô màu một từ bằng một thao tác và lưu đúng ngữ cảnh c�
 
 test('mở Reader từ preview, chọn từ thứ hai và giữ tiến độ khi quay lại', async () => {
   const root = await render(<App />);
+  const [skipIntro] = findNative(root, 'onboarding.skip');
+  if (skipIntro) await press(skipIntro);
   const library = findByRole(root, 'tab').find(
     tab => tab.props.accessibilityLabel === translate('library.title'),
   );
@@ -100,8 +104,15 @@ test('mở Reader từ preview, chọn từ thứ hai và giữ tiến độ khi
   const scrollToIndexSpy = jest.spyOn(FlatList.prototype, 'scrollToIndex');
   const scrollToOffsetSpy = jest.spyOn(FlatList.prototype, 'scrollToOffset');
   await press(findNative(root, 'reader.next')[0]);
+  const layout = (height: number) => ({
+    nativeEvent: { layout: { x: 0, y: 0, width: 360, height } },
+  });
   await act(async () => {
-    await new Promise<void>(resolve => setTimeout(() => resolve(), 25));
+    findNative(root, 'reader.sentenceRow.0')[0].props.onLayout(layout(80));
+    findNative(root, 'reader.sentenceRow.1')[0].props.onLayout(layout(160));
+    await new Promise<void>(resolve =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
   });
   expect(findNative(root, 'reader.progress')[0].props.children).toBe(
     `${translate('reader.sentence')} 2/2`,
@@ -110,11 +121,21 @@ test('mở Reader từ preview, chọn từ thứ hai và giữ tiến độ khi
     expect.objectContaining({ index: 1, animated: true, viewPosition: 0.12 }),
   );
   expect(scrollToIndexSpy).toHaveBeenCalledTimes(1);
+  await act(async () => {
+    // Repeated native layout notifications must not restart the finished scroll.
+    findNative(root, 'reader.sentenceRow.1')[0].props.onLayout(layout(160));
+    await new Promise<void>(resolve =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+  });
+  expect(scrollToIndexSpy).toHaveBeenCalledTimes(1);
   scrollToOffsetSpy.mockClear();
   await act(async () => setReducedMotion(true));
   await press(findNative(root, 'reader.previous')[0]);
   await act(async () => {
-    await new Promise<void>(resolve => setTimeout(() => resolve(), 25));
+    await new Promise<void>(resolve =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
   });
   expect(scrollToOffsetSpy).toHaveBeenCalledWith(
     expect.objectContaining({ offset: 0, animated: false }),
@@ -192,6 +213,8 @@ test('mở Reader từ preview, chọn từ thứ hai và giữ tiến độ khi
 
 test('chọn cụm, đổi cỡ chữ và cập nhật Reader khi sửa văn bản nguồn', async () => {
   const root = await render(<App />);
+  const [skipIntro] = findNative(root, 'onboarding.skip');
+  if (skipIntro) await press(skipIntro);
   const library = findByRole(root, 'tab').find(
     tab => tab.props.accessibilityLabel === translate('library.title'),
   );

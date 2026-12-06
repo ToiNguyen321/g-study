@@ -31,6 +31,10 @@ Navigation theo project profile: dùng navigator hiện có, không tự thêm t
 
 Screen layout: header cố định, scroll content, CTA footer nếu cần; footer nằm trên safe area và bàn phím; không lồng ScrollView/FlatList cùng chiều nếu gây mất virtualization. Danh sách lớn dùng list ảo hóa. Form dài scroll đến lỗi đầu tiên; giữ draft khi request fail, confirm khi thoát nếu dirty. Không tự điều hướng khi async callback thuộc màn hình hoặc đối tượng cũ. Back native và gesture tuân thủ dirty guard, ghi âm đang chạy phải xác nhận và dừng an toàn.
 
+Nút Lưu áp dụng cho toàn màn hình/form, gồm lưu nháp/nộp bài, nằm trong footer cố định ngoài vùng cuộn để luôn thao tác được. Footer thuộc cùng owner keyboard avoidance/safe area, không absolute đè nội dung; khi chuyển sang xác nhận bỏ thay đổi, hành động xác nhận cũng ở footer. Nút chỉ lưu một mục nhỏ trong danh sách, gợi ý hoặc nhóm cài đặt giữ gần mục đó để không nhầm phạm vi. Tái sử dụng layout/slot ổn định hiện có, không đổi validation hoặc mutation khi di chuyển nút. Với bottom sheet, chỉ một owner cuộn chính và giữ footer trong chiều cao sheet.
+
+Thanh cuộn chính của màn/form nằm sát mép ngoài của viewport trong safe area. Padding dành cho chữ và field đặt ở contentContainer bên trong vùng cuộn; không đặt padding ở wrapper ngoài làm scrollbar thụt vào nội dung. Footer có padding riêng để nút vẫn có lề. Scroll nội bộ của một field/card nhỏ giữ theo phạm vi của field/card đó.
+
 | State | UI chuẩn |
 |---|---|
 | initial loading | Skeleton layout hoặc spinner có label; không màn hình trắng |

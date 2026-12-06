@@ -1,0 +1,86 @@
+{
+  "source": "GStudy project-authored QA passages; no user data",
+  "sampling": "first 50 word tokens in each of 20 passages; exact forms, no stemming",
+  "passages": [
+    {
+      "id": "morning",
+      "text": "Every morning I open the window and look at the quiet street. I drink a glass of water before breakfast. My family sits at the table and talks about the day. After a simple meal, I put a book in my bag and walk to the bus stop near our house. The fresh air helps me wake up."
+    },
+    {
+      "id": "library",
+      "text": "The town library is a calm place to read and study. A large window gives the room plenty of light. You can borrow a book for two weeks or sit at a desk to take notes. The person at the front desk can help you find a story, a history book, or information about a new subject."
+    },
+    {
+      "id": "market",
+      "text": "At the market I buy fresh fruit, bread, and rice for dinner. I compare the price of an apple with the price of an orange. A friendly worker shows me where to find milk and tea. I pay for the food, check my change, and carry the bag home. Planning a meal can help a family save money."
+    },
+    {
+      "id": "study",
+      "text": "Learning a language takes time and regular practice. I read a short article, choose a useful word, and write an example in a notebook. Then I listen to the sentence and say it again. I review my notes the next day. A small goal is easier to follow than a large plan that leaves no room for rest."
+    },
+    {
+      "id": "weather",
+      "text": "Today the sky is clear and the air feels warm. There may be rain later in the afternoon, so I take a coat when I leave home. The weather can change quickly near the sea. Before a long walk, it is a good idea to check the forecast and carry enough water. A little preparation makes the trip comfortable."
+    },
+    {
+      "id": "park",
+      "text": "A public park gives people space to rest and play. There is a path beside the river and a garden full of flowers. A child can ride a bicycle while an adult watches from a bench. Some people run in the morning. Others enjoy a slow walk after work. Everyone should keep the grass and the water clean."
+    },
+    {
+      "id": "work",
+      "text": "At work our team meets to discuss a project. Each person has a clear task and a date to finish it. We ask questions when a plan is difficult to understand. A short message can prevent a mistake, but a careful conversation is sometimes better. We take a break at noon and check our progress before the office closes."
+    },
+    {
+      "id": "health",
+      "text": "Good health depends on many simple habits. Regular sleep, fresh food, and gentle exercise can support the body. When I feel tired, I stop for a short rest instead of working all night. If a problem continues, I ask a doctor for advice. A medical appointment is also a chance to ask questions and understand the next step."
+    },
+    {
+      "id": "travel",
+      "text": "Before a trip I check the train time and put my ticket in a safe pocket. I carry a small bag with a coat, a map, and a bottle of water. At the station I look for the correct platform. If I need help, I ask a member of staff. Arriving early leaves time to find my seat."
+    },
+    {
+      "id": "cooking",
+      "text": "Cooking at home can be simple and enjoyable. First I wash the vegetables and cut them into small pieces. I heat a little oil in a pan and add the food carefully. While dinner cooks, I set the table and clean the kitchen. I taste the soup before adding salt. After the meal, everyone helps wash the plates."
+    },
+    {
+      "id": "friendship",
+      "text": "A good friend listens with care and respects your time. We do not need to agree about every subject to enjoy a conversation. When a friend has a difficult day, I offer help or simply sit nearby. Sharing a meal or taking a walk together can be enough. Trust grows through small actions and honest words over a long time."
+    },
+    {
+      "id": "music",
+      "text": "Music is an important part of my daily life. I often listen to a quiet song while I clean my room. At the weekend a local group plays in the town square. The sound of a guitar can bring people together. You do not need an expensive instrument to begin learning. Patient practice can turn a simple tune into something special."
+    },
+    {
+      "id": "technology",
+      "text": "A phone can help us read, learn, and stay in touch. Some useful tools work even without an internet connection. I download what I need before a journey and keep a copy of important information. I also check the settings to protect my privacy. Technology should make a task easier and give people clear control over their own data."
+    },
+    {
+      "id": "nature",
+      "text": "A forest is home to many kinds of plants and animals. A tree provides shade, food, and a place for a bird to build a nest. When we visit a natural area, we follow the marked path and take our rubbish away. Quiet observation helps us notice small details. Protecting nature begins with respect for the place around us."
+    },
+    {
+      "id": "school",
+      "text": "At school a teacher explains a new idea and gives the class a chance to practise. A student may understand more clearly after asking a question or drawing a picture. Group work allows people to share different views. Making a mistake is a normal part of learning. Careful feedback can show what to try next without making someone feel afraid."
+    },
+    {
+      "id": "money",
+      "text": "A personal budget is a plan for how to use money. I write down what I earn and what I spend on food, travel, and rent. I save a small amount when I can. Before buying something expensive, I compare its value with what I actually need. Keeping a record helps me make a thoughtful decision and prepare for unexpected costs."
+    },
+    {
+      "id": "reading",
+      "text": "When I read a story, I try to understand the main idea before checking every word. The title and the first paragraph often give useful clues. I mark a sentence that interests me and return to it later. Reading slowly can reveal the way an author uses language. A familiar subject can make a difficult text easier to follow."
+    },
+    {
+      "id": "community",
+      "text": "People in a community can help one another in practical ways. A neighbour may share a tool or offer to carry a heavy bag. A local meeting gives everyone a chance to discuss a problem and suggest a solution. Listening to different opinions takes patience. Working together can make a street safer and create a stronger sense of belonging."
+    },
+    {
+      "id": "time",
+      "text": "Time feels different when we are busy or waiting for news. I use a calendar to remember an appointment and leave space between important tasks. A clear plan helps me focus, but it should also allow for a change. When the day ends, I think about what went well. Rest is part of making good use of time."
+    },
+    {
+      "id": "hobbies",
+      "text": "A hobby gives us a chance to enjoy something outside work or school. Some people draw, grow a garden, or take pictures. Others play a sport or collect interesting objects. I like walking and reading about places I have never seen. Trying a new activity can be difficult at first, but curiosity and regular practice make it more rewarding."
+    }
+  ]
+}

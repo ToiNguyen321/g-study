@@ -24,6 +24,8 @@ export type MaterialAudioProgress = {
   preparing: boolean;
   positionMs?: number;
   durationMs?: number;
+  /** Optional foreground sentence projection inside an unchanged Gemini paragraph WAV. */
+  playbackSegmentId?: string;
 };
 
 export type MaterialAudioPosition = { index: number; positionMs: number };

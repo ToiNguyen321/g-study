@@ -2,32 +2,39 @@ import { StyleSheet } from 'react-native-unistyles';
 
 export const styles = StyleSheet.create(
   ({ colors, dimensions, borderWidths, radius, spacing }) => ({
-    option: {
+    divider: {
+      height: borderWidths.default,
+      backgroundColor: colors.border.default,
+    },
+    appearanceOptions: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: spacing.sm,
+    },
+    option: {
+      flexGrow: 1,
+      flexShrink: 1,
+      flexBasis: 0,
+      justifyContent: 'center',
       alignItems: 'center',
-      gap: spacing.md,
+      gap: spacing.sm,
+      borderWidth: borderWidths.default,
+      borderColor: colors.border.default,
+      backgroundColor: colors.bg.surfaceMuted,
       minHeight: dimensions.minTouchTarget,
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.sm,
+      paddingHorizontal: spacing.sm,
+      paddingVertical: spacing.lg,
       borderRadius: radius.md,
     },
-    selected: { backgroundColor: colors.action.selected },
-    pressed: { backgroundColor: colors.bg.surfaceMuted },
-    indicator: {
-      alignItems: 'center',
-      justifyContent: 'center',
-      width: dimensions.smallIconSize,
-      height: dimensions.smallIconSize,
-      borderRadius: radius.pill,
-      borderColor: colors.border.control,
-      borderWidth: borderWidths.default,
+    selected: {
+      backgroundColor: colors.action.selected,
+      borderColor: colors.action.primary,
     },
-    selectedIndicator: { borderColor: colors.action.onSelected },
-    indicatorDot: {
-      width: spacing.sm,
-      height: spacing.sm,
-      borderRadius: radius.pill,
-      backgroundColor: colors.action.onSelected,
+    pressed: { backgroundColor: colors.bg.surfaceMuted },
+    checkmark: {
+      position: 'absolute',
+      top: spacing.xs,
+      right: spacing.xs,
     },
     chips: {
       flexDirection: 'row',

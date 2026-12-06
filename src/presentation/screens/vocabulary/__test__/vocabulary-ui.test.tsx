@@ -23,6 +23,8 @@ afterAll(() => mockConnection.close());
 describe('[Vocabulary] Screen layout and filters', () => {
   it('supports empty add CTA, search clear, card navigation, and Mistakes header shortcut', async () => {
     const root = await render(<App />);
+    const onboardingSkip = findNative(root, 'onboarding.skip')[0];
+    if (onboardingSkip) await press(onboardingSkip);
     const enter = async (testID: string, value: string) => {
       const input = root
         .findAllByType(TextInput)
@@ -59,12 +61,15 @@ describe('[Vocabulary] Screen layout and filters', () => {
     expect(findNative(root, 'vocabulary.detail')).toHaveLength(1);
     await press(findNative(root, 'vocabulary.detail.header.back')[0]);
 
+    await press(findNative(root, 'vocabulary.actions')[0]);
     await press(findNative(root, 'vocabulary.mistakes')[0]);
     expect(findNative(root, 'mistakes.screen.root')).toHaveLength(1);
   });
 
   it('closes cleanly without discard confirmation unless values actually changed', async () => {
     const root = await render(<App />);
+    const onboardingSkip = findNative(root, 'onboarding.skip')[0];
+    if (onboardingSkip) await press(onboardingSkip);
     const enter = async (testID: string, value: string) => {
       const input = root
         .findAllByType(TextInput)
@@ -90,15 +95,23 @@ describe('[Vocabulary] Screen layout and filters', () => {
 
     // Non-empty unsaved changes do prompt on close.
     await press(findNative(root, 'vocabulary.add')[0]);
+    const content = findNative(root, 'vocabulary.editor.content')[0];
+    const footer = findNative(root, 'vocabulary.editor.footer')[0];
+    expect(findNative(content, 'vocabulary.editor.save')).toHaveLength(0);
+    expect(findNative(footer, 'vocabulary.editor.save')).toHaveLength(1);
     await enter('vocabulary.editor.term', 'unsaved');
     await press(findNative(root, 'app.modal.dismiss')[0]);
     expect(findNative(root, 'vocabulary.editor.discard')).toHaveLength(1);
+    expect(findNative(content, 'vocabulary.editor.discard')).toHaveLength(0);
+    expect(findNative(footer, 'vocabulary.editor.discard')).toHaveLength(1);
     await press(findNative(root, 'vocabulary.editor.discard')[0]);
     expect(findNative(root, 'vocabulary.editor')).toHaveLength(0);
   });
 
   it('saves phonetic, part of speech, and expanded base form when creating a word', async () => {
     const root = await render(<App />);
+    const onboardingSkip = findNative(root, 'onboarding.skip')[0];
+    if (onboardingSkip) await press(onboardingSkip);
     const enter = async (testID: string, value: string) => {
       const input = root
         .findAllByType(TextInput)

@@ -11,6 +11,7 @@ PODS:
     - ReactNativeDependencies
   - glog (0.3.5):
     - ReactNativeDependencies
+  - GStudyAlignment (1.0.0)
   - hermes-engine (260318099.0.5):
     - hermes-engine/Pre-built (= 260318099.0.5)
   - hermes-engine/Pre-built (260318099.0.5)
@@ -2241,6 +2242,7 @@ DEPENDENCIES:
   - FBLazyVector (from `build/rncore-facades/FBLazyVector`)
   - fmt (from `build/rndeps-facades/fmt`)
   - glog (from `build/rndeps-facades/glog`)
+  - GStudyAlignment (from `../vendor/audio-alignment`)
   - hermes-engine (from `../node_modules/react-native/sdks/hermes-engine/hermes-engine.podspec`)
   - NitroModules (from `../node_modules/react-native-nitro-modules`)
   - onnxruntime-c (from `podspecs/onnxruntime-c.podspec`)
@@ -2348,6 +2350,8 @@ EXTERNAL SOURCES:
     :path: build/rndeps-facades/fmt
   glog:
     :path: build/rndeps-facades/glog
+  GStudyAlignment:
+    :path: "../vendor/audio-alignment"
   hermes-engine:
     :podspec: "../node_modules/react-native/sdks/hermes-engine/hermes-engine.podspec"
     :tag: hermes-v260318099.0.5
@@ -2541,6 +2545,7 @@ SPEC CHECKSUMS:
   FBLazyVector: 07cb4c5b92110c132f2bb73b908e87f35cbe0a19
   fmt: ba0886e864ebb21d14c98b2e12e164b8002f5b93
   glog: 3cf7cb46f743c4bc758ae3e6d9c15bd1b4cfd6d4
+  GStudyAlignment: 3f3346c19a4d07860aea06ddbefcc7845949bc4c
   hermes-engine: 79484fc4e58f328d01b9339ef899ca633d3702ee
   NitroModules: f1a11047ebbb0202a7d0033d6e99ad0527d34b00
   onnxruntime-c: 629a1fb02e350c2f33e8be4e9ae7f2df07ae35f2
@@ -2634,6 +2639,6 @@ SPEC CHECKSUMS:
   Unistyles: 374d7a0941fcce60905e7c7e3a1a7642c622b85a
   Yoga: d1c536142c5ff8ec8cd856ab2a7c227a1d875c8e
 
-PODFILE CHECKSUM: 9caf24f55cbcf877dd8b7f9fd45afefa6f854282
+PODFILE CHECKSUM: bcb7d5197e18abd97fde3e0de46b2c8991231ff1
 
 COCOAPODS: 1.16.2

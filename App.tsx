@@ -1,7 +1,7 @@
 import { useNavigationContainerRef } from '@react-navigation/native';
 import { applyThemeMode } from '@/styles/unistyles';
 
-import { useLayoutEffect, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
 import { StatusBar } from 'react-native';
 import {
@@ -19,8 +19,10 @@ import { useThemePreference } from '@/app/use-theme-preference';
 import { localApp } from '@/di/local-app';
 import { OverlayProvider } from '@/presentation/components/overlay-host';
 import { AppNavigation } from '@/presentation/navigation/app-navigation';
+import { OnboardingScreen } from '@/presentation/screens/onboarding';
 import { useStudyDeepLinkAndWidgets } from '@/presentation/navigation/use-study-deep-link';
 import { ThemePreferenceProvider } from '@/styles/theme-provider';
+import { UnsupportedProfileScreen } from '@/presentation/screens/unsupported-profile';
 
 function ThemedStatusBar() {
   const { rt } = useUnistyles();
@@ -33,8 +35,10 @@ function ThemedStatusBar() {
 
 function ThemedNavigation() {
   const { rt } = useUnistyles();
+  const { settings } = useLocalWorkspace();
   const navigationRef = useNavigationContainerRef();
   const [navReady, setNavReady] = useState(false);
+  const consumed = useRef(false);
   useStudyDeepLinkAndWidgets(navigationRef, navReady);
   return (
     <AppNavigation
@@ -42,7 +46,23 @@ function ThemedNavigation() {
         navigationRef as unknown as ComponentProps<typeof AppNavigation>['ref']
       }
       theme={navigationThemes[rt.themeName ?? 'light']}
-      onReady={() => setNavReady(true)}
+      onReady={() => {
+        setNavReady(true);
+        if (!consumed.current && settings.onboardingMaterialId) {
+          consumed.current = true;
+          localApp.consumeOnboardingTarget(settings).then(result => {
+            if (
+              result.kind === 'right' &&
+              result.value &&
+              navigationRef.isReady()
+            )
+              navigationRef.navigate('Reader', {
+                materialId: result.value,
+                sampleHint: true,
+              });
+          });
+        }
+      }}
     />
   );
 }
@@ -59,7 +79,7 @@ function StartupAppearance({ children }: { children: ReactNode }) {
 }
 
 function ReadyApp() {
-  const { settings } = useLocalWorkspace();
+  const { settings, languageProfile } = useLocalWorkspace();
   const preference = useThemePreference(settings.themeMode, mode =>
     localApp.setThemeMode(settings, mode),
   );
@@ -78,7 +98,14 @@ function ReadyApp() {
     <ThemePreferenceProvider preference={preference}>
       <ThemedStatusBar />
       <OverlayProvider>
-        <ThemedNavigation />
+        {languageProfile.targetLanguage !== 'en' ||
+        languageProfile.explanationLanguage !== 'vi' ? (
+          <UnsupportedProfileScreen />
+        ) : settings.onboardingCompleted ? (
+          <ThemedNavigation />
+        ) : (
+          <OnboardingScreen />
+        )}
       </OverlayProvider>
     </ThemePreferenceProvider>
   );
@@ -89,6 +116,7 @@ function App() {
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <LocalWorkspaceProvider
         initialize={localApp.initialize}
+        recoverInvalidWorkspace={localApp.recoverInvalidWorkspace}
         renderFallback={content => (
           <StartupAppearance>{content}</StartupAppearance>
         )}

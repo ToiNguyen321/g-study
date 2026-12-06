@@ -5,21 +5,36 @@ import { Icon } from '@/presentation/components/icon';
 import { Input } from '@/presentation/components/input';
 import { Text } from '@/presentation/components/text';
 
-import { useGeminiSettingsViewModel } from './hook';
+import type { TranslationKey } from '@/locales/i18n';
 
-export function GeminiSettings() {
-  const {
-    busy,
-    configured,
-    error,
-    key,
-    run,
-    setKey,
-    showKey,
-    toggleShowKey,
-    translation,
-  } = useGeminiSettingsViewModel();
-
+/** Credential fields and explicit connection actions. Secret IO belongs to the screen ViewModel. */
+export function ConnectionSettings({
+  busy,
+  testing,
+  removing,
+  configured,
+  error,
+  keyInput,
+  onTest,
+  onRemove,
+  setKey,
+  showKey,
+  toggleShowKey,
+  translation,
+}: {
+  busy: boolean;
+  testing: boolean;
+  removing: boolean;
+  configured?: boolean;
+  error?: TranslationKey;
+  keyInput: string;
+  onTest: () => void;
+  onRemove: () => void;
+  setKey: (key: string) => void;
+  showKey: boolean;
+  toggleShowKey: () => void;
+  translation?: string;
+}) {
   return (
     <Card>
       <Block gap="md">
@@ -48,7 +63,7 @@ export function GeminiSettings() {
                 configured ? 'settings.gemini.newKey' : 'settings.gemini.key'
               }
               testID="settings.gemini.key"
-              value={key}
+              value={keyInput}
               onChangeText={setKey}
               secureTextEntry={!showKey}
               autoCapitalize="none"
@@ -56,7 +71,7 @@ export function GeminiSettings() {
               autoComplete="off"
               textContentType="none"
               maxLength={512}
-              disabled={busy !== undefined}
+              disabled={busy}
             />
             <Button
               t18n={
@@ -65,25 +80,18 @@ export function GeminiSettings() {
               variant="ghost"
               icon={<Icon name="eye" size="sm" tone="action" />}
               onPress={toggleShowKey}
-              disabled={busy !== undefined}
+              disabled={busy}
               testID="settings.gemini.toggleKey"
-            />
-            <Button
-              t18n="settings.gemini.save"
-              onPress={() => run('save')}
-              testID="settings.gemini.save"
-              disabled={busy !== undefined || key.trim().length === 0}
-              loading={busy === 'save'}
             />
             {configured && (
               <>
                 <Button
                   t18n="settings.gemini.test"
-                  onPress={() => run('test')}
+                  onPress={onTest}
                   testID="settings.gemini.test"
                   variant="outline"
-                  disabled={busy !== undefined}
-                  loading={busy === 'test'}
+                  disabled={busy}
+                  loading={testing}
                 />
                 {translation !== undefined && (
                   <Block gap="xs">
@@ -93,11 +101,11 @@ export function GeminiSettings() {
                 )}
                 <Button
                   t18n="settings.gemini.remove"
-                  onPress={() => run('remove')}
+                  onPress={onRemove}
                   testID="settings.gemini.remove"
                   variant="destructive"
-                  disabled={busy !== undefined}
-                  loading={busy === 'remove'}
+                  disabled={busy}
+                  loading={removing}
                 />
               </>
             )}

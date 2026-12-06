@@ -1,3 +1,4 @@
+import { FormLayout } from '@/presentation/components/form-layout';
 import { translationTextLimit } from '@/domain/entities/translation/translation';
 import { Block } from '@/presentation/components/block';
 import { Button } from '@/presentation/components/button';
@@ -21,98 +22,112 @@ export function TranslationEditor({
   const model = useTranslationEditor(input, dismiss, registerClose);
   const locked = model.discard || model.saving || model.ai.loading;
   return (
-    <Block gap="md" testID="translation.editor.root">
-      <Block gap="xs">
-        <Text t18n="translation.original" variant="label" />
-        <Text>{input.source}</Text>
-      </Block>
-      <Input
-        labelKey="translation.editor.title"
-        testID="translation.editor.input"
-        value={model.text}
-        onChangeText={model.change}
-        multiline
-        maxLength={translationTextLimit}
-        disabled={locked}
-        errorKey={model.error ? translationErrorKey(model.error) : undefined}
-      />
-      {model.discard ? (
-        <Card>
+    <FormLayout
+      testID="translation.editor.root"
+      footer={
+        model.discard ? (
+          <Card>
+            <Block gap="sm">
+              <Text t18n="translation.discard" accessibilityRole="alert" />
+              <Button
+                variant="destructive"
+                t18n="library.editor.discard"
+                onPress={dismiss}
+                testID="translation.editor.discard"
+              />
+              <Button
+                variant="ghost"
+                t18n="common.continueEditing"
+                onPress={() => model.setDiscard(false)}
+              />
+            </Block>
+          </Card>
+        ) : (
           <Block gap="sm">
-            <Text t18n="translation.discard" accessibilityRole="alert" />
             <Button
-              variant="destructive"
-              t18n="library.editor.discard"
-              onPress={dismiss}
-              testID="translation.editor.discard"
+              t18n="common.save"
+              onPress={model.save}
+              loading={model.saving}
+              disabled={model.ai.loading}
+              testID="translation.editor.save"
             />
-            <Button
-              variant="ghost"
-              t18n="common.continueEditing"
-              onPress={() => model.setDiscard(false)}
-            />
+            {model.suggestion && (
+              <Button
+                t18n="translation.applyAndSave"
+                variant="outline"
+                onPress={model.applyAndSave}
+                loading={model.saving}
+                disabled={model.ai.loading}
+                testID="translation.editor.applyAndSave"
+              />
+            )}
           </Block>
-        </Card>
-      ) : (
-        <>
-          <Text
-            t18n="studyAi.sendSentence"
-            variant="bodySmall"
-            tone="secondary"
-          />
-          <Button
-            variant="outline"
-            t18n="translation.suggest"
-            onPress={model.suggest}
-            disabled={model.saving}
-            loading={model.ai.loading}
-            testID="translation.editor.suggest"
-          />
-          {model.ai.error && (
+        )
+      }
+    >
+      <Block gap="md">
+        <Block gap="xs">
+          <Text t18n="translation.original" variant="label" />
+          <Text>{input.source}</Text>
+        </Block>
+        <Input
+          labelKey="translation.editor.title"
+          testID="translation.editor.input"
+          value={model.text}
+          onChangeText={model.change}
+          multiline
+          maxLength={translationTextLimit}
+          disabled={locked}
+          errorKey={model.error ? translationErrorKey(model.error) : undefined}
+        />
+        {!model.discard && (
+          <>
             <Text
-              t18n={studyAiErrorKey(model.ai.error)}
-              tone="error"
-              accessibilityRole="alert"
+              t18n="studyAi.sendSentence"
+              variant="bodySmall"
+              tone="secondary"
             />
-          )}
-          {model.suggestion && (
-            <Card>
-              <Block gap="sm">
-                <Text t18n="studyAi.suggestion" variant="label" />
-                <Text testID="translation.editor.preview">
-                  {model.suggestion.output.translatedText}
-                </Text>
-                <Button
-                  t18n="translation.applyAndSave"
-                  onPress={model.applyAndSave}
-                  loading={model.saving}
-                  disabled={model.ai.loading}
-                  testID="translation.editor.applyAndSave"
-                />
-                <Button
-                  t18n="studyAi.apply"
-                  variant="outline"
-                  onPress={model.apply}
-                  disabled={model.saving}
-                  testID="translation.editor.apply"
-                />
-                <Button
-                  t18n="common.dismiss"
-                  variant="ghost"
-                  onPress={model.dismissSuggestion}
-                />
-              </Block>
-            </Card>
-          )}
-          <Button
-            t18n="common.save"
-            onPress={model.save}
-            loading={model.saving}
-            disabled={model.ai.loading}
-            testID="translation.editor.save"
-          />
-        </>
-      )}
-    </Block>
+            <Button
+              variant="outline"
+              t18n="translation.suggest"
+              onPress={model.suggest}
+              disabled={model.saving}
+              loading={model.ai.loading}
+              testID="translation.editor.suggest"
+            />
+            {model.ai.error && (
+              <Text
+                t18n={studyAiErrorKey(model.ai.error)}
+                tone="error"
+                accessibilityRole="alert"
+              />
+            )}
+            {model.suggestion && (
+              <Card>
+                <Block gap="sm">
+                  <Text t18n="studyAi.suggestion" variant="label" />
+                  <Text testID="translation.editor.preview">
+                    {model.suggestion.output.translatedText}
+                  </Text>
+
+                  <Button
+                    t18n="studyAi.apply"
+                    variant="outline"
+                    onPress={model.apply}
+                    disabled={model.saving}
+                    testID="translation.editor.apply"
+                  />
+                  <Button
+                    t18n="common.dismiss"
+                    variant="ghost"
+                    onPress={model.dismissSuggestion}
+                  />
+                </Block>
+              </Card>
+            )}
+          </>
+        )}
+      </Block>
+    </FormLayout>
   );
 }

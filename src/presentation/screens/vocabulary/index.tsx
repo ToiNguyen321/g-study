@@ -1,25 +1,21 @@
 import { FlatList, View } from 'react-native';
 
-import { vocabularyStatuses } from '@/domain/entities/vocabulary/vocabulary';
 import { translate } from '@/locales/i18n';
 import { Block } from '@/presentation/components/block';
 import { Button } from '@/presentation/components/button';
 import { EmptyState } from '@/presentation/components/empty-state';
 import { ErrorState } from '@/presentation/components/error-state';
 import { Header } from '@/presentation/components/header';
-import { Icon } from '@/presentation/components/icon';
 import { IconButton } from '@/presentation/components/icon-button';
 import { Loading } from '@/presentation/components/loading';
 import { useOverlays } from '@/presentation/components/overlay-host/hook';
 import { ScreenWrapper } from '@/presentation/components/screen-wrapper';
 import { styles as screenStyles } from '@/presentation/components/screen-wrapper/styles';
-import {
-  vocabularyErrorKey,
-  vocabularyStatusLabels,
-} from '@/presentation/components/vocabulary-editor/labels';
+import { vocabularyErrorKey } from '@/presentation/components/vocabulary-editor/labels';
 
 import { VocabularyCard } from './components/vocabulary-card';
 import { VocabularyFilters } from './components/vocabulary-filters';
+import { VocabularyFilterOptions } from './components/filter-options';
 import { VocabularyStudyBar } from './components/vocabulary-study-bar';
 import { useVocabularyViewModel } from './hook';
 import { styles } from './styles';
@@ -41,68 +37,76 @@ export function VocabularyScreen() {
     : undefined;
   const studyCounts = selectedMaterial ?? model.decks.all;
 
-  function showStatuses() {
+  function showActions() {
     showPopup(
       ({ dismiss }) => (
         <Block gap="sm">
           <Button
-            t18n="vocabulary.allStatuses"
-            selected={model.status === undefined}
-            variant={model.status === undefined ? 'secondary' : 'outline'}
+            t18n="import.title"
+            variant="outline"
+            testID="vocabulary.import"
             onPress={() => {
-              model.setStatus(undefined);
               dismiss();
+              model.openImport();
             }}
           />
-          {vocabularyStatuses.map(status => (
-            <Button
-              key={status}
-              t18n={vocabularyStatusLabels[status]}
-              selected={model.status === status}
-              variant={model.status === status ? 'secondary' : 'outline'}
-              onPress={() => {
-                model.setStatus(status);
-                dismiss();
-              }}
-              testID={`vocabulary.filter.${status}`}
-            />
-          ))}
+          <Button
+            t18n="deck.title"
+            variant="outline"
+            testID="vocabulary.decks"
+            onPress={() => {
+              dismiss();
+              model.openDecks();
+            }}
+          />
+          <Button
+            t18n="dictionary.title"
+            variant="outline"
+            testID="vocabulary.dictionary.open"
+            onPress={() => {
+              dismiss();
+              model.openDictionary();
+            }}
+          />
+          <Button
+            t18n="mistakes.title"
+            variant="outline"
+            testID="vocabulary.mistakes"
+            onPress={() => {
+              dismiss();
+              model.openMistakes();
+            }}
+          />
         </Block>
       ),
-      { titleKey: 'vocabulary.allStatuses', scroll: true },
+      { titleKey: 'vocabulary.actions' },
     );
   }
 
-  function showMaterials() {
+  function showFilters() {
     showPopup(
       ({ dismiss }) => (
-        <Block gap="sm">
-          <Button
-            t18n="vocabulary.allMaterials"
-            selected={!model.materialId}
-            variant={!model.materialId ? 'secondary' : 'outline'}
-            onPress={() => {
-              model.setMaterialId(undefined);
-              dismiss();
-            }}
-          />
-          {model.materials.map(material => (
-            <Button
-              key={material.id}
-              text={`${material.title} (${material.totalCount})`}
-              selected={model.materialId === material.id}
-              variant={
-                model.materialId === material.id ? 'secondary' : 'outline'
-              }
-              onPress={() => {
-                model.setMaterialId(material.id);
-                dismiss();
-              }}
-            />
-          ))}
-        </Block>
+        <VocabularyFilterOptions
+          initial={{
+            archived: model.archived,
+            status: model.status,
+            materialId: model.materialId,
+          }}
+          materials={model.materials}
+          onApply={value => {
+            model.setArchived(value.archived);
+            model.setStatus(value.status);
+            model.setMaterialId(value.materialId);
+            dismiss();
+          }}
+          onClear={() => {
+            model.clearFilters();
+            model.setArchived(false);
+            dismiss();
+          }}
+        />
       ),
-      { titleKey: 'vocabulary.byMaterial', scroll: true },
+      { titleKey: 'vocabulary.filters' },
     );
   }
 
@@ -114,18 +118,16 @@ export function VocabularyScreen() {
         rightAction={
           <View style={styles.headerActions}>
             <IconButton
-              icon="mistakes"
-              labelKey="mistakes.title"
-              onPress={model.openMistakes}
-              testID="vocabulary.mistakes"
-            />
-            <Button
-              iconOnly
-              t18n="vocabulary.add"
-              variant="primary"
-              icon={<Icon name="add" size="sm" tone="onPrimary" />}
+              icon="add"
+              labelKey="vocabulary.add"
               onPress={model.add}
               testID="vocabulary.add"
+            />
+            <IconButton
+              icon="more"
+              labelKey="vocabulary.actions"
+              onPress={showActions}
+              testID="vocabulary.actions"
             />
           </View>
         }
@@ -140,12 +142,12 @@ export function VocabularyScreen() {
           <VocabularyFilters
             query={model.query}
             onQueryChange={model.setQuery}
-            archived={model.archived}
-            onArchivedChange={model.setArchived}
-            selectedMaterialTitle={selectedMaterialTitle}
-            status={model.status}
-            onOpenMaterials={showMaterials}
-            onOpenStatuses={showStatuses}
+            filtered={
+              model.archived ||
+              model.status !== undefined ||
+              model.materialId !== undefined
+            }
+            onOpenFilters={showFilters}
           />
           {result === null ? (
             <View style={styles.statusSection}>

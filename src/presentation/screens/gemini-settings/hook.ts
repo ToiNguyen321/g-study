@@ -1,7 +1,18 @@
-import { useFocusEffect } from '@react-navigation/native';
-import { useCallback, useRef, useState } from 'react';
+import {
+  useFocusEffect,
+  useNavigation,
+  usePreventRemove,
+} from '@react-navigation/native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert } from 'react-native';
 
-import { useLocalWorkspace } from '@/app/local-workspace-provider';
+import {
+  useLocalWorkspace,
+  useLocalWorkspaceActions,
+} from '@/app/local-workspace-provider';
+import { localApp } from '@/di/local-app';
+import { sampleAudioDefaultVoice } from '@/domain/entities/audio/sample-audio';
+import { translate } from '@/locales/i18n';
 import { geminiSample, personalGemini } from '@/di/personal-gemini';
 import type { AiFailureCode } from '@/domain/entities/ai/ai';
 import type { TranslationKey } from '@/locales/i18n';
@@ -18,8 +29,17 @@ const errors: Partial<Record<AiFailureCode, TranslationKey>> = {
 
 type Operation = 'save' | 'test' | 'remove';
 
+/** Owns Gemini key operations and a voice draft; voice-only saves stay local.
+ * Secure-storage and profile writes are separate: if voice save fails after key
+ * succeeds, retain that success and leave the voice draft available for retry.
+ */
 export function useGeminiSettingsViewModel() {
-  const { profile } = useLocalWorkspace();
+  const navigation = useNavigation();
+  const { profile, languageProfile } = useLocalWorkspace();
+  const { updateLanguageProfile } = useLocalWorkspaceActions();
+  const savedVoice = languageProfile.preferredVoice ?? sampleAudioDefaultVoice;
+  const [voice, setVoiceState] = useState(savedVoice);
+  const [saved, setSaved] = useState(false);
   const [key, setKeyState] = useState('');
   const [showKey, setShowKey] = useState(false);
   const [configured, setConfigured] = useState<boolean>();
@@ -29,6 +49,30 @@ export function useGeminiSettingsViewModel() {
   const running = useRef<
     { controller: AbortController; done: Promise<void> } | undefined
   >(undefined);
+  const voiceChanged = voice !== savedVoice;
+  useEffect(() => {
+    setVoiceState(savedVoice);
+  }, [savedVoice]);
+  usePreventRemove(
+    key.length > 0 || voiceChanged || busy !== undefined,
+    ({ data }) => {
+      Alert.alert(
+        translate('settings.gemini.discardTitle'),
+        translate('settings.gemini.discardDescription'),
+        [
+          { text: translate('common.continueEditing'), style: 'cancel' },
+          {
+            text: translate('library.editor.discard'),
+            style: 'destructive',
+            onPress: () => {
+              running.current?.controller.abort();
+              navigation.dispatch(data.action);
+            },
+          },
+        ],
+      );
+    },
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -63,6 +107,7 @@ export function useGeminiSettingsViewModel() {
         focused = false;
         running.current?.controller.abort();
         setKeyState('');
+        setShowKey(false);
       };
     }, []),
   );
@@ -76,6 +121,7 @@ export function useGeminiSettingsViewModel() {
     setBusy(operation);
     setError(undefined);
     setTranslation(undefined);
+    setSaved(false);
 
     async function execute() {
       if (operation === 'test') {
@@ -100,21 +146,36 @@ export function useGeminiSettingsViewModel() {
         }
         return;
       }
-      const result =
-        operation === 'save'
-          ? await personalGemini.save(key, signal)
-          : await personalGemini.remove();
-      if (signal.aborted) {
-        return;
-      }
-      if (result.kind === 'left') {
-        setError(
-          errors[result.error.code] ?? 'settings.gemini.error.unavailable',
-        );
-      } else {
+      if (operation === 'remove' || key.trim()) {
+        const result =
+          operation === 'save'
+            ? await personalGemini.save(key, signal)
+            : await personalGemini.remove();
+        if (signal.aborted) return;
+        if (result.kind === 'left') {
+          setError(
+            errors[result.error.code] ?? 'settings.gemini.error.unavailable',
+          );
+          return;
+        }
         setKeyState('');
+        setShowKey(false);
         setConfigured(operation === 'save');
       }
+      if (operation === 'save' && voiceChanged && !signal.aborted) {
+        const result = await localApp.updateLearningPreferences(
+          { id: languageProfile.id, ownerId: languageProfile.ownerId },
+          { preferredVoice: voice },
+        );
+        // A committed profile change stays authoritative even if Back canceled the UI job.
+        if (result.kind === 'right') updateLanguageProfile(result.value);
+        if (signal.aborted) return;
+        if (result.kind === 'left') {
+          setError('settings.gemini.voiceSaveError');
+          return;
+        }
+      }
+      if (operation === 'save' && !signal.aborted) setSaved(true);
     }
 
     const done = execute()
@@ -135,6 +196,7 @@ export function useGeminiSettingsViewModel() {
   function setKey(next: string) {
     setKeyState(next);
     setError(undefined);
+    setSaved(false);
   }
 
   return {
@@ -147,5 +209,17 @@ export function useGeminiSettingsViewModel() {
     showKey,
     toggleShowKey: () => setShowKey(value => !value),
     translation,
+    voice,
+    setVoice(value: string) {
+      setVoiceState(value);
+      setSaved(false);
+      setError(undefined);
+    },
+    saved,
+    canSave:
+      configured !== undefined &&
+      busy === undefined &&
+      (key.trim().length > 0 || voiceChanged),
+    goBack: () => navigation.goBack(),
   };
 }

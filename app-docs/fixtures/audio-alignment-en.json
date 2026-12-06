@@ -1,0 +1,15 @@
+[
+  {
+    "id": "qa-sentence-1",
+    "text": "Every morning, I take a short walk before work."
+  },
+  {
+    "id": "qa-sentence-2",
+    "text": "It helps me clear my mind and feel ready for the day."
+  },
+  {
+    "id": "qa-sentence-3",
+    "text": "I try to notice one new thing along the way."
+  },
+  { "id": "qa-sentence-4", "text": "A small habit can make a big difference." }
+]

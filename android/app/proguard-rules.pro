@@ -8,3 +8,5 @@
 #   http://developer.android.com/guide/developing/tools/proguard.html
 
 # Add any project specific keep options here:
+# JNI looks up sherpa API classes by their stable names.
+-keep class com.k2fsa.sherpa.onnx.** { *; }

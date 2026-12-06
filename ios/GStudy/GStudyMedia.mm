@@ -1,4 +1,6 @@
 #include <cmath>
+#include <cstdio>
+#import <zlib.h>
 #import <AVFoundation/AVFoundation.h>
 #import <CommonCrypto/CommonDigest.h>
 #import <CoreMedia/CoreMedia.h>
@@ -8,6 +10,7 @@
 #import <ReactCodegen/GStudyGeminiSpec/GStudyGeminiSpec.h>
 #import <UIKit/UIKit.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+#import <GStudyAlignment/GStudyAudioAlignment.h>
 
 // The generated Swift header also declares SceneDelegate, so Clang needs its superclass first.
 #import <React-RCTAppDelegate/RCTDefaultReactNativeFactoryDelegate.h>
@@ -68,6 +71,138 @@ static NSString *AudioJSON(NSDictionary *object)
   return [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
 }
 
+// A release URL is pinned by the bundled descriptor. Redirects may change only
+// to GitHub's asset host; never carry cookies or authorization across hosts.
+static BOOL DictionaryHTTPSURL(NSURL *url) {
+  return url && [url.scheme.lowercaseString isEqualToString:@"https"] &&
+    !url.user.length && !url.password.length && !url.fragment.length &&
+    (!url.port || url.port.integerValue == 443);
+}
+static BOOL DictionaryReleaseURL(NSURL *url) {
+  if (!DictionaryHTTPSURL(url) || ![url.host.lowercaseString isEqualToString:@"github.com"] || url.query.length) return NO;
+  NSRegularExpression *pattern = [NSRegularExpression regularExpressionWithPattern:@"^/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/releases/download/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$" options:0 error:nil];
+  return [pattern numberOfMatchesInString:url.path options:0 range:NSMakeRange(0, url.path.length)] == 1;
+}
+
+// Reject truncated/concatenated/trailing streams and enforce the output cap
+// while inflating, before any bytes can be promoted into a live pack.
+static BOOL ExtractDictionaryGzip(NSString *source, NSString *destination, NSUInteger limit, BOOL (^canceled)(void)) {
+  FILE *input = fopen(source.fileSystemRepresentation, "rb");
+  if (!input) return NO;
+  FILE *output = fopen(destination.fileSystemRepresentation, "wbx");
+  if (!output) { fclose(input); return NO; }
+  z_stream stream = {};
+  BOOL initialized = inflateInit2(&stream, MAX_WBITS + 16) == Z_OK;
+  BOOL valid = NO;
+  unsigned char compressed[32768], plain[32768];
+  NSUInteger written = 0;
+  if (initialized) {
+    BOOL stopped = NO;
+    while (!stopped && !canceled()) {
+      size_t count = fread(compressed, 1, sizeof(compressed), input);
+      if (count == 0) break;
+      stream.next_in = compressed; stream.avail_in = (uInt)count;
+      do {
+        if (canceled()) { stopped = YES; break; }
+        stream.next_out = plain; stream.avail_out = sizeof(plain);
+        int result = inflate(&stream, Z_NO_FLUSH);
+        NSUInteger produced = sizeof(plain) - stream.avail_out;
+        if (produced > limit - written || fwrite(plain, 1, produced, output) != produced) { stopped = YES; break; }
+        written += produced;
+        if (result == Z_STREAM_END) {
+          valid = !stream.avail_in && fgetc(input) == EOF && !ferror(input) && written > 0;
+          stopped = YES; break;
+        }
+        if (result == Z_BUF_ERROR && !stream.avail_in) break;
+        if (result != Z_OK) { stopped = YES; break; }
+      } while (stream.avail_in || stream.avail_out == 0);
+    }
+    inflateEnd(&stream);
+  }
+  valid = valid && !canceled() && !ferror(input) && fflush(output) == 0;
+  if (fclose(output) != 0) valid = NO;
+  fclose(input);
+  if (!valid) [NSFileManager.defaultManager removeItemAtPath:destination error:nil];
+  return valid;
+}
+
+// Streams a pinned GitHub HTTPS response, validating every hop and actual byte count.
+@interface GStudyDictionaryDownload : NSObject <NSURLSessionDataDelegate>
+@property(nonatomic, readonly) BOOL running;
+@property(atomic, assign) BOOL extracting;
+@property(atomic, assign) BOOL canceled;
+- (void)extract:(NSString *)source destination:(NSString *)destination limit:(NSUInteger)limit resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject;
+- (void)start:(NSURL *)url destination:(NSString *)destination limit:(NSUInteger)limit resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject;
+- (void)cancel;
+@end
+
+@implementation GStudyDictionaryDownload {
+  NSURLSession *_session;
+  NSURLSessionDataTask *_task;
+  NSFileHandle *_file;
+  NSString *_path;
+  NSUInteger _limit;
+  NSUInteger _written;
+  BOOL _failed;
+  NSUInteger _redirects;
+  NSURL *_initialURL;
+  RCTPromiseResolveBlock _resolve;
+  RCTPromiseRejectBlock _reject;
+}
+- (BOOL)running { return _task != nil || self.extracting; }
+- (void)start:(NSURL *)url destination:(NSString *)destination limit:(NSUInteger)limit resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject {
+  _initialURL = url; _redirects = 0; self.canceled = NO;
+  _path = [destination copy]; _limit = limit; _written = 0; _failed = NO; _resolve = [resolve copy]; _reject = [reject copy];
+  [NSFileManager.defaultManager createFileAtPath:_path contents:nil attributes:nil];
+  _file = [NSFileHandle fileHandleForWritingAtPath:_path];
+  if (!_file) { _reject(@"storage", @"Dictionary staging unavailable", nil); _reject = nil; _resolve = nil; return; }
+  NSOperationQueue *queue = [NSOperationQueue new]; queue.maxConcurrentOperationCount = 1;
+  NSURLSessionConfiguration *configuration = NSURLSessionConfiguration.ephemeralSessionConfiguration;
+  configuration.timeoutIntervalForRequest = 30;
+  configuration.timeoutIntervalForResource = 180;
+  configuration.HTTPCookieStorage = nil; configuration.HTTPShouldSetCookies = NO; configuration.URLCredentialStorage = nil;
+  _session = [NSURLSession sessionWithConfiguration:configuration delegate:self delegateQueue:queue];
+  NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
+  [request setValue:@"identity" forHTTPHeaderField:@"Accept-Encoding"];
+  _task = [_session dataTaskWithRequest:request]; [_task resume];
+}
+- (void)extract:(NSString *)source destination:(NSString *)destination limit:(NSUInteger)limit resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject {
+  self.canceled = NO; self.extracting = YES;
+  NSOperationQueue *worker = [NSOperationQueue new]; worker.maxConcurrentOperationCount = 1;
+  [worker addOperationWithBlock:^{
+    BOOL valid = ExtractDictionaryGzip(source, destination, limit, ^BOOL { return self.canceled; });
+    self.extracting = NO;
+    if (valid) resolve(nil); else reject(@"invalid", @"Dictionary gzip extraction failed", nil);
+  }];
+}
+- (void)cancel { self.canceled = YES; [_task cancel]; }
+- (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task willPerformHTTPRedirection:(NSHTTPURLResponse *)response newRequest:(NSURLRequest *)request completionHandler:(void (^)(NSURLRequest *))completionHandler {
+  NSURL *url = request.URL;
+  BOOL host = [url.host.lowercaseString isEqualToString:@"release-assets.githubusercontent.com"] ||
+    ([url.host.lowercaseString isEqualToString:@"github.com"] && [url.path isEqualToString:_initialURL.path]);
+  if (++_redirects > 5 || !DictionaryHTTPSURL(url) || !host || self.canceled) { _failed = YES; completionHandler(nil); return; }
+  NSMutableURLRequest *clean = [NSMutableURLRequest requestWithURL:url];
+  [clean setValue:@"identity" forHTTPHeaderField:@"Accept-Encoding"];
+  completionHandler(clean);
+}
+- (void)URLSession:(NSURLSession *)session dataTask:(NSURLSessionDataTask *)task didReceiveResponse:(NSURLResponse *)response completionHandler:(void (^)(NSURLSessionResponseDisposition))completionHandler {
+  NSHTTPURLResponse *http = (NSHTTPURLResponse *)response;
+  NSString *encoding = [http isKindOfClass:NSHTTPURLResponse.class] ? [http valueForHTTPHeaderField:@"Content-Encoding"] : nil;
+  if ((encoding.length && ![encoding.lowercaseString isEqualToString:@"identity"]) || ![http isKindOfClass:NSHTTPURLResponse.class] || http.statusCode != 200 || (response.expectedContentLength >= 0 && (unsigned long long)response.expectedContentLength > _limit)) { _failed = YES; completionHandler(NSURLSessionResponseCancel); return; }
+  completionHandler(NSURLSessionResponseAllow);
+}
+- (void)URLSession:(NSURLSession *)session dataTask:(NSURLSessionDataTask *)task didReceiveData:(NSData *)data {
+  if (data.length > _limit - _written) { _failed = YES; [task cancel]; return; }
+  @try { [_file writeData:data]; _written += data.length; } @catch (NSException *exception) { _failed = YES; [task cancel]; }
+}
+- (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task didCompleteWithError:(NSError *)error {
+  [_file closeFile]; _file = nil;
+  if (error || _failed) { [NSFileManager.defaultManager removeItemAtPath:_path error:nil]; if (_reject) _reject(@"storage", @"Dictionary download failed", error); }
+  else if (_resolve) _resolve(nil);
+  _resolve = nil; _reject = nil; _task = nil; [_session finishTasksAndInvalidate]; _session = nil;
+}
+@end
+
 @interface GStudyMedia : NSObject <NativeGStudyMediaSpec, RCTInvalidating, AVAudioPlayerDelegate, AVAudioRecorderDelegate, UIDocumentPickerDelegate>
 @end
 
@@ -107,10 +242,19 @@ static NSString *AudioJSON(NSDictionary *object)
   RCTPromiseRejectBlock _exportReject;
   NSURL *_exportTempURL;
   RCTPromiseResolveBlock _pickResolve;
+  BOOL _pickVocabulary;
+  GStudyDictionaryDownload *_dictionaryDownload;
   RCTPromiseRejectBlock _pickReject;
 }
 
 RCT_EXPORT_MODULE(GStudyMedia)
+
+- (void)alignReferenceAudio:(NSString *)fileId checksum:(NSString *)checksum sentencesJson:(NSString *)sentencesJson resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
+{
+  NSURL *url = AudioFile(fileId);
+  if (!url) { resolve(@"[]"); return; }
+  [GStudyAudioAlignment alignURL:url checksum:checksum sentences:sentencesJson completion:^(NSString *result) { resolve(result); }];
+}
 
 - (instancetype)init
 {
@@ -300,7 +444,7 @@ RCT_EXPORT_MODULE(GStudyMedia)
     } else if ([action isEqualToString:@"seek"]) {
       player.currentTime = MIN(MAX(0, value / 1000), player.duration);
       self->_ended = player.currentTime >= player.duration;
-    } else if ([action isEqualToString:@"speed"] && value >= 0.849 && value <= 1.251) {
+    } else if ([action isEqualToString:@"speed"] && value >= 0.749 && value <= 1.501) {
       double snapped = std::round(value * 20.0) / 20.0;
       player.rate = (float)snapped;
     } else if ([action isEqualToString:@"loop"]) {
@@ -727,6 +871,76 @@ RCT_EXPORT_MODULE(GStudyMedia)
   });
 }
 
+- (void)pickVocabularyFile:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
+{
+  dispatch_async(dispatch_get_main_queue(), ^{
+    if (self->_exportResolve || self->_pickResolve) { reject(@"unavailable", @"Picker is busy", nil); return; }
+    UIViewController *presenter = RCTPresentedViewController();
+    if (!presenter) { reject(@"unavailable", @"Presenter is unavailable", nil); return; }
+    self->_pickResolve = resolve;
+    self->_pickReject = reject;
+    self->_pickVocabulary = YES;
+    UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[UTTypePlainText, UTTypeCommaSeparatedText, UTTypeJSON, UTTypeTabSeparatedText] asCopy:YES];
+    picker.delegate = self;
+    [presenter presentViewController:picker animated:YES completion:nil];
+  });
+}
+
+// Check symlinks at the native file boundary; JS stat follows them on some platforms.
+- (void)isManagedDictionaryPath:(NSString *)path resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
+{
+  dispatch_async(_files, ^{
+    NSString *documents = [NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask].firstObject.path;
+    NSString *root = [documents stringByAppendingPathComponent:@"gstudy-dictionary"];
+    NSString *candidate = path.stringByStandardizingPath;
+    if (![path isEqualToString:candidate]) { resolve(@NO); return; }
+    if (![candidate isEqualToString:root] && ![candidate.stringByDeletingLastPathComponent isEqualToString:root]) { resolve(@NO); return; }
+    NSDictionary *rootAttributes = [NSFileManager.defaultManager attributesOfItemAtPath:root error:nil];
+    if ([candidate isEqualToString:root]) { resolve(@([rootAttributes[NSFileType] isEqualToString:NSFileTypeDirectory])); return; }
+    NSDictionary *fileAttributes = [NSFileManager.defaultManager attributesOfItemAtPath:candidate error:nil];
+    BOOL valid = [rootAttributes[NSFileType] isEqualToString:NSFileTypeDirectory] && [fileAttributes[NSFileType] isEqualToString:NSFileTypeRegular];
+    resolve(@(valid));
+  });
+}
+
+- (void)downloadDictionary:(NSString *)url destination:(NSString *)destination maxBytes:(double)maxBytes resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
+{
+  dispatch_async(dispatch_get_main_queue(), ^{
+    NSURL *parsed = [NSURL URLWithString:url];
+    NSString *documents = [NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask].firstObject.path.stringByResolvingSymlinksInPath;
+    NSString *expected = [[documents stringByAppendingPathComponent:@"gstudy-dictionary/download-stage.sqlite"] stringByStandardizingPath];
+    NSString *target = destination.stringByResolvingSymlinksInPath.stringByStandardizingPath;
+    NSDictionary *rootAttributes = [NSFileManager.defaultManager attributesOfItemAtPath:expected.stringByDeletingLastPathComponent error:nil];
+    if (![rootAttributes[NSFileType] isEqualToString:NSFileTypeDirectory]) { reject(@"invalid", @"Invalid dictionary directory", nil); return; }
+    if (!DictionaryReleaseURL(parsed) || ![expected isEqualToString:target] || maxBytes <= 0 || maxBytes > 20 * 1024 * 1024 || !std::isfinite(maxBytes) || std::floor(maxBytes) != maxBytes) { reject(@"invalid", @"Invalid dictionary download", nil); return; }
+    if (self->_dictionaryDownload.running) { reject(@"unavailable", @"Download is busy", nil); return; }
+    self->_dictionaryDownload = [GStudyDictionaryDownload new];
+    [self->_dictionaryDownload start:parsed destination:target limit:(NSUInteger)maxBytes resolve:resolve reject:reject];
+  });
+}
+
+- (void)extractDictionaryGzip:(NSString *)source destination:(NSString *)destination maxBytes:(double)maxBytes resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
+{
+  dispatch_async(dispatch_get_main_queue(), ^{
+    NSString *documents = [NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask].firstObject.path;
+    NSString *root = [documents stringByAppendingPathComponent:@"gstudy-dictionary"];
+    NSString *input = [root stringByAppendingPathComponent:@"download-stage.sqlite"];
+    NSString *output = [root stringByAppendingPathComponent:@"extract-stage.sqlite"];
+    NSDictionary *folder = [NSFileManager.defaultManager attributesOfItemAtPath:root error:nil];
+    NSDictionary *file = [NSFileManager.defaultManager attributesOfItemAtPath:source error:nil];
+    BOOL paths = [source.stringByResolvingSymlinksInPath isEqualToString:input.stringByResolvingSymlinksInPath] && [destination.stringByResolvingSymlinksInPath isEqualToString:output.stringByResolvingSymlinksInPath];
+    if (!paths || ![folder[NSFileType] isEqualToString:NSFileTypeDirectory] || ![file[NSFileType] isEqualToString:NSFileTypeRegular] || [NSFileManager.defaultManager fileExistsAtPath:destination] || !std::isfinite(maxBytes) || maxBytes <= 0 || maxBytes > 50 * 1024 * 1024 || std::floor(maxBytes) != maxBytes) { reject(@"invalid", @"Invalid dictionary extraction", nil); return; }
+    if (self->_dictionaryDownload.running) { reject(@"unavailable", @"Dictionary transfer is busy", nil); return; }
+    self->_dictionaryDownload = [GStudyDictionaryDownload new];
+    [self->_dictionaryDownload extract:source destination:destination limit:(NSUInteger)maxBytes resolve:resolve reject:reject];
+  });
+}
+
+- (void)cancelDictionaryDownload:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
+{
+  dispatch_async(dispatch_get_main_queue(), ^{ [self->_dictionaryDownload cancel]; resolve(nil); });
+}
+
 - (void)cleanupExportTemp
 {
   if (_exportTempURL) {
@@ -750,22 +964,30 @@ RCT_EXPORT_MODULE(GStudyMedia)
     RCTPromiseRejectBlock reject = _pickReject;
     _pickResolve = nil;
     _pickReject = nil;
+    BOOL vocabulary = _pickVocabulary;
+    _pickVocabulary = NO;
     NSURL *url = urls.firstObject;
     if (!url) {
       resolve(NSNull.null);
+      return;
+    }
+    if (vocabulary && ![@[@"txt", @"csv", @"tsv", @"json"] containsObject:url.pathExtension.lowercaseString]) {
+      reject(@"invalid", @"Unsupported file type", nil);
       return;
     }
     dispatch_async(_files, ^{
       BOOL scoped = [url startAccessingSecurityScopedResource];
       NSFileHandle *handle = [NSFileHandle fileHandleForReadingFromURL:url error:nil];
       NSError *error = nil;
-      NSData *data = handle ? [handle readDataUpToLength:BackupMaxBytes + 1 error:&error] : nil;
+      NSUInteger limit = vocabulary ? 2 * 1024 * 1024 : BackupMaxBytes;
+      NSData *data = handle ? [handle readDataUpToLength:limit + 1 error:&error] : nil;
       [handle closeFile];
       if (scoped) [url stopAccessingSecurityScopedResource];
-      if (!handle || error || data.length == 0 || data.length > BackupMaxBytes) {
+      NSString *text = vocabulary && data ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] : nil;
+      if (!handle || error || data.length == 0 || data.length > limit || (vocabulary && !text)) {
         reject(@"storage", @"Backup archive could not be read", nil);
       } else {
-        resolve([data base64EncodedStringWithOptions:0]);
+        resolve(vocabulary ? text : [data base64EncodedStringWithOptions:0]);
       }
     });
   }
@@ -785,6 +1007,7 @@ RCT_EXPORT_MODULE(GStudyMedia)
     RCTPromiseResolveBlock resolve = _pickResolve;
     _pickResolve = nil;
     _pickReject = nil;
+    _pickVocabulary = NO;
     resolve(NSNull.null);
   }
 }
@@ -938,8 +1161,10 @@ RCT_EXPORT_MODULE(GStudyMedia)
   [center.previousTrackCommand addTarget:self action:@selector(handleRemotePrev:)];
   [center.stopCommand addTarget:self action:@selector(handleRemoteStop:)];
   [center.changePlaybackPositionCommand addTarget:self action:@selector(handleRemoteSeek:)];
-  center.changePlaybackRateCommand.supportedPlaybackRates =
-      @[@0.85, @0.9, @0.95, @1.0, @1.05, @1.1, @1.15, @1.2, @1.25];
+  center.changePlaybackRateCommand.supportedPlaybackRates = @[
+    @0.75, @0.8, @0.85, @0.9, @0.95, @1.0, @1.05, @1.1, @1.15, @1.2, @1.25,
+    @1.3, @1.35, @1.4, @1.45, @1.5
+  ];
   [center.changePlaybackRateCommand addTarget:self action:@selector(handleRemoteChangeRate:)];
   [self updateRemoteCommandStates];
 }
@@ -978,7 +1203,20 @@ RCT_EXPORT_MODULE(GStudyMedia)
   while (_queueNextEnqueueIndex < (NSInteger)_queueItems.count &&
          _queuePlayer.items.count < QueueLookaheadCount) {
     NSURL *url = _queueItems[_queueNextEnqueueIndex][@"url"];
-    AVPlayerItem *item = [AVPlayerItem playerItemWithURL:url];
+    NSDictionary *entry = _queueItems[_queueNextEnqueueIndex];
+    AVPlayerItem *item;
+    if (entry[@"startMs"]) {
+      // A composition gives each sentence its own zero-based media time without
+      // rewriting/resampling WAV bytes or seeking the next queued item on playback.
+      AVURLAsset *asset = [AVURLAsset URLAssetWithURL:url options:nil];
+      AVMutableComposition *composition = [AVMutableComposition composition];
+      CMTime start = CMTimeMake([entry[@"startMs"] longLongValue], 1000);
+      CMTime end = CMTimeMinimum(CMTimeMake([entry[@"endMs"] longLongValue], 1000), asset.duration);
+      if (![composition insertTimeRange:CMTimeRangeFromTimeToTime(start, end) ofAsset:asset atTime:kCMTimeZero error:nullptr]) {
+        _queueState = @"failed"; _queueErrorCode = @"unavailable"; break;
+      }
+      item = [AVPlayerItem playerItemWithAsset:composition];
+    } else item = [AVPlayerItem playerItemWithURL:url];
     item.audioTimePitchAlgorithm = AVAudioTimePitchAlgorithmTimeDomain;
     [_queueItemIndex setObject:@(_queueNextEnqueueIndex) forKey:item];
     [_queuePlayer insertItem:item afterItem:nil];
@@ -1004,6 +1242,7 @@ RCT_EXPORT_MODULE(GStudyMedia)
   _queueIndex = targetIndex;
   _queueNextEnqueueIndex = targetIndex;
   [self refillQueueWindow];
+  if (!_queuePlayer.currentItem || [_queueState isEqualToString:@"failed"]) return NO;
   if (offsetMs > 0 && _queuePlayer.currentItem) {
     CMTime seekTime = CMTimeMakeWithSeconds(offsetMs / 1000.0, 1000);
     [_queuePlayer seekToTime:seekTime toleranceBefore:kCMTimeZero toleranceAfter:kCMTimeZero];
@@ -1139,7 +1378,7 @@ RCT_EXPORT_MODULE(GStudyMedia)
     return NO;
   }
   if ([action isEqualToString:@"speed"]) {
-    if (value < 0.849 || value > 1.251) {
+    if (value < 0.749 || value > 1.501) {
       if (errorCode) *errorCode = @"unavailable";
       return NO;
     }
@@ -1264,15 +1503,24 @@ RCT_EXPORT_MODULE(GStudyMedia)
       }
       [prefixSums addObject:@(runningTotal)];
       runningTotal += dur;
-      [validated addObject:@{
+      NSMutableDictionary *validatedItem = [@{
         @"fileId" : fileId,
         @"durationMs" : @(dur),
         @"label" : label,
         @"url" : url,
-      }];
+      } mutableCopy];
+      if (entry[@"startMs"] || entry[@"endMs"]) {
+        NSNumber *start = entry[@"startMs"], *end = entry[@"endMs"];
+        AVAudioPlayer *probe = [[AVAudioPlayer alloc] initWithContentsOfURL:url error:nullptr];
+        if (![start isKindOfClass:NSNumber.class] || ![end isKindOfClass:NSNumber.class] || !std::isfinite(start.doubleValue) || !std::isfinite(end.doubleValue) || std::floor(start.doubleValue) != start.doubleValue || std::floor(end.doubleValue) != end.doubleValue || start.doubleValue < 0 || end.doubleValue <= start.doubleValue || end.doubleValue > probe.duration * 1000 + 1 || end.longLongValue - start.longLongValue != dur) {
+          [self releaseQueuePlayer]; reject(@"unavailable", @"Invalid sentence audio range", nil); return;
+        }
+        validatedItem[@"startMs"] = start; validatedItem[@"endMs"] = end;
+      }
+      [validated addObject:validatedItem];
     }
     double speed = [payload[@"speed"] isKindOfClass:NSNumber.class] ? [payload[@"speed"] doubleValue] : 1.0;
-    if (!std::isfinite(speed) || speed < 0.849 || speed > 1.251) speed = 1.0;
+    if (!std::isfinite(speed) || speed < 0.749 || speed > 1.501) speed = 1.0;
     BOOL completeArticle = [payload[@"completeArticle"] boolValue];
     BOOL repeatAll = [payload[@"repeatAll"] boolValue] && completeArticle;
     BOOL paused = [payload[@"paused"] boolValue];
@@ -1328,6 +1576,7 @@ RCT_EXPORT_MODULE(GStudyMedia)
       reject(@"unavailable", @"Invalid queue items", nil);
       return;
     }
+    NSMutableArray<NSDictionary *> *stagedItems = [NSMutableArray array];
     for (id entry in items) {
       if (![entry isKindOfClass:NSDictionary.class]) continue;
       NSString *fileId = entry[@"fileId"];
@@ -1344,14 +1593,26 @@ RCT_EXPORT_MODULE(GStudyMedia)
         dur = std::llround(probe.duration * 1000.0);
       }
       if (dur <= 0) continue;
-      [self->_queuePrefixSums addObject:@(self->_queueTotalDurationMs)];
-      self->_queueTotalDurationMs += dur;
-      [self->_queueItems addObject:@{
+      NSMutableDictionary *appendedItem = [@{
         @"fileId" : fileId,
         @"durationMs" : @(dur),
         @"label" : label,
         @"url" : url,
-      }];
+      } mutableCopy];
+      if (entry[@"startMs"] || entry[@"endMs"]) {
+        NSNumber *start = entry[@"startMs"], *end = entry[@"endMs"];
+        AVAudioPlayer *probe = [[AVAudioPlayer alloc] initWithContentsOfURL:url error:nullptr];
+        if (![start isKindOfClass:NSNumber.class] || ![end isKindOfClass:NSNumber.class] || !std::isfinite(start.doubleValue) || !std::isfinite(end.doubleValue) || std::floor(start.doubleValue) != start.doubleValue || std::floor(end.doubleValue) != end.doubleValue || start.doubleValue < 0 || end.doubleValue <= start.doubleValue || end.doubleValue > probe.duration * 1000 + 1 || end.longLongValue - start.longLongValue != dur) {
+          reject(@"unavailable", @"Invalid sentence audio range", nil); return;
+        }
+        appendedItem[@"startMs"] = start; appendedItem[@"endMs"] = end;
+      }
+      [stagedItems addObject:appendedItem];
+    }
+    for (NSDictionary *entry in stagedItems) {
+      [self->_queuePrefixSums addObject:@(self->_queueTotalDurationMs)];
+      self->_queueTotalDurationMs += [entry[@"durationMs"] longLongValue];
+      [self->_queueItems addObject:entry];
     }
     [self refillQueueWindow];
     self->_queueSequence++;
@@ -1632,6 +1893,7 @@ RCT_EXPORT_MODULE(GStudyMedia)
 {
   [NSNotificationCenter.defaultCenter removeObserver:self];
   dispatch_async(dispatch_get_main_queue(), ^{
+    [self->_dictionaryDownload cancel];
     [self cancelCapture];
     [self releasePlayer];
     [self releaseQueuePlayer];

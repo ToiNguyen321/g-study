@@ -15,6 +15,7 @@ export const styles = StyleSheet.create(({ colors, spacing, dimensions }) => ({
     paddingHorizontal: { phone: spacing.lg, tablet: spacing.xl },
   },
   fill: { flex: 1 },
+  footer: { backgroundColor: colors.bg.surface, flexShrink: 0 },
   scrollContent: { flexGrow: 1 },
   none: { padding: spacing.none },
   sm: { padding: spacing.sm },

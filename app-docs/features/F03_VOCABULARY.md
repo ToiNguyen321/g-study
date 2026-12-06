@@ -8,7 +8,7 @@
 ## Nghiệp vụ và nghiệm thu
 Nhu cầu: lưu từ/cụm có ngữ cảnh và ôn sau. Thêm thủ công hoặc chọn Reader; bắt buộc term, nghĩa/ghi chú tùy chọn, type word/phrase/idiom. Cho lưu khi thiếu nghĩa; chỉ tạo thẻ khi sense có nghĩa không rỗng. Chuẩn hóa tiếng Anh: Unicode NFC, trim, gộp khoảng trắng, case-fold theo locale nhất quán; giữ cách viết gốc; không tự stemming. Từ trùng hiện nghĩa hiện có, thêm nghĩa mới hoặc gắn nghĩa cũ; occurrence tham chiếu range chính xác. AI giải thích khi yêu cầu rõ ràng, trả gợi ý sửa được; chỉ lưu khi xác nhận. Danh sách tìm từ/nghĩa, lọc trạng thái; chi tiết nhiều nghĩa và ngữ cảnh nguồn. Người dùng sửa trạng thái học độc lập với lịch ôn. Cờ lưu trữ giữ nguyên trạng thái học, tạm ngưng thẻ và giữ lịch để dùng lại khi khôi phục. Lưu lại một từ đã lưu trữ cần khôi phục mục cũ.
 
-T04 bổ sung tab Từ vựng, chi tiết và form dùng chung với Reader. Form chỉ thêm nghĩa mới hoặc gắn nghĩa cũ sau khi người dùng chọn. Reader nhận diện từ và cụm theo chuỗi chuẩn hóa và ưu tiên offset của ngữ cảnh đã lưu. T06 bổ sung gợi ý AI. T11 dùng thẻ đã tạo để chạy phiên ôn.
+T04 bổ sung tab Từ vựng, chi tiết và form dùng chung với Reader. Form chỉ thêm nghĩa mới hoặc gắn nghĩa cũ sau khi người dùng chọn. Theo yêu cầu chủ dự án 06/12/2026, Reader chỉ đánh dấu occurrence đã lưu đúng bài/version/segment/khoảng chọn; từ thủ công hoặc chuỗi chữ giống nhau ở vị trí khác không tự được đánh dấu. Chuẩn hóa từ tiếp tục dùng để tránh trùng mục từ khi lưu, không tạo highlight. T06 bổ sung gợi ý AI. T11 dùng thẻ đã tạo để chạy phiên ôn.
 
 Reader mặc định lưu từ hoặc cụm từ khi người dùng bấm **Tô màu và lưu từ**. Từ có nghĩa được liên kết với Flashcard của bài qua ngữ cảnh đã chọn. Nếu đã mở gợi ý nghĩa, nút này xác nhận luôn việc lưu nghĩa đang hiển thị. Từ chưa có nghĩa được lưu kèm ngữ cảnh và có thẻ khi bổ sung nghĩa. Gắn lại cùng đoạn chọn dùng lại ngữ cảnh và thẻ hiện có. Từ đã lưu trữ cần được khôi phục thủ công.
 
@@ -23,6 +23,7 @@ Delta theo yêu cầu chủ dự án 03/12/2026: ghi chú một từ có nội d
 - F03-A4: archive/restore ảnh hưởng hàng ôn, giữ lịch sử.
 - F03-A5: tìm và thay trạng thái tồn tại sau mở lại; Reader phản ánh trạng thái không trùng entity.
 - F03-A6: tô màu từ hoặc cụm từ lưu ngữ cảnh cùng một thao tác khi tùy chọn bật. Từ có nghĩa xuất hiện trong hàng ôn của bài. Từ chưa có nghĩa vào hàng ôn sau khi bổ sung nghĩa.
+- F03-A7: từ thêm thủ công không tạo dấu trong Reader. Lưu một lần xuất hiện của `hello` tại câu A chỉ tạo dấu/nghĩa ở đúng khoảng đã chọn; lần lặp khác trong câu A, câu B, bài khác và version khác vẫn chưa có dấu. Kiểm thử bằng repository/lookup occurrence thật, giữ Unicode/range và không sửa dữ liệu học khi đọc.
 
 
 ## Hợp đồng dữ liệu và tích hợp

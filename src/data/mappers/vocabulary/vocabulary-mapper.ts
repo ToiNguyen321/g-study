@@ -71,6 +71,7 @@ export function mapSense(row: SqliteRow): VocabularySense {
     definition: text(row, 'definition'),
     example: text(row, 'example'),
     exampleTranslation: text(row, 'example_translation'),
+    sourceAttribution: optionalText(row, 'source_attribution') ?? undefined,
   };
 }
 

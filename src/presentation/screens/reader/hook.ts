@@ -69,6 +69,7 @@ export function useReaderViewModel(materialId: string, source?: ReaderSource) {
   const showVocabularyEditor = useVocabularyEditorOverlay();
   const [vocabularyRevision, setVocabularyRevision] = useState(0);
   const [vocabularyEvidence, setVocabularyEvidence] = useState<{
+    materialId: string;
     version: number;
     value: ReaderVocabulary;
   } | null>(null);
@@ -175,8 +176,9 @@ export function useReaderViewModel(materialId: string, source?: ReaderSource) {
         return;
       }
       if (response.kind === 'right') {
-        setVocabularyEvidence({ version, value: response.value });
+        setVocabularyEvidence({ materialId, version, value: response.value });
       } else {
+        setVocabularyEvidence(null);
         showToast(vocabularyErrorKey(response.error), { tone: 'error' });
       }
     });
@@ -186,10 +188,12 @@ export function useReaderViewModel(materialId: string, source?: ReaderSource) {
   }, [focused, vocabulary, materialId, version, vocabularyRevision, showToast]);
   const readerMarks = useMemo(
     () =>
-      vocabularyEvidence && vocabularyEvidence.version === version
+      vocabularyEvidence &&
+      vocabularyEvidence.materialId === materialId &&
+      vocabularyEvidence.version === version
         ? createReaderMarkLookup(vocabularyEvidence.value)
         : null,
-    [vocabularyEvidence, version],
+    [vocabularyEvidence, materialId, version],
   );
 
   function reconcile(error: ReaderError) {
@@ -403,7 +407,9 @@ export function useReaderViewModel(materialId: string, source?: ReaderSource) {
         titleKey: original
           ? 'reader.annotation.edit'
           : 'reader.annotation.noteWord',
-        scroll: true,
+        scroll: false,
+        fillContent: true,
+        contentPadding: false,
         snapPoints: ['100%'],
         screenHeaderHeight: headerHeight.current,
         onRequestClose: dismiss => (requestClose ? requestClose() : dismiss()),

@@ -70,14 +70,18 @@ function allText(root: ReactTestInstance): string[] {
 
 test('dịch cả bài AI theo lô, lưu từng câu vào SQLite và hỗ trợ ẩn/hiện toàn bài', async () => {
   const root = await render(<App />);
+  const skip = findNative(root, 'onboarding.skip')[0];
+  if (skip) await press(skip);
 
   // Configure personal Gemini key first so AI features are enabled.
   mockRequest.mockResolvedValueOnce(
     wire({ translatedText: 'Chào buổi sáng.' }),
   );
   await press(findNative(root, 'home.settings')[0]);
+  await press(findNative(root, 'settings.gemini.open')[0]);
   await enter(root, 'settings.gemini.key', 'AIzaSyFixtureKey_1234567890abcdef');
   await press(findNative(root, 'settings.gemini.save')[0]);
+  await press(findNative(root, 'settings.gemini.header.back')[0]);
   await press(findNative(root, 'settings.header.back')[0]);
 
   mockRequest.mockReset();

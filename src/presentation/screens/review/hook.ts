@@ -19,6 +19,7 @@ import {
   ebbinghausCurvePoints,
 } from '@/domain/use-cases/review/schedule';
 import { useReview, useStudy } from '@/presentation/hooks/use-review';
+import { translate } from '@/locales/i18n';
 
 import { useCardFlip } from './components/card-flip';
 
@@ -45,12 +46,14 @@ function defaultConfig(
   tag?: string,
   vocabularyId?: string,
   senseId?: string,
+  deckId?: string,
 ): StudyConfig {
   return {
     materialId,
     tag: materialId || vocabularyId ? undefined : tag,
     vocabularyId,
     senseId,
+    deckId,
     mode: materialId || vocabularyId ? 'practice' : 'scheduled',
     reveal: 'quick',
     direction: 'targetToExplanation',
@@ -64,13 +67,14 @@ export function useReviewViewModel(
   tag?: string,
   vocabularyId?: string,
   senseId?: string,
+  deckId?: string,
 ) {
   const review = useReview();
   const repository = useStudy();
   const navigation = useNavigation();
   const focused = useIsFocused();
   const [config, setConfig] = useState(() =>
-    defaultConfig(materialId, tag, vocabularyId, senseId),
+    defaultConfig(materialId, tag, vocabularyId, senseId, deckId),
   );
   const [preview, setPreview] = useState<StudyPreview | null>(null);
   const [decks, setDecks] = useState(emptyDecks);
@@ -171,7 +175,7 @@ export function useReviewViewModel(
     Promise.all([
       review.decks(),
       repository.current(),
-      review.dueQueue({ limit: 1 }),
+      review.dueQueue({ limit: 1, deckId }),
     ]).then(([deckResult, sessionResult, statsResult]) => {
       if (!active) return;
       if (deckResult.kind === 'right') setDecks(deckResult.value);
@@ -183,7 +187,7 @@ export function useReviewViewModel(
     return () => {
       active = false;
     };
-  }, [focused, request, review, repository]);
+  }, [focused, request, review, repository, deckId]);
 
   useEffect(() => {
     if (!focused) return;
@@ -368,7 +372,9 @@ export function useReviewViewModel(
     ? { kind: 'topic', tag: config.tag }
     : { kind: 'all' };
   const currentScope = state?.session ?? config;
-  const title = currentScope.materialId
+  const title = currentScope.deckId
+    ? translate('deck.title')
+    : currentScope.materialId
     ? decks.materials.find(deck => deck.id === currentScope.materialId)?.title
     : currentScope.tag;
   const currentCard = attempt?.card;
@@ -415,7 +421,7 @@ export function useReviewViewModel(
       : '',
     changeConfig,
     selectScope(next: ReviewDeckScope) {
-      if (materialId || vocabularyId) return;
+      if (materialId || vocabularyId || deckId) return;
       changeConfig(
         defaultConfig(
           next.kind === 'material' ? next.materialId : undefined,
@@ -506,6 +512,7 @@ export function useReviewViewModel(
         tag: topic,
         vocabularyId: word,
         senseId: sense,
+        deckId: deck,
         direction,
         reveal,
         id,
@@ -522,6 +529,7 @@ export function useReviewViewModel(
             tag: topic,
             vocabularyId: word,
             senseId: sense,
+            deckId: deck,
             mode: 'practice',
             direction,
             reveal,

@@ -1,0 +1,25 @@
+{
+  "source": "GStudy test fixture, written for this project",
+  "entries": [
+    {
+      "id": "habit",
+      "forms": ["habit", "habits"],
+      "senses": [
+        { "id": "habit-1", "meaning": "thói quen", "partOfSpeech": "noun" }
+      ]
+    },
+    {
+      "id": "clear-mind",
+      "forms": ["clear my mind"],
+      "senses": [{ "id": "clear-mind-1", "meaning": "làm đầu óc thư thái" }]
+    },
+    {
+      "id": "light",
+      "forms": ["light"],
+      "senses": [
+        { "id": "light-1", "meaning": "ánh sáng", "partOfSpeech": "noun" },
+        { "id": "light-2", "meaning": "nhẹ", "partOfSpeech": "adjective" }
+      ]
+    }
+  ]
+}

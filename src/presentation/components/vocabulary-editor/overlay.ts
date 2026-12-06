@@ -36,7 +36,9 @@ export function useVocabularyEditorOverlay() {
             : mode.original
             ? 'vocabulary.editSense'
             : 'vocabulary.addSense',
-        scroll: true,
+        // The editor scrolls only its fields so save/discard stay in the fixed footer.
+        scroll: false,
+        contentPadding: false,
         onRequestClose: dismiss => {
           if (requestClose) {
             requestClose();

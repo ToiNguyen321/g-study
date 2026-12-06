@@ -57,6 +57,8 @@ async function enter(root: ReactTestInstance, id: string, text: string) {
 
 test('S01/S08/S16/S17/S19: năm tab, cài đặt học tập (chặn goal sai), tiến độ thật và luồng backup/restore O02', async () => {
   const root = await render(<App />);
+  const skip = findNative(root, 'onboarding.skip')[0];
+  if (skip) await press(skip);
 
   // Today starts with 0 counts and empty CTA.
   expect(findNative(root, 'today.due.value')[0].props.children).toBe('0');
@@ -100,7 +102,10 @@ test('S01/S08/S16/S17/S19: năm tab, cài đặt học tập (chặn goal sai), 
   ).toHaveLength(1);
 
   await enter(root, 'settings.learning.goal', '35');
+  await click(root, 'settings.gemini.open');
   await click(root, 'settings.learning.voice.Puck');
+  await click(root, 'settings.gemini.save');
+  await click(root, 'settings.gemini.header.back');
   await click(root, 'settings.learning.save');
   expect(findNative(root, 'settings.learning.saved')).toHaveLength(1);
   expect(

@@ -7,7 +7,10 @@ import { styles } from './styles';
 type SafeAreaEdge = 'top' | 'right' | 'bottom' | 'left';
 type ScreenPadding = 'none' | 'sm' | 'md' | 'lg' | 'vertical';
 
-/** Screen layout with safe areas on all edges and adaptive padding by default. Opt into scrolling for static content. */
+/** Screen layout with safe areas, optional scrolling and a fixed footer.
+ * Footer stays outside scrolling and inside keyboard avoidance/safe area; callers
+ * retain action state. Screens without footer keep their existing layout.
+ */
 export function ScreenWrapper({
   children,
   scroll = false,
@@ -17,6 +20,7 @@ export function ScreenWrapper({
   padding,
   contentWidth = 'default',
   testID,
+  footer,
 }: {
   children: ReactNode;
   scroll?: boolean;
@@ -26,6 +30,7 @@ export function ScreenWrapper({
   padding?: ScreenPadding;
   contentWidth?: 'default' | 'reader' | 'full';
   testID?: string;
+  footer?: ReactNode;
 }) {
   const widthStyle = {
     default: styles.defaultWidth,
@@ -54,6 +59,20 @@ export function ScreenWrapper({
     </View>
   );
 
+  const layout = footer ? (
+    <View style={styles.fill}>
+      {content}
+      <View
+        style={[styles.content, widthStyle, paddingStyle, styles.footer]}
+        testID={testID ? `${testID}.footer` : undefined}
+      >
+        {footer}
+      </View>
+    </View>
+  ) : (
+    content
+  );
+
   return (
     <ThemedSafeAreaView
       edges={safeAreaEdges}
@@ -66,10 +85,10 @@ export function ScreenWrapper({
           keyboardVerticalOffset={keyboardVerticalOffset}
           style={styles.fill}
         >
-          {content}
+          {layout}
         </KeyboardAvoidingView>
       ) : (
-        content
+        layout
       )}
     </ThemedSafeAreaView>
   );

@@ -13,6 +13,18 @@ import type {
 import type { MaterialAudioProgress } from '@/domain/use-cases/audio/play-material';
 
 type QueueAudioSource = {
+  clips?(
+    source: SampleAudioSource,
+    asset: SampleAudioAsset,
+  ): Promise<
+    | readonly {
+        source: SampleAudioSource;
+        startMs: number;
+        endMs: number;
+        label: string;
+      }[]
+    | null
+  >;
   read(
     source: SampleAudioSource,
   ): Promise<AudioResult<SampleAudioAsset | null>>;
@@ -28,6 +40,8 @@ export type PlannedQueueItem = {
   source: SampleAudioSource;
   asset: SampleAudioAsset;
   label: string;
+  startMs?: number;
+  endMs?: number;
 };
 
 export type MaterialQueueSessionHandle = {
@@ -65,6 +79,7 @@ export async function playMaterialQueue({
   signal,
   generationSignal,
   startPlanIndex,
+  startSegmentId,
   generateMissing,
   speed,
   loop,
@@ -87,6 +102,7 @@ export async function playMaterialQueue({
   signal: AbortSignal;
   generationSignal: AbortSignal;
   startPlanIndex: number;
+  startSegmentId?: string;
   generateMissing: boolean;
   speed: number;
   loop: boolean;
@@ -98,7 +114,7 @@ export async function playMaterialQueue({
     durationsMs: number[],
     items: PlannedQueueItem[],
     completeArticle: boolean,
-  ) => void;
+  ) => void | Promise<void>;
   onProgress: (progress: MaterialAudioProgress) => void;
   onSnapshot?: (snapshot: MaterialQueueSnapshot) => void;
   onReadyHandle?: (handle: MaterialQueueSessionHandle) => void;
@@ -214,24 +230,59 @@ export async function playMaterialQueue({
   }
 
   const activeItems: PlannedQueueItem[] = [];
+  const expand = async (
+    planIndex: number,
+    source: SampleAudioSource,
+    asset: SampleAudioAsset,
+  ): Promise<PlannedQueueItem[]> => {
+    const clips = await audio.clips?.(source, asset);
+    if (!clips?.length)
+      return [{ planIndex, source, asset, label: labels[planIndex] ?? '' }];
+    // A partition must cover all original audio, once, without cropping silence or changing speed.
+    let end = 0;
+    for (const clip of clips) {
+      if (
+        !Number.isSafeInteger(clip.startMs) ||
+        !Number.isSafeInteger(clip.endMs) ||
+        clip.startMs !== end ||
+        clip.endMs <= clip.startMs ||
+        clip.endMs > asset.durationMs
+      )
+        return [{ planIndex, source, asset, label: labels[planIndex] ?? '' }];
+      end = clip.endMs;
+    }
+    if (end !== asset.durationMs)
+      return [{ planIndex, source, asset, label: labels[planIndex] ?? '' }];
+    return clips.map(clip => ({
+      planIndex,
+      source: clip.source,
+      asset: { ...asset, durationMs: clip.endMs - clip.startMs },
+      label: clip.label,
+      startMs: clip.startMs,
+      endMs: clip.endMs,
+    }));
+  };
   for (let idx = head; idx <= tail; idx++) {
     const asset = cachedMap.get(idx);
     if (!asset) break;
-    activeItems.push({
-      planIndex: idx,
-      source: sources[idx],
-      asset,
-      label: labels[idx] ?? '',
-    });
+    activeItems.push(...(await expand(idx, sources[idx], asset)));
+    if (signal.aborted) return audioFailure('cancelled');
   }
 
-  const queueStartIndex = Math.max(
-    0,
-    activeItems.findIndex(item => item.planIndex === startPlanIndex),
-  );
+  const requestedSentence = startSegmentId
+    ? activeItems.findIndex(item => item.source.segmentId === startSegmentId)
+    : -1;
+  if (startSegmentId && requestedSentence < 0) return audioFailure('missing');
+  const queueStartIndex =
+    requestedSentence >= 0
+      ? requestedSentence
+      : Math.max(
+          0,
+          activeItems.findIndex(item => item.planIndex === startPlanIndex),
+        );
   let nextPlanIndex = tail + 1;
   let completeArticle = !hasGapBefore && nextPlanIndex >= sources.length;
-  onPrefixChange?.(
+  await onPrefixChange?.(
     activeItems.map(item => item.asset.durationMs),
     activeItems,
     completeArticle,
@@ -241,8 +292,13 @@ export async function playMaterialQueue({
     fileId: item.asset.fileId,
     durationMs: item.asset.durationMs,
     label: item.label,
+    ...(item.startMs !== undefined && {
+      startMs: item.startMs,
+      endMs: item.endMs,
+    }),
   });
 
+  if (signal.aborted) return audioFailure('cancelled');
   const started = await queue.start(session, {
     items: activeItems.map(toNativeItem),
     completeArticle,
@@ -356,18 +412,14 @@ export async function playMaterialQueue({
         }
         asset = generated.value;
       }
-      const newItem: PlannedQueueItem = {
-        planIndex: idx,
-        source,
-        asset,
-        label: labels[idx] ?? '',
-      };
-      const appended = await queue.append(session, [toNativeItem(newItem)]);
+      const newItems = await expand(idx, source, asset);
+      if (signal.aborted || generationSignal.aborted || isBackground()) break;
+      const appended = await queue.append(session, newItems.map(toNativeItem));
       if (appended.kind === 'left' || signal.aborted) break;
-      activeItems.push(newItem);
+      activeItems.push(...newItems);
       nextPlanIndex = idx + 1;
       completeArticle = !hasGapBefore && nextPlanIndex >= sources.length;
-      onPrefixChange?.(
+      await onPrefixChange?.(
         activeItems.map(entry => entry.asset.durationMs),
         activeItems,
         completeArticle,

@@ -10,6 +10,7 @@ import type {
 import type { OfflineConfig } from '@/domain/entities/audio/offline-tts';
 import { requestSpeechAudio } from '@/domain/use-cases/audio/sample-audio';
 import { nativeSampleAudio } from '@/infrastructure/media/native-sample-audio';
+import { alignReferenceAudio } from '@/infrastructure/media/native-audio-alignment';
 
 import { localApp } from './local-app';
 import { personalGemini } from './personal-gemini';
@@ -50,6 +51,7 @@ export function composeSampleAudio(
   });
   const offline = localApp.offlineTts(scope);
   return {
+    alignReferenceAudio,
     player: localApp.offlinePlayer,
     queue: localApp.offlineQueue,
     offlineSettings: offline.settingsFor,

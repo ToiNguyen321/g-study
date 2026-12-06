@@ -20,7 +20,8 @@ export function useTranslationEditorOverlay() {
         }),
       {
         titleKey: 'translation.editor.title',
-        scroll: true,
+        scroll: false,
+        contentPadding: false,
         onRequestClose: dismiss => (requestClose ?? dismiss)(),
       },
     );

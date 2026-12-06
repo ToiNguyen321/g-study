@@ -26,10 +26,6 @@ import { applyThemeMode } from '@/styles/unistyles';
 
 import { findByRole, findNative, press, render } from '../test-utils/render';
 
-jest.mock('@/presentation/screens/settings/components/gemini-settings', () => ({
-  GeminiSettings: () => null,
-}));
-
 test('applies dark theme tokens and keeps decorative primitives out of accessibility focus', async () => {
   applyThemeMode('dark');
   const root = await render(

@@ -1,13 +1,13 @@
-import { TextInput } from 'react-native';
+import { Alert, TextInput } from 'react-native';
 import { act } from 'react-test-renderer';
 
 import { geminiSample, personalGemini } from '@/di/personal-gemini';
 import { translate } from '@/locales/i18n';
 import type { Spec } from '@/specs/NativeGStudyGemini';
 
-import App from '../App';
-import { openTestDatabase } from '../test-utils/open-test-database';
-import { findNative, press, render } from '../test-utils/render';
+import App from '../../../../../App';
+import { openTestDatabase } from '../../../../../test-utils/open-test-database';
+import { findNative, press, render } from '../../../../../test-utils/render';
 
 const mockConnection = openTestDatabase();
 
@@ -72,7 +72,22 @@ afterAll(() => mockConnection.close());
 
 test('chủ động kiểm tra và lưu key, dịch câu mẫu bằng key đã lưu, thay rồi xóa key', async () => {
   const root = await render(<App />);
+  const skip = findNative(root, 'onboarding.skip')[0];
+  if (skip) await press(skip);
   await press(findNative(root, 'home.settings')[0]);
+  expect(findNative(root, 'settings.gemini.key')).toHaveLength(0);
+  const [tools] = findNative(root, 'settings.tools');
+  expect(findNative(tools, 'settings.gemini.open')).toHaveLength(1);
+  expect(findNative(tools, 'settings.audio.offline')).toHaveLength(1);
+  expect(findNative(tools, 'settings.dictionary.offline')).toHaveLength(1);
+  await press(findNative(root, 'settings.gemini.open')[0]);
+  expect(findNative(root, 'settings.gemini.screen')).toHaveLength(1);
+  expect(
+    findNative(
+      findNative(root, 'settings.gemini.screen.footer')[0],
+      'settings.gemini.save',
+    ),
+  ).toHaveLength(1);
   const input = () =>
     root
       .findAllByType(TextInput)
@@ -123,8 +138,17 @@ test('chủ động kiểm tra và lưu key, dịch câu mẫu bằng key đã l
         node.props.children === translate('settings.gemini.error.unauthorized'),
     ),
   ).toHaveLength(1);
-  await press(findNative(root, 'settings.header.back')[0]);
-  await press(findNative(root, 'home.settings')[0]);
+  const discard = jest
+    .spyOn(Alert, 'alert')
+    .mockImplementation((_title, _message, buttons) => {
+      buttons?.find(button => button.style === 'destructive')?.onPress?.();
+    });
+  try {
+    await press(findNative(root, 'settings.gemini.header.back')[0]);
+  } finally {
+    discard.mockRestore();
+  }
+  await press(findNative(root, 'settings.gemini.open')[0]);
   expect(input().props.value).toBe('');
 
   mockSaveKey.mockImplementationOnce(async () => {
@@ -143,6 +167,47 @@ test('chủ động kiểm tra và lưu key, dịch câu mẫu bằng key đã l
     kind: 'right',
     value: null,
   });
+});
+
+test('voice-only save stays local, preserves learning settings and is shown after reopening', async () => {
+  const root = await render(<App />);
+  const skip = findNative(root, 'onboarding.skip')[0];
+  if (skip) await press(skip);
+  const before = (
+    await mockConnection.database.execute(
+      'SELECT daily_review_goal,locale FROM language_profiles WHERE deleted_at IS NULL',
+    )
+  ).rows;
+  await press(findNative(root, 'home.settings')[0]);
+  await press(findNative(root, 'settings.gemini.open')[0]);
+  await press(findNative(root, 'settings.learning.voice.Aoede')[0]);
+  await press(findNative(root, 'settings.gemini.save')[0]);
+  expect(mockRequest).not.toHaveBeenCalled();
+  expect(mockSaveKey).not.toHaveBeenCalled();
+  expect(findNative(root, 'settings.gemini.saved')).toHaveLength(1);
+  expect(
+    (
+      await mockConnection.database.execute(
+        'SELECT daily_review_goal,locale FROM language_profiles WHERE deleted_at IS NULL',
+      )
+    ).rows,
+  ).toEqual(before);
+  expect(
+    (
+      await mockConnection.database.execute(
+        'SELECT preferred_voice FROM language_profiles WHERE deleted_at IS NULL',
+      )
+    ).rows,
+  ).toEqual([{ preferred_voice: 'Aoede' }]);
+  await press(findNative(root, 'settings.gemini.header.back')[0]);
+  expect(
+    findNative(root, 'settings.gemini.open')[0].props.accessibilityLabel,
+  ).toContain('Aoede');
+  await press(findNative(root, 'settings.gemini.open')[0]);
+  expect(
+    findNative(root, 'settings.learning.voice.Aoede')[0].props
+      .accessibilityState.selected,
+  ).toBe(true);
 });
 
 test('phân loại lỗi và chỉ lưu khi Gemini trả về kết quả dịch hợp lệ', async () => {

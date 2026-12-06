@@ -86,12 +86,12 @@ export const styles = StyleSheet.create(theme => ({
     backgroundColor: theme.colors.bg.surfaceMuted,
     overflow: 'hidden',
   },
-  progressFill: (percent: number) => ({
-    width: `${Math.max(0, Math.min(100, percent))}%`,
+  // Animated owns width. A second 100% width in Unistyles can override its native updates.
+  progressFill: {
     height: '100%',
     borderRadius: theme.radius.pill,
     backgroundColor: theme.colors.action.primary,
-  }),
+  },
   statsStrip: {
     flexDirection: 'row',
     alignItems: 'center',

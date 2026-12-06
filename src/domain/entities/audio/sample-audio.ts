@@ -10,12 +10,12 @@ export type SampleAudioProvider = 'gemini' | 'kitten';
 export const sampleAudioDefaultVoice = sampleAudioVoices[0];
 export const sampleAudioMaxBytes = 3 * 1024 * 1024;
 export const sampleAudioVoicePreviewText = 'A little practice goes a long way.';
-export const playbackSpeedMin = 0.85;
-export const playbackSpeedMax = 1.25;
+export const playbackSpeedMin = 0.75;
+export const playbackSpeedMax = 1.5;
 export const playbackSpeedStep = 0.05;
-export const playbackSpeedPresets = [1.25, 1, 0.85] as const;
+export const playbackSpeedPresets = [1.5, 1, 0.75] as const;
 
-/** Snaps a candidate speed to 0.05x steps within [0.85, 1.25], rejecting values outside tolerance. */
+/** Snaps a candidate speed to 0.05x steps within [0.75, 1.5], rejecting values outside tolerance. */
 export function normalizePlaybackSpeed(value: number): number | null {
   if (!Number.isFinite(value)) return null;
   const rounded = Math.round(value * 20) / 20;
@@ -26,7 +26,7 @@ export function normalizePlaybackSpeed(value: number): number | null {
     : null;
 }
 
-/** Clamps and snaps any UI slider input into the nearest valid 0.05x step in [0.85, 1.25]. */
+/** Clamps and snaps any UI slider input into the nearest valid 0.05x step in [0.75, 1.5]. */
 export function clampPlaybackSpeed(value: number): number {
   if (!Number.isFinite(value)) return 1;
   const clamped = Math.min(playbackSpeedMax, Math.max(playbackSpeedMin, value));

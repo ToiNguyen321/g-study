@@ -20,7 +20,7 @@ export function IconButton({
   return (
     <Button
       iconOnly
-      icon={<Icon name={icon} />}
+      icon={<Icon name={icon} size={icon === 'add' ? 'sm' : 'md'} />}
       t18n={labelKey}
       variant="ghost"
       onPress={onPress}

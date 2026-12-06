@@ -55,6 +55,19 @@ function RecordingContent({ params }: { params: RecordingParams }) {
         scroll
         safeAreaEdges={['left', 'right', 'bottom']}
         testID="recording.screen.root"
+        footer={
+          model.segment &&
+          !model.capturing &&
+          model.draft?.available && (
+            <Button
+              t18n="speaking.submit"
+              onPress={() => model.run('submit')}
+              disabled={locked}
+              loading={model.busy === 'submit'}
+              testID="speaking.submit"
+            />
+          )
+        }
       >
         {!model.segment ? (
           model.error ? (
@@ -203,15 +216,6 @@ function RecordingContent({ params }: { params: RecordingParams }) {
                   </Card>
                 )}
               </>
-            )}
-            {!model.capturing && model.draft?.available && (
-              <Button
-                t18n="speaking.submit"
-                onPress={() => model.run('submit')}
-                disabled={locked}
-                loading={model.busy === 'submit'}
-                testID="speaking.submit"
-              />
             )}
             {model.submitError && (
               <Text

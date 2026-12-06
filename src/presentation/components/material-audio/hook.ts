@@ -4,6 +4,7 @@ import { AppState, Platform } from 'react-native';
 
 import { useLocalWorkspace } from '@/app/local-workspace-provider';
 import { composeSampleAudio } from '@/di/sample-audio';
+import { createSentenceAlignment } from '@/domain/use-cases/audio/sentence-alignment';
 import { localApp } from '@/di/local-app';
 import type { OfflineConfig } from '@/domain/entities/audio/offline-tts';
 import { sampleAudioDefaultVoice } from '@/domain/entities/audio/sample-audio';
@@ -68,6 +69,7 @@ type MaterialAudioJob = {
   queueHandle?: MaterialQueueSessionHandle;
   queueCompleteArticle: boolean;
   queueItemIndex: number;
+  queueSegmentIds?: string[];
   stop: () => Promise<void>;
   command: (
     command: PlayerCommand,
@@ -212,7 +214,7 @@ export function useMaterialAudio(
     );
     const player = offlineConfig ? localApp.offlinePlayer : legacy.player;
     const queue = legacy.queue;
-    const audio = offlineConfig
+    const rawAudio = offlineConfig
       ? {
           read: (source: Parameters<typeof tts.readSentence>[0]) =>
             tts.readSentence(source, offlineConfig),
@@ -241,6 +243,53 @@ export function useMaterialAudio(
       command: (command, value) => player.command(session, command, value),
     };
     active.current = job;
+    const sentenceAlignment = createSentenceAlignment({
+      segments,
+      signal: controller.signal,
+      align:
+        offlineConfig || trial ? async () => null : legacy.alignReferenceAudio,
+      isBackground: () => appState.current !== 'active',
+      onReady: () => {
+        if (
+          !mounted.current ||
+          active.current !== job ||
+          controller.signal.aborted
+        )
+          return;
+        setPlayback(previous =>
+          previous
+            ? {
+                progress: sentenceAlignment.project(previous.progress),
+                lastPlayed: previous.lastPlayed
+                  ? sentenceAlignment.project(previous.lastPlayed)
+                  : null,
+              }
+            : previous,
+        );
+      },
+    });
+    const audio = {
+      async read(source: SampleAudioSource) {
+        const result = await rawAudio.read(source);
+        if (result.kind === 'right')
+          sentenceAlignment.remember(source, result.value);
+        return result;
+      },
+      async generate(
+        source: SampleAudioSource,
+        generationSignal: AbortSignal,
+        consent: boolean,
+      ) {
+        const result = await rawAudio.generate(
+          source,
+          generationSignal,
+          consent,
+        );
+        if (result.kind === 'right')
+          sentenceAlignment.remember(source, result.value);
+        return result;
+      },
+    };
     pausedRef.current = false;
     seekRequest.current = null;
     setPaused(false);
@@ -378,9 +427,10 @@ export function useMaterialAudio(
           : 0;
         queueStartPlanIndex = Math.max(0, startIdx);
       } else {
-        const fullPlan = fromSegmentId
-          ? planArticleSpeechFrom(document, fromSegmentId)
-          : planArticleSpeech(document);
+        const fullPlan =
+          fromSegmentId && generateMissing
+            ? planArticleSpeechFrom(document, fromSegmentId)
+            : planArticleSpeech(document);
         const rawStart = fromSegmentId ? startIndex : 0;
         for (const { source, sentences } of fullPlan.slice(rawStart)) {
           if (signal.aborted) break;
@@ -423,7 +473,21 @@ export function useMaterialAudio(
             ),
           );
         }
-        queueStartPlanIndex = 0;
+        queueStartPlanIndex =
+          fromSegmentId && !generateMissing
+            ? Math.max(
+                0,
+                queueSources.findIndex(source => {
+                  if (source.segmentId === fromSegmentId) return true;
+                  const target = segmentIndexMap.get(fromSegmentId) ?? -1;
+                  const first = segmentIndexMap.get(source.segmentId) ?? -1;
+                  const last = source.article?.lastSegmentId
+                    ? segmentIndexMap.get(source.article.lastSegmentId) ?? -1
+                    : first;
+                  return first >= 0 && target >= first && target <= last;
+                }),
+              )
+            : 0;
       }
 
       const applyQueueSnapshot = (snap: MaterialQueueSnapshot) => {
@@ -449,33 +513,31 @@ export function useMaterialAudio(
         }
       };
 
-      if (typeof localApp.widgets === 'function') {
-        await localApp
-          .widgets(
-            {
-              ownerId: profile.id,
-              languageProfileId: languageProfile.id,
-            },
-            locale,
-          )
-          .updateQueueMetadata({
-            materialId,
-            contentVersion,
-            profileId: profile.id,
-            title: document.title ?? '',
-            items: queueSources.map(src => ({
-              sentencePreview: src.text,
-              translationPreview:
-                document.translations?.get(src.segmentId)?.text ?? null,
-            })),
-          });
-      }
-
       queueResult = await playMaterialQueue({
         audio: {
+          clips: !offlineConfig
+            ? async (source, asset) => {
+                const clips = await sentenceAlignment.clips(source, asset);
+                return (
+                  clips?.map(clip => ({
+                    ...clip,
+                    label: formatQueueItemLabel(
+                      sentencePrefix,
+                      segmentIndexMap.get(clip.source.segmentId) ?? 1,
+                      segmentIndexMap.get(clip.source.segmentId) ?? 1,
+                      segments.length,
+                    ),
+                  })) ?? null
+                );
+              }
+            : undefined,
           read: async source => {
             const asset = prepared.get(source);
-            return asset ? { kind: 'right', value: asset } : audio.read(source);
+            if (asset) {
+              sentenceAlignment.remember(source, asset);
+              return { kind: 'right', value: asset };
+            }
+            return audio.read(source);
           },
           generate: async (source, genSignal, consent) => {
             job.generating = true;
@@ -493,6 +555,7 @@ export function useMaterialAudio(
         signal,
         generationSignal: generationController.signal,
         startPlanIndex: queueStartPlanIndex,
+        startSegmentId: !generateMissing ? fromSegmentId : undefined,
         generateMissing: generateMissing && !offlineConfig,
         speed: activeRate.current,
         loop: loopRef.current,
@@ -501,18 +564,40 @@ export function useMaterialAudio(
         requireFirstSource: fromSegmentId !== undefined,
         isBackground: () =>
           appState.current === 'background' || appState.current === 'inactive',
-        onPrefixChange: (durations, _items, completeArticle) => {
+        onPrefixChange: (durations, items, completeArticle) => {
           job.queueCompleteArticle = completeArticle;
+          job.queueSegmentIds = items.map(item => item.source.segmentId);
           if (mounted.current && !signal.aborted) setDurationList(durations);
+          if (typeof localApp.widgets === 'function' && !signal.aborted) {
+            return localApp
+              .widgets(
+                { ownerId: profile.id, languageProfileId: languageProfile.id },
+                locale,
+              )
+              .updateQueueMetadata({
+                materialId,
+                contentVersion,
+                profileId: profile.id,
+                title: document.title ?? '',
+                items: items.map(item => ({
+                  sentencePreview: item.source.text,
+                  translationPreview:
+                    document.translations?.get(item.source.segmentId)?.text ??
+                    null,
+                })),
+              })
+              .catch(() => {});
+          }
         },
         onProgress: update => {
           currentIndex = update.index;
           if (mounted.current && !signal.aborted) {
+            const projected = sentenceAlignment.project(update);
             setPlayback(previous => ({
-              progress: update,
+              progress: projected,
               lastPlayed: update.preparing
                 ? previous?.lastPlayed ?? null
-                : update,
+                : projected,
             }));
           }
         },
@@ -537,6 +622,7 @@ export function useMaterialAudio(
             audio: {
               read: async source => {
                 const asset = prepared.get(source);
+                if (asset) sentenceAlignment.remember(source, asset);
                 return asset
                   ? { kind: 'right', value: asset }
                   : trial
@@ -574,12 +660,13 @@ export function useMaterialAudio(
             onProgress: update => {
               currentIndex = update.index;
               if (mounted.current && !signal.aborted) {
+                const projected = sentenceAlignment.project(update);
                 setPlayback(previous => ({
-                  progress: update,
+                  progress: projected,
                   // Keep the last native position visible while loading another file.
                   lastPlayed: update.preparing
                     ? previous?.lastPlayed ?? null
-                    : update,
+                    : projected,
                 }));
               }
             },
@@ -701,6 +788,17 @@ export function useMaterialAudio(
     jumpToSentence(segmentId: string) {
       if (!segments.some(segment => segment.id === segmentId)) return;
       setStartSegmentId(segmentId);
+      const session = active.current;
+      const clipIndex = session?.queueSegmentIds?.indexOf(segmentId) ?? -1;
+      if (session?.isQueue && session.queueCommand && clipIndex >= 0) {
+        session.queueCommand('seekItem', clipIndex).then(result => {
+          if (active.current !== session || session.controller.signal.aborted)
+            return;
+          if (result.kind === 'left') setError(result.error);
+          else session.queueHandle?.syncCommand(result.value);
+        });
+        return;
+      }
       setQuotaResume(null);
       if (active.current) {
         pendingStart.current = segmentId;

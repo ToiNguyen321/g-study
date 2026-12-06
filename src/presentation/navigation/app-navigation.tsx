@@ -20,6 +20,7 @@ import { MistakeDetailScreen } from '@/presentation/screens/mistake-detail';
 import { MistakesScreen } from '@/presentation/screens/mistakes';
 import { OfflineLessonAudioScreen } from '@/presentation/screens/offline-lesson-audio';
 import { OfflineVoiceScreen } from '@/presentation/screens/offline-voice';
+import { OfflineDictionaryScreen } from '@/presentation/screens/offline-dictionary';
 import { PracticeScreen } from '@/presentation/screens/practice';
 import { PracticeResultScreen } from '@/presentation/screens/practice-result';
 import { ProgressScreen } from '@/presentation/screens/progress';
@@ -28,7 +29,11 @@ import { TranslationScreen } from '@/presentation/screens/translation';
 import { RecordingScreen } from '@/presentation/screens/recording';
 import { ReaderScreen } from '@/presentation/screens/reader';
 import { SettingsScreen } from '@/presentation/screens/settings';
+import { GeminiSettingsScreen } from '@/presentation/screens/gemini-settings';
 import { VocabularyScreen } from '@/presentation/screens/vocabulary';
+import { VocabularyImportScreen } from '@/presentation/screens/vocabulary-import';
+import { VocabularyDecksScreen } from '@/presentation/screens/vocabulary-decks';
+import { VocabularyDeckDetailScreen } from '@/presentation/screens/vocabulary-deck-detail';
 import { WordDetailScreen } from '@/presentation/screens/word-detail';
 
 import { TabBar } from './tab-bar';
@@ -112,7 +117,9 @@ const AppStack = createNativeStackNavigator({
   screens: {
     Tabs: AppTabs,
     Settings: SettingsScreen,
+    GeminiSettings: GeminiSettingsScreen,
     OfflineVoice: OfflineVoiceScreen,
+    OfflineDictionary: OfflineDictionaryScreen,
     OfflineLessonAudio: OfflineLessonAudioScreen,
     BackupRestore: BackupRestoreScreen,
     Reader: ReaderScreen,
@@ -121,6 +128,9 @@ const AppStack = createNativeStackNavigator({
     Recording: RecordingScreen,
     PracticeResult: PracticeResultScreen,
     WordDetail: WordDetailScreen,
+    VocabularyImport: VocabularyImportScreen,
+    VocabularyDecks: VocabularyDecksScreen,
+    VocabularyDeckDetail: VocabularyDeckDetailScreen,
     Review: ReviewScreen,
     Mistakes: MistakesScreen,
     MistakeDetail: MistakeDetailScreen,

@@ -55,6 +55,7 @@ export function createVocabulary(
       definition: input.definition.trim(),
       example: input.example.trim(),
       exampleTranslation: input.exampleTranslation.trim(),
+      sourceAttribution: input.sourceAttribution?.trim() || undefined,
     };
   }
 

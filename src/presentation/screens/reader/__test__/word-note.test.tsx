@@ -2,6 +2,7 @@ import { TextInput } from 'react-native';
 import { act } from 'react-test-renderer';
 
 import { translate } from '@/locales/i18n';
+import { localApp } from '@/di/local-app';
 
 import App from '../../../../../App';
 import { openTestDatabase } from '../../../../../test-utils/open-test-database';
@@ -22,6 +23,8 @@ afterAll(() => mockConnection.close());
 
 test('Reader saves checked word notes to Vocabulary, edits existing words, and respects opt-out', async () => {
   const root = await render(<App />);
+  const skip = findNative(root, 'onboarding.skip')[0];
+  if (skip) await press(skip);
   async function click(id: string) {
     await press(findNative(root, id)[0]);
   }
@@ -170,4 +173,105 @@ test('Reader saves checked word notes to Vocabulary, edits existing words, and r
   ).toBe(false);
   await click('review.start');
   expect(findNative(root, 'review.card.term')[0].props.children).toBe('echo');
+});
+
+test('offline dictionary suggestions preserve manual notes and apply only to the selected occurrence', async () => {
+  const sense = {
+    id: 'qa-hello',
+    meaning: 'xin chào',
+    phonetic: '/həˈləʊ/',
+    partOfSpeech: 'interjection',
+    source: 'QA dictionary · https://example.test/ATTRIBUTION.md',
+  };
+  const lookup = jest.fn(async () => ({
+    kind: 'match' as const,
+    senses: [sense],
+  }));
+  const manager = jest.spyOn(localApp, 'offlineDictionary').mockResolvedValue({
+    basic: null,
+    activePack: () => 'basic',
+    descriptors: [],
+    installed: async () => null,
+    isReady: async () => true,
+    lookup: async () => ({ lookup, batchLookup: async () => [] }),
+    install: async () => ({ kind: 'unavailable' as const }),
+    remove: async () => {},
+  });
+  try {
+    const root = await render(<App />);
+    const click = async (id: string) => press(findNative(root, id)[0]);
+    const enter = async (id: string, value: string) => {
+      const input = root
+        .findAllByType(TextInput)
+        .find(node => node.props.testID === id);
+      expect(input).toBeDefined();
+      await act(async () => input!.props.onChangeText(value));
+    };
+    const note = () =>
+      root
+        .findAllByType(TextInput)
+        .find(node => node.props.testID === 'reader.annotation.note')?.props
+        .value;
+    const skip = findNative(root, 'onboarding.skip')[0];
+    if (skip) await press(skip);
+    const library = findByRole(root, 'tab').find(
+      tab => tab.props.accessibilityLabel === translate('library.title'),
+    );
+    await press(library!);
+    await click('library.button.add');
+    await enter('library.editor.input.title', 'Dictionary note QA');
+    await enter('library.editor.input.source', 'Hello hello.');
+    await click('library.editor.save');
+    await click('library.preview.read');
+    await click('reader.select');
+    await click('reader.annotation.word.0');
+    await enter('reader.annotation.note', 'Ghi chú của tôi');
+    expect(lookup).not.toHaveBeenCalled();
+    await click('reader.annotation.dictionary.lookup');
+    expect(lookup).toHaveBeenCalledWith('Hello', expect.any(AbortSignal));
+    expect(note()).toBe('Ghi chú của tôi');
+    // Equal text at another range must hide the old choices and keep its own draft.
+    await click('reader.annotation.word.0');
+    await click('reader.annotation.word.6');
+    expect(note()).toBe('');
+    expect(
+      findByRole(root, 'button').filter(
+        button => button.props.accessibilityLabel === sense.meaning,
+      ),
+    ).toHaveLength(0);
+    await click('reader.annotation.word.6');
+    await click('reader.annotation.word.0');
+    expect(note()).toBe('Ghi chú của tôi');
+    await click('reader.annotation.dictionary.lookup');
+    const choose = async () => {
+      const button = findByRole(root, 'button').find(
+        item => item.props.accessibilityLabel === sense.meaning,
+      );
+      expect(button).toBeDefined();
+      await press(button!);
+    };
+    await choose();
+    expect(note()).toBe('Ghi chú của tôi\nxin chào');
+    await click('reader.annotation.dictionary.lookup');
+    await choose();
+    expect(note()).toBe('Ghi chú của tôi\nxin chào');
+    expect(
+      (
+        await mockConnection.database.execute(
+          'SELECT a.id FROM annotations a JOIN materials m ON m.id=a.material_id WHERE m.title=?',
+          ['Dictionary note QA'],
+        )
+      ).rows,
+    ).toHaveLength(0);
+    await click('reader.annotation.save');
+    const saved = await mockConnection.database.execute(
+      'SELECT a.start_offset,a.note FROM annotations a JOIN materials m ON m.id=a.material_id WHERE m.title=? AND a.deleted_at IS NULL',
+      ['Dictionary note QA'],
+    );
+    expect(saved.rows).toEqual([
+      { start_offset: 0, note: 'Ghi chú của tôi\nxin chào' },
+    ]);
+  } finally {
+    manager.mockRestore();
+  }
 });

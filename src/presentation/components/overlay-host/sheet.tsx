@@ -74,7 +74,10 @@ export function Sheet({
   const body = (
     <ThemedSafeAreaView
       edges={['bottom', 'left', 'right']}
-      style={styles.sheetContent}
+      style={[
+        options.contentPadding !== false && styles.sheetContent,
+        options.fillContent && styles.root,
+      ]}
     >
       {renderContent(content, handle)}
     </ThemedSafeAreaView>
@@ -104,7 +107,9 @@ export function Sheet({
           {body}
         </BottomSheetScrollView>
       ) : (
-        <BottomSheetView>{body}</BottomSheetView>
+        <BottomSheetView style={options.fillContent ? styles.root : undefined}>
+          {body}
+        </BottomSheetView>
       )}
     </ThemedBottomSheet>
   );

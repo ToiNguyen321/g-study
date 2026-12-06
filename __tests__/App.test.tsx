@@ -80,6 +80,8 @@ const workspace: LocalWorkspace = {
     uiLocale: 'vi',
     themeMode: 'system',
     autoSaveHighlightedVocabulary: true,
+    onboardingCompleted: true,
+    onboardingMaterialId: null,
   },
 };
 

@@ -8,6 +8,11 @@ export interface Spec extends TurboModule {
   load(session: string, fileId: string): Promise<string>;
   control(session: string, action: string, value: number): Promise<string>;
   stop(session: string): Promise<void>;
+  alignReferenceAudio(
+    fileId: string,
+    checksum: string,
+    sentencesJson: string,
+  ): Promise<string>;
   queueCapabilities(): Promise<string>;
   queueStart(session: string, payloadJson: string): Promise<string>;
   queueControl(session: string, action: string, value: number): Promise<string>;
@@ -45,6 +50,19 @@ export interface Spec extends TurboModule {
   writeAudio(kind: string, fileId: string, base64: string): Promise<void>;
   exportBackupFile(filename: string, base64: string): Promise<boolean>;
   pickBackupFile(): Promise<string | null>;
+  pickVocabularyFile(): Promise<string | null>;
+  downloadDictionary(
+    url: string,
+    destination: string,
+    maxBytes: number,
+  ): Promise<void>;
+  extractDictionaryGzip(
+    source: string,
+    destination: string,
+    maxBytes: number,
+  ): Promise<void>;
+  cancelDictionaryDownload(): Promise<void>;
+  isManagedDictionaryPath(path: string): Promise<boolean>;
 }
 
 export default TurboModuleRegistry.get<Spec>('GStudyMedia');

@@ -65,7 +65,14 @@ export function Dialog({
               {contentNode}
             </ScrollView>
           ) : (
-            <View style={[styles.content, bodyStyle]}>{contentNode}</View>
+            <View
+              style={[
+                options.contentPadding !== false && styles.content,
+                bodyStyle,
+              ]}
+            >
+              {contentNode}
+            </View>
           )}
         </View>
       </KeyboardAvoidingView>

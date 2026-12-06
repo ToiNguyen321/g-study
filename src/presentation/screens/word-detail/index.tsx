@@ -7,6 +7,7 @@ import { Block } from '@/presentation/components/block';
 import { Button } from '@/presentation/components/button';
 import { Card } from '@/presentation/components/card';
 import { ErrorState } from '@/presentation/components/error-state';
+import { DictionaryAttribution } from '@/presentation/components/dictionary-attribution';
 import { Header } from '@/presentation/components/header';
 import { Icon } from '@/presentation/components/icon';
 import { Loading } from '@/presentation/components/loading';
@@ -302,6 +303,7 @@ function WordDetail({ id }: { id: string }) {
                   <Card key={sense.id}>
                     <Block gap="xs">
                       <Text variant="cardTitle">{sense.meaning}</Text>
+                      <DictionaryAttribution source={sense.sourceAttribution} />
                       {sense.definition && <Text>{sense.definition}</Text>}
                       {sense.example && <Text>{sense.example}</Text>}
                       {sense.example && (

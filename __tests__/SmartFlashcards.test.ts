@@ -185,7 +185,7 @@ test('Reader cố định nguồn, luyện tự do Quick và hoàn tác mà khô
     const archive = value(await backup.buildArchiveBytes(false));
     const validated = value(backup.inspectArchiveBytes(archive.bytes));
     expect(validated.preview).toMatchObject({
-      schemaVersion: 17,
+      schemaVersion: 19,
       reviewLogsCount: 0,
     });
     expect(validated.data.reviewLogs).toHaveLength(1);

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { useLocalWorkspace } from '@/app/local-workspace-provider';
+import type { DictionarySense } from '@/domain/services/offline-dictionary';
 import type { AiOutputs } from '@/domain/entities/ai/ai';
 import { useLearningSuggestion } from '@/presentation/hooks/use-learning-suggestion';
 import { readerWords } from '@/domain/use-cases/reader/selection';
@@ -97,6 +98,7 @@ export function useVocabularyEditor({
     sense.definition !== baselineSense.definition ||
     sense.example !== baselineSense.example ||
     sense.exampleTranslation !== baselineSense.exampleTranslation ||
+    sense.sourceAttribution !== baselineSense.sourceAttribution ||
     choice !== null;
 
   useEffect(() => {
@@ -138,6 +140,8 @@ export function useVocabularyEditor({
     if ((word[key] ?? '') === (value ?? '')) return;
     setError(null);
     if (key === 'surfaceForm' || key === 'type') {
+      if (key === 'surfaceForm')
+        setSense(current => ({ ...current, sourceAttribution: undefined }));
       setChoice(null);
       setDuplicate(null);
       setSuggestion(null);
@@ -149,7 +153,11 @@ export function useVocabularyEditor({
   function changeSense(key: keyof SenseDraft, value: string) {
     if (sense[key] === value) return;
     setError(null);
-    setSense(current => ({ ...current, [key]: value }));
+    setSense(current => ({
+      ...current,
+      [key]: value,
+      ...(key === 'meaning' ? { sourceAttribution: undefined } : {}),
+    }));
   }
 
   async function save() {
@@ -233,6 +241,7 @@ export function useVocabularyEditor({
     setSense(current => ({
       ...current,
       meaning: suggestion.meaning,
+      sourceAttribution: undefined,
       example: suggestion.example ?? current.example,
       exampleTranslation:
         suggestion.exampleTranslation ?? current.exampleTranslation,
@@ -249,7 +258,27 @@ export function useVocabularyEditor({
     setSuggestion(null);
   }
 
+  function applyDictionarySense(value: DictionarySense) {
+    if (pending.current) return;
+    setSense(current => ({
+      ...current,
+      meaning: value.meaning,
+      example: current.example || value.example || '',
+      sourceAttribution: value.source,
+    }));
+    if (mode.kind === 'create' && !match)
+      setWord(current => ({
+        ...current,
+        phonetic: current.phonetic || value.phonetic,
+        partOfSpeech: current.partOfSpeech || value.partOfSpeech,
+      }));
+    if (mode.kind === 'create' && match) setChoice({ kind: 'new' });
+    setAppliedSuggestion(true);
+    setError(null);
+  }
+
   return {
+    applyDictionarySense,
     ai,
     term,
     suggestion,

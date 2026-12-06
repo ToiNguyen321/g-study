@@ -70,6 +70,9 @@ export function useVocabularyViewModel() {
   }
 
   return {
+    openDictionary: () => navigation.navigate('OfflineDictionary'),
+    openImport: () => navigation.navigate('VocabularyImport'),
+    openDecks: () => navigation.navigate('VocabularyDecks'),
     query,
     status,
     archived,

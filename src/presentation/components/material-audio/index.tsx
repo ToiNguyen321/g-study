@@ -31,6 +31,7 @@ export function MaterialAudio({
   onPrepareOffline,
   embedded = false,
   headerActions,
+  cacheOnly = false,
 }: {
   document: MaterialAudioDocument;
   onClose?: () => void;
@@ -40,6 +41,8 @@ export function MaterialAudio({
   onPrepareOffline?: () => void;
   embedded?: boolean;
   headerActions?: ReactNode;
+  /** Saved-provider fallback may play cache but cannot authorize Gemini synthesis. */
+  cacheOnly?: boolean;
 }) {
   const model = useMaterialAudio(document, offlineConfig);
   const { showPopup } = useOverlays();
@@ -47,14 +50,22 @@ export function MaterialAudio({
   const { progress, busy, complete, error, timeline, startSegmentId } = model;
   const source = progress?.source;
   const playingSection = progress?.preparing === false;
+  const playbackSegmentId = progress?.playbackSegmentId ?? source?.segmentId;
 
   useEffect(() => {
-    if (!busy) lastReported.current = null;
-    if (playingSection && source && lastReported.current !== source.segmentId) {
-      lastReported.current = source.segmentId;
-      onPlaybackSegment?.(source.segmentId);
+    if (!busy) {
+      lastReported.current = null;
+      return;
     }
-  }, [busy, playingSection, source, onPlaybackSegment]);
+    if (
+      playingSection &&
+      playbackSegmentId &&
+      lastReported.current !== playbackSegmentId
+    ) {
+      lastReported.current = playbackSegmentId;
+      onPlaybackSegment?.(playbackSegmentId);
+    }
+  }, [busy, playingSection, playbackSegmentId, onPlaybackSegment]);
 
   const sentenceNumbers = useMemo(
     () =>
@@ -67,8 +78,10 @@ export function MaterialAudio({
     id ? sentenceNumbers.get(id) ?? 0 : 0;
   const startNumber = segmentNumber(startSegmentId);
   const resumeNumber = segmentNumber(model.quotaResumeSegmentId);
-  const head = segmentNumber(source?.segmentId);
-  const tail = segmentNumber(source?.article?.lastSegmentId);
+  const head = segmentNumber(playbackSegmentId);
+  const tail = progress?.playbackSegmentId
+    ? head
+    : segmentNumber(source?.article?.lastSegmentId);
   const sentenceRange =
     head > 0
       ? `${translate('reader.sentence')} ${head}${
@@ -401,21 +414,26 @@ export function MaterialAudio({
                 />
               </View>
             )}
-            <Button
-              t18n="reader.audio.material.cachedParts"
-              icon={<Icon name="play" size="sm" tone="onPrimary" />}
-              onPress={() => model.run(false)}
-              testID="reader.audio.material.cached"
-            />
-            {offlineConfig ? (
-              onPrepareOffline && (
+            <View style={styles.readyActions}>
+              <View style={styles.readyAction}>
                 <Button
-                  t18n="offlineTts.lesson"
-                  variant="ghost"
-                  onPress={onPrepareOffline}
+                  t18n="reader.audio.material.cachedParts"
+                  icon={<Icon name="play" size="sm" tone="onPrimary" />}
+                  onPress={() => model.run(false)}
+                  testID="reader.audio.material.cached"
                 />
-              )
-            ) : (
+              </View>
+              {(offlineConfig || cacheOnly) && onPrepareOffline && (
+                <View style={styles.readyAction}>
+                  <Button
+                    t18n="offlineTts.lesson"
+                    variant="outline"
+                    onPress={onPrepareOffline}
+                  />
+                </View>
+              )}
+            </View>
+            {!offlineConfig && !cacheOnly && (
               <>
                 {resumeNumber > 0 && (
                   <Text tone="secondary" variant="caption">

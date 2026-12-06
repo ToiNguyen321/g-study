@@ -1,0 +1,26 @@
+{
+  "packId": "dictionary-full",
+  "version": 1,
+  "schemaVersion": 1,
+  "targetLanguage": "en",
+  "explanationLanguage": "vi",
+  "enabled": true,
+  "source": {
+    "repository": "https://github.com/skypediacode/english-vietnamese-dictionary",
+    "commit": "68a5594836e6df8a3fab6eae5efda870ec8044f1",
+    "sha256": "0166ecc317694b8cc210b634689b42302a7a4b11188c8810df31f5b5a90cd791",
+    "license": "CC-BY-SA-4.0 (upstream claim; review pending)",
+    "attributionUrl": "https://github.com/ToiNguyen321/g-study/releases/download/dictionary-full-v1/ATTRIBUTION.md"
+  },
+  "download": {
+    "url": "https://github.com/ToiNguyen321/g-study/releases/download/dictionary-full-v1/dictionary-full-v1.sqlite.gz",
+    "compression": "gzip",
+    "sha256": "ddec31321442f8cc74916e363c3823d96e06db278b816ad04bbbd4962701866b",
+    "bytes": 14141992
+  },
+  "installed": {
+    "sha256": "7fa5fedf1dff41044ac160ce22d88f84e4ab1ca94ed18169eea522361980f362",
+    "bytes": 39428096,
+    "entryCount": 106553
+  }
+}

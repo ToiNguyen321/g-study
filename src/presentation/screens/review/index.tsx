@@ -38,6 +38,7 @@ type ReviewRoute = StaticScreenProps<
       tag?: string;
       vocabularyId?: string;
       senseId?: string;
+      deckId?: string;
     }
   | undefined
 >;
@@ -71,8 +72,14 @@ const ratingTones = {
 } as const;
 
 export function ReviewScreen({ route }: ReviewRoute) {
-  const { materialId, tag, vocabularyId, senseId } = route.params ?? {};
-  const model = useReviewViewModel(materialId, tag, vocabularyId, senseId);
+  const { materialId, tag, vocabularyId, senseId, deckId } = route.params ?? {};
+  const model = useReviewViewModel(
+    materialId,
+    tag,
+    vocabularyId,
+    senseId,
+    deckId,
+  );
   const navigation = useNavigation();
   const { showPopup } = useOverlays();
   const { width } = useWindowDimensions();
@@ -232,7 +239,7 @@ export function ReviewScreen({ route }: ReviewRoute) {
               labelKey="review.mode.stats"
               onPress={() => model.setStatsVisible(!model.statsVisible)}
             />
-            {!materialId && !vocabularyId && !state && (
+            {!materialId && !vocabularyId && !deckId && !state && (
               <IconButton
                 icon="bookOpen"
                 labelKey="review.deck.choose"
@@ -302,10 +309,7 @@ export function ReviewScreen({ route }: ReviewRoute) {
               loading={model.loading}
               saving={saving}
               showOptions={showOptions}
-              hasRouteScope={Boolean(materialId || vocabularyId)}
-              materialId={materialId}
-              vocabularyId={vocabularyId}
-              senseId={senseId}
+              hasRouteScope={Boolean(materialId || vocabularyId || deckId)}
               onChangeConfig={model.changeConfig}
               onStart={model.start}
               onStartPractice={model.startPractice}
@@ -483,7 +487,17 @@ export function ReviewScreen({ route }: ReviewRoute) {
             }
             variant="label"
           />
-          <View style={styles.deckBar} testID="review.progress">
+          <View
+            style={styles.deckBar}
+            testID="review.progress"
+            accessible
+            accessibilityRole="progressbar"
+            accessibilityValue={{
+              min: 0,
+              max: state.totals,
+              now: state.reviewed,
+            }}
+          >
             <Text variant="caption" accessibilityLiveRegion="polite">
               {state.reviewed +
                 '/' +
@@ -493,7 +507,8 @@ export function ReviewScreen({ route }: ReviewRoute) {
             </Text>
             <View style={styles.progressTrack}>
               <Animated.View
-                style={[styles.progressFill(100), { width: progressWidth }]}
+                style={[styles.progressFill, { width: progressWidth }]}
+                testID="review.progress.fill"
               />
             </View>
             {state.waitingCount > 0 && (

@@ -38,7 +38,7 @@ const columns = `word.id, word.surface_form, word.type, word.status, word.archiv
   (SELECT count(*) FROM vocabulary_senses sense
     WHERE sense.owner_id = word.owner_id AND sense.vocabulary_id = word.id AND sense.deleted_at IS NULL) AS sense_count`;
 const senseColumns =
-  'id, revision, explanation_language, meaning, definition, example, example_translation';
+  'id, revision, explanation_language, meaning, definition, example, example_translation, source_attribution';
 
 function saved<T>(value: T) {
   return { kind: 'right', value } as const;
@@ -218,13 +218,14 @@ export function createSqliteVocabularyRepository(
       sense.definition,
       sense.example,
       sense.exampleTranslation,
+      sense.sourceAttribution ?? null,
     ];
     const {
       rows: [row],
     } = original
       ? await tx.execute(
           `UPDATE vocabulary_senses
-       SET meaning = ?, normalized_meaning = ?, definition = ?, example = ?, example_translation = ?,
+       SET meaning = ?, normalized_meaning = ?, definition = ?, example = ?, example_translation = ?, source_attribution = ?,
          updated_at = ?, revision = revision + 1
        WHERE owner_id = ? AND vocabulary_id = ? AND id = ? AND revision = ? AND deleted_at IS NULL
        RETURNING ${senseColumns}`,
@@ -239,9 +240,9 @@ export function createSqliteVocabularyRepository(
         )
       : await tx.execute(
           `INSERT INTO vocabulary_senses
-        (meaning, normalized_meaning, definition, example, example_translation,
+        (meaning, normalized_meaning, definition, example, example_translation, source_attribution,
           owner_id, vocabulary_id, explanation_language, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING ${senseColumns}`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING ${senseColumns}`,
           [
             ...values,
             scope.ownerId,
@@ -349,9 +350,9 @@ export function createSqliteVocabularyRepository(
             status ?? null,
             query,
             query,
-            materialId ?? null,
-            materialId ?? null,
             query,
+            materialId ?? null,
+            materialId ?? null,
           ],
         );
         return saved(rows.map(mapWord));
@@ -516,17 +517,8 @@ export function createSqliteVocabularyRepository(
       patch(original, 'archived = ?', [Number(archived)], true),
     readerVocabulary(materialId, contentVersion) {
       return transact<ReaderVocabulary>(async tx => {
-        const terms = (
-          await tx.execute(
-            `SELECT word.id AS vocabulary_id, word.normalized_form, word.status FROM vocabulary word
-           WHERE ${wordScope} AND word.archived = 0 ORDER BY word.id`,
-            scopeParams,
-          )
-        ).rows.map(row => ({
-          normalizedForm: text(row, 'normalized_form'),
-          vocabularyId: text(row, 'vocabulary_id'),
-          status: wordStatus(row),
-        }));
+        // Only explicit occurrences are evidence for Reader marks. Manual words and
+        // identical text elsewhere must not inherit either the mark or its meaning.
         const occurrences = (
           await tx.execute(
             `SELECT occurrence.segment_id, occurrence.start_offset, occurrence.end_offset,
@@ -550,7 +542,7 @@ export function createSqliteVocabularyRepository(
           status: wordStatus(row),
           meaning: optionalText(row, 'linked_meaning'),
         }));
-        return saved({ terms, occurrences });
+        return saved({ occurrences });
       });
     },
   };

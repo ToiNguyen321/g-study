@@ -1,3 +1,5 @@
+import { createBundledDictionarySource } from '@/infrastructure/storage/bundled-dictionary';
+import type { ImportApproval } from '@/domain/use-cases/vocabulary/import-conflicts';
 import { createSqliteBackupRepository } from '@/data/repositories/backup/sqlite-backup-repository';
 import { createSqliteDashboardRepository } from '@/data/repositories/dashboard/sqlite-dashboard-repository';
 import { createSqliteSpeaking } from '@/data/repositories/speaking/sqlite-speaking';
@@ -25,9 +27,16 @@ import { createSampleAudio } from '@/domain/use-cases/audio/sample-audio';
 import { createSqliteAiCache } from '@/data/repositories/ai/sqlite-ai-cache';
 import { createSqliteLocalProfileRepository } from '@/data/repositories/local-profile/sqlite-local-profile-repository';
 import { createSqliteMaterialRepository } from '@/data/repositories/material/sqlite-material-repository';
+import { openSampleMaterial } from '@/data/repositories/material/sample-material';
 import { createSqliteReaderRepository } from '@/data/repositories/reader/sqlite-reader-repository';
 import { createSqliteTranslationRepository } from '@/data/repositories/translation/sqlite-translation-repository';
 import { createSqliteVocabularyRepository } from '@/data/repositories/vocabulary/sqlite-vocabulary-repository';
+import {
+  importVocabulary,
+  inspectVocabularyImport,
+} from '@/data/repositories/vocabulary/import-vocabulary';
+import { createDeckRepository } from '@/data/repositories/vocabulary/decks';
+import type { ImportItem } from '@/domain/use-cases/vocabulary/import-parser';
 import { createSqliteOfflineTts } from '@/data/repositories/audio/sqlite-offline-tts';
 import { createOfflineTts } from '@/domain/use-cases/audio/offline-tts';
 import type { OfflineTtsService } from '@/domain/use-cases/audio/offline-tts';
@@ -53,6 +62,10 @@ import { createTranslation } from '@/domain/use-cases/translation/translation';
 import { createReader } from '@/domain/use-cases/reader/reader';
 import { createVocabulary } from '@/domain/use-cases/vocabulary/vocabulary';
 import { openLocalDatabase } from '@/infrastructure/storage/open-local-database';
+import { dictionaryPackDescriptors } from '@/domain/entities/dictionary/pack-descriptors';
+import { createDictionaryFiles } from '@/infrastructure/storage/dictionary-files';
+import { downloadDictionarySecurely } from '@/infrastructure/storage/dictionary-download';
+import { createDictionaryManager } from '@/infrastructure/storage/dictionary-manager';
 
 /** Composes one database connection and coalesces concurrent startup requests. */
 export function createLocalApp(
@@ -61,6 +74,9 @@ export function createLocalApp(
 ) {
   let database: SqliteDatabase | undefined;
   let pending: Promise<ResultState<LocalWorkspace>> | undefined;
+  let dictionaryManager:
+    | Promise<ReturnType<typeof createDictionaryManager>>
+    | undefined;
   let recoveredTts = false;
   let widgetGenerationId = '00000000-0000-4000-8000-000000000001';
   let widgetRevision = 0;
@@ -137,6 +153,165 @@ export function createLocalApp(
   }
 
   return {
+    async recoverInvalidWorkspace(): Promise<ResultState<void>> {
+      if (!database)
+        return {
+          kind: 'left',
+          error: {
+            code: 'storage',
+            cause: new Error('Local database is unavailable.'),
+          },
+        };
+      try {
+        const {
+          rows: [settings],
+        } = await database.execute(
+          'SELECT id, owner_id FROM app_settings WHERE singleton = 1 AND deleted_at IS NULL',
+        );
+        if (
+          typeof settings?.id !== 'string' ||
+          typeof settings.owner_id !== 'string'
+        )
+          throw new Error('Local settings unavailable.');
+        return createSqliteLocalProfileRepository(
+          database,
+          now,
+        ).activateEnglishProfile({
+          id: settings.id,
+          ownerId: settings.owner_id,
+        });
+      } catch (cause) {
+        return { kind: 'left', error: { code: 'storage', cause } };
+      }
+    },
+    async offlineDictionary() {
+      if (!database) throw new Error('Local database is unavailable.');
+      dictionaryManager ??= createDictionaryFiles(
+        database,
+        downloadDictionarySecurely,
+      )
+        .then(({ registry, installer }) =>
+          createDictionaryManager(
+            dictionaryPackDescriptors,
+            registry,
+            installer,
+            createBundledDictionarySource(),
+          ),
+        )
+        .catch(error => {
+          dictionaryManager = undefined;
+          throw error;
+        });
+      return dictionaryManager;
+    },
+    async inspectVocabularyImport(
+      scope: MaterialScope,
+      explanationLanguage: string,
+      items: ImportItem[],
+    ) {
+      if (!database) throw new Error('Local database is unavailable.');
+      return inspectVocabularyImport(
+        database,
+        scope,
+        explanationLanguage,
+        items,
+      );
+    },
+    async activateEnglishProfile(
+      scope: Pick<LocalWorkspace['settings'], 'id' | 'ownerId'>,
+    ) {
+      if (!database)
+        return {
+          kind: 'left' as const,
+          error: {
+            code: 'storage' as const,
+            cause: new Error('Local database is unavailable.'),
+          },
+        };
+      return createSqliteLocalProfileRepository(
+        database,
+        now,
+      ).activateEnglishProfile(scope);
+    },
+    decks(scope: MaterialScope) {
+      if (!database) throw new Error('Local database is unavailable.');
+      return createDeckRepository(database, scope, now);
+    },
+    async importVocabulary(
+      scope: MaterialScope,
+      explanationLanguage: string,
+      items: ImportItem[],
+      deckName?: string,
+      existingDeckId?: string,
+      actionId?: string,
+      restoreArchived?: boolean,
+      approval?: ImportApproval,
+    ) {
+      if (!database)
+        return {
+          kind: 'left' as const,
+          error: {
+            code: 'storage' as const,
+            cause: new Error('Local database is unavailable.'),
+          },
+        };
+      return importVocabulary(
+        database,
+        scope,
+        explanationLanguage,
+        items,
+        now,
+        deckName,
+        existingDeckId,
+        actionId,
+        restoreArchived,
+        approval,
+      );
+    },
+    async completeOnboarding(
+      scope: Pick<LocalWorkspace['settings'], 'id' | 'ownerId'>,
+      materialId?: string,
+    ) {
+      if (!database)
+        return {
+          kind: 'left' as const,
+          error: {
+            code: 'storage' as const,
+            cause: new Error('Local database is unavailable.'),
+          },
+        };
+      return createSqliteLocalProfileRepository(
+        database,
+        now,
+      ).completeOnboarding(scope, materialId);
+    },
+    async consumeOnboardingTarget(
+      scope: Pick<LocalWorkspace['settings'], 'id' | 'ownerId'>,
+    ) {
+      if (!database)
+        return {
+          kind: 'left' as const,
+          error: {
+            code: 'storage' as const,
+            cause: new Error('Local database unavailable.'),
+          },
+        };
+      return createSqliteLocalProfileRepository(
+        database,
+        now,
+      ).consumeOnboardingTarget(scope);
+    },
+    async openSample(scope: MaterialScope) {
+      if (!database)
+        return {
+          kind: 'left' as const,
+          error: {
+            code: 'storage' as const,
+            cause: new Error('Local database is unavailable.'),
+          },
+        };
+      return openSampleMaterial(database, scope, now);
+    },
     offlinePlayer,
     offlineQueue,
     offlineTts(scope: MaterialScope) {

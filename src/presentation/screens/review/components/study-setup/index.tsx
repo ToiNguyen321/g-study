@@ -48,9 +48,6 @@ export function StudySetup({
   saving,
   showOptions,
   hasRouteScope,
-  materialId,
-  vocabularyId,
-  senseId,
   onChangeConfig,
   onStart,
   onStartPractice,
@@ -69,9 +66,6 @@ export function StudySetup({
   saving: boolean;
   showOptions: boolean;
   hasRouteScope: boolean;
-  materialId?: string;
-  vocabularyId?: string;
-  senseId?: string;
   onChangeConfig: (next: StudyConfig) => void;
   onStart: () => void;
   onStartPractice: () => void;
@@ -102,11 +96,12 @@ export function StudySetup({
                 ' ' +
                 translate('review.cardCount')}
             </Text>
-            {((!materialId && !vocabularyId) ||
-              (materialId && unfinished.session.materialId === materialId) ||
-              (vocabularyId &&
-                unfinished.session.vocabularyId === vocabularyId &&
-                unfinished.session.senseId === senseId)) && (
+            {(!hasRouteScope ||
+              (unfinished.session.materialId === config.materialId &&
+                unfinished.session.tag === config.tag &&
+                unfinished.session.vocabularyId === config.vocabularyId &&
+                unfinished.session.senseId === config.senseId &&
+                unfinished.session.deckId === config.deckId)) && (
               <Button
                 t18n="review.study.continue"
                 onPress={() => onResume(unfinished.session.id)}

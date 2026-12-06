@@ -1,5 +1,8 @@
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { useEffect, useState } from 'react';
+import { useRef } from 'react';
+import { useLocalWorkspace } from '@/app/local-workspace-provider';
+import { localApp } from '@/di/local-app';
 
 import type {
   DashboardError,
@@ -20,6 +23,43 @@ export function useHomeViewModel() {
     null,
   );
   const [attempt, setAttempt] = useState(0);
+  const { profile, languageProfile } = useLocalWorkspace();
+  const [sampleBusy, setSampleBusy] = useState(false);
+  const [sampleError, setSampleError] = useState(false);
+  const samplePending = useRef(false);
+  const sampleRequest = useRef(0);
+  useEffect(() => {
+    if (!focused) {
+      sampleRequest.current += 1;
+      setSampleBusy(false);
+    }
+    return () => {
+      sampleRequest.current += 1;
+    };
+  }, [focused]);
+  const openSample = async () => {
+    if (samplePending.current) return;
+    samplePending.current = true;
+    const request = sampleRequest.current;
+    setSampleBusy(true);
+    setSampleError(false);
+    const next = await localApp.openSample({
+      ownerId: profile.id,
+      languageProfileId: languageProfile.id,
+    });
+    if (request !== sampleRequest.current) {
+      samplePending.current = false;
+      return;
+    }
+    samplePending.current = false;
+    setSampleBusy(false);
+    if (next.kind === 'left') setSampleError(true);
+    else
+      navigation.navigate('Reader', {
+        materialId: next.value,
+        sampleHint: true,
+      });
+  };
 
   useEffect(() => {
     if (!focused) return;
@@ -40,6 +80,10 @@ export function useHomeViewModel() {
     result,
     summary,
     error,
+    sampleBusy,
+    sampleError,
+    openSample,
+    openImport: () => navigation.navigate('VocabularyImport'),
     refresh: () => setAttempt(value => value + 1),
     addFirstMaterial: () =>
       showEditor({

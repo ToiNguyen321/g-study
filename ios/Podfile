@@ -19,6 +19,8 @@ target 'GStudy' do
 
   # Keep the autolinked React Native wrapper and replace its pod's unavailable archive.
   pod 'onnxruntime-c', :podspec => 'podspecs/onnxruntime-c.podspec'
+  # Run node scripts/prepare-audio-alignment.mjs before pod install on a clean checkout.
+  pod 'GStudyAlignment', :path => '../vendor/audio-alignment'
 
   use_react_native!(
     :path => config[:reactNativePath],

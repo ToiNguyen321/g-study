@@ -1,0 +1,11 @@
+{
+  "repository": "https://github.com/skypediacode/english-vietnamese-dictionary",
+  "commit": "68a5594836e6df8a3fab6eae5efda870ec8044f1",
+  "sha256": "0166ecc317694b8cc210b634689b42302a7a4b11188c8810df31f5b5a90cd791",
+  "documents": {
+    "LICENSE": "9778073443aa790b47513f54aef4c49844a56ffe4e12bf937045e7d5d378612f",
+    "ATTRIBUTION.md": "c02a60928b132b0466779dfca3978fd559ddca3f2a084d39d0d5b3b8ea09585c"
+  },
+  "selection": null,
+  "distributionReview": "PENDING"
+}

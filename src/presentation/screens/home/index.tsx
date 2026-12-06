@@ -139,15 +139,36 @@ export function HomeScreen() {
                   </Block>
                 </Card>
               ) : (
-                <EmptyState
-                  titleKey="today.emptyMaterial"
-                  descriptionKey="today.emptyDescription"
-                  action={{
-                    labelKey: 'today.emptyMaterial',
-                    onPress: model.addFirstMaterial,
-                  }}
-                  testID="today.empty"
-                />
+                <Block gap="sm">
+                  <EmptyState
+                    titleKey="today.emptyMaterial"
+                    descriptionKey="today.emptyDescription"
+                    testID="today.empty"
+                  />
+                  {model.sampleError && (
+                    <Text t18n="onboarding.error" tone="error" />
+                  )}
+                  <Button
+                    t18n="onboarding.try"
+                    onPress={() => {
+                      void model.openSample();
+                    }}
+                    loading={model.sampleBusy}
+                    testID="today.sample"
+                  />
+                  <Button
+                    t18n="today.addReading"
+                    variant="outline"
+                    onPress={model.addFirstMaterial}
+                    testID="today.addReading"
+                  />
+                  <Button
+                    t18n="import.title"
+                    variant="outline"
+                    onPress={model.openImport}
+                    testID="today.import"
+                  />
+                </Block>
               )}
             </Block>
 

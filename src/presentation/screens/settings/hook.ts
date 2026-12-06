@@ -7,6 +7,8 @@ import {
   useOptionalLocalWorkspace,
 } from '@/app/local-workspace-provider';
 import { localApp } from '@/di/local-app';
+import { personalGemini } from '@/di/personal-gemini';
+import { translate } from '@/locales/i18n';
 import { sampleAudioDefaultVoice } from '@/domain/entities/audio/sample-audio';
 import type { ThemeMode } from '@/domain/entities/local-profile/theme-mode';
 import type { StudyWidgetPrivacyState } from '@/domain/entities/widget/study-widget';
@@ -33,9 +35,8 @@ export function useSettingsViewModel() {
     String(languageProfile?.dailyReviewGoal ?? 10),
   );
   const [locale, setLocale] = useState(languageProfile?.locale ?? 'en-US');
-  const [voice, setVoice] = useState(
-    languageProfile?.preferredVoice ?? sampleAudioDefaultVoice,
-  );
+  const [geminiConfigured, setGeminiConfigured] = useState<boolean>();
+  const [geminiReadError, setGeminiReadError] = useState(false);
   const [savingLearning, setSavingLearning] = useState(false);
   const [goalError, setGoalError] = useState(false);
   const [learningSaveError, setLearningSaveError] = useState(false);
@@ -54,6 +55,33 @@ export function useSettingsViewModel() {
   const savedGoal = languageProfile?.dailyReviewGoal;
   const savedLocale = languageProfile?.locale;
   const savedVoice = languageProfile?.preferredVoice;
+
+  // Refresh metadata on return from Gemini; the Settings summary never reads the key.
+  useEffect(() => {
+    if (!profile) return;
+    let active = true;
+    function refresh() {
+      setGeminiConfigured(undefined);
+      setGeminiReadError(false);
+      personalGemini
+        .configuration()
+        .then(result => {
+          if (!active) return;
+          if (result.kind === 'right')
+            setGeminiConfigured(result.value !== null);
+          else setGeminiReadError(true);
+        })
+        .catch(() => {
+          if (active) setGeminiReadError(true);
+        });
+    }
+    if (!navigation || navigation.isFocused()) refresh();
+    const unsubscribe = navigation?.addListener('focus', refresh);
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
+  }, [navigation, profile?.id]);
 
   useEffect(() => {
     if (
@@ -84,8 +112,7 @@ export function useSettingsViewModel() {
     if (savedGoal === undefined || savedLocale === undefined) return;
     setGoalInput(String(savedGoal));
     setLocale(savedLocale);
-    setVoice(savedVoice ?? sampleAudioDefaultVoice);
-  }, [savedGoal, savedLocale, savedVoice]);
+  }, [savedGoal, savedLocale]);
 
   const systemAppearanceKey: TranslationKey =
     rt.themeName === 'dark'
@@ -118,7 +145,8 @@ export function useSettingsViewModel() {
         {
           dailyReviewGoal: parsed,
           locale,
-          preferredVoice: voice,
+          // Voice is owned by Gemini settings; saving learning must retain its latest value.
+          preferredVoice: languageProfile.preferredVoice,
         },
       );
       if (result.kind === 'left') {
@@ -225,11 +253,17 @@ export function useSettingsViewModel() {
       setLocale(value);
       setLearningSaved(false);
     },
-    voice,
-    setVoice: (value: string) => {
-      setVoice(value);
-      setLearningSaved(false);
-    },
+    geminiDescription: `${translate(
+      geminiReadError
+        ? 'settings.gemini.statusUnknown'
+        : geminiConfigured === undefined
+        ? 'settings.gemini.checking'
+        : geminiConfigured
+        ? 'settings.gemini.configured'
+        : 'settings.gemini.unconfigured',
+    )} · ${translate('settings.learning.voice')}: ${
+      savedVoice ?? sampleAudioDefaultVoice
+    }`,
     savingLearning,
     goalError,
     learningSaveError,
@@ -248,6 +282,8 @@ export function useSettingsViewModel() {
     canGoBack: Boolean(navigation?.canGoBack()),
     openBackup: () => navigation?.navigate('BackupRestore'),
     openOfflineAudio: () => navigation?.navigate('OfflineVoice'),
+    openOfflineDictionary: () => navigation?.navigate('OfflineDictionary'),
+    openGemini: () => navigation?.navigate('GeminiSettings'),
     goBack: () => navigation?.goBack(),
   };
 }

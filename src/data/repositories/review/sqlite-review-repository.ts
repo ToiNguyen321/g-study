@@ -120,10 +120,16 @@ export const reviewOccurrenceMatches = `occ.owner_id = card.owner_id
 export function buildScopeFilter(
   materialId?: string,
   tag?: string,
+  deckId?: string,
 ): {
   clause: string;
   params: (string | number)[];
 } {
+  if (deckId)
+    return {
+      clause: `AND EXISTS (SELECT 1 FROM vocabulary_deck_items item JOIN vocabulary_decks deck ON deck.owner_id = item.owner_id AND deck.id = item.deck_id WHERE item.owner_id = card.owner_id AND item.sense_id = card.sense_id AND item.deck_id = ? AND item.deleted_at IS NULL AND deck.deleted_at IS NULL AND deck.archived = 0 AND deck.language_profile_id = card.language_profile_id)`,
+      params: [deckId],
+    };
   if (materialId) {
     return {
       clause: `AND EXISTS (
@@ -261,7 +267,7 @@ export function createSqliteReviewRepository(
     dueQueue(options) {
       const normalized =
         typeof options === 'number' ? { limit: options } : options ?? {};
-      const { limit, materialId, tag } = normalized;
+      const { limit, materialId, tag, deckId } = normalized;
       return transact(async tx => {
         const {
           rows: [profile],
@@ -278,7 +284,7 @@ export function createSqliteReviewRepository(
         const currentNow = now();
         const nowIso = currentNow.toISOString();
         const { clause: scopeClause, params: scopeFilterParams } =
-          buildScopeFilter(materialId, tag);
+          buildScopeFilter(materialId, tag, deckId);
         const scopeParams = [ownerId, languageProfileId, ...scopeFilterParams];
 
         const { rows: allCardRows } = await tx.execute(

@@ -20,6 +20,12 @@ export const styles = StyleSheet.create(
       alignItems: 'center',
       gap: spacing.sm,
     },
+    readyActions: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: spacing.sm,
+    },
+    readyAction: { flexGrow: 1, flexShrink: 1, flexBasis: 140 },
     transport: {
       flexDirection: 'row',
       flexWrap: 'wrap',

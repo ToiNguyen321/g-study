@@ -1,0 +1,61 @@
+{
+  "reviewer": "AI editorial spot review of actual pack rows; reference comparisons where linked; not an exhaustive review of 28,403 senses",
+  "findings": [
+    {
+      "term": "wind",
+      "senseId": "skypedia-sense-000000427751",
+      "field": "ipa",
+      "severity": "major",
+      "finding": "Nghĩa gió dùng IPA của động từ wind; cần phân biệt /wɪnd/ với /waɪnd/.",
+      "reference": "https://dictionary.cambridge.org/pronunciation/english/wind"
+    },
+    {
+      "term": "lead",
+      "senseId": "skypedia-sense-000000430936",
+      "field": "ipa",
+      "severity": "major",
+      "finding": "Nghĩa kim loại chì dùng IPA /liːd/ của động từ; kim loại cần /led/.",
+      "reference": "https://dictionary.cambridge.org/pronunciation/english/lead"
+    },
+    {
+      "term": "present",
+      "senseId": "skypedia-sense-000000260632",
+      "field": "example/partOfSpeech",
+      "severity": "major",
+      "finding": "Ví dụ dùng present như danh từ món quà trong khi nghĩa được gắn là tính từ có mặt; không minh họa nghĩa đã chọn.",
+      "reference": "https://dictionary.cambridge.org/dictionary/english/present"
+    },
+    {
+      "term": "water",
+      "senseId": "skypedia-sense-000000136397",
+      "field": "meaning/example",
+      "severity": "major",
+      "finding": "Bản dịch Tặng nước không tự nhiên; ví dụ water the issue không minh họa cho động vật uống nước. Cần review nguồn, không tự sửa trong pipeline.",
+      "reference": "https://dictionary.cambridge.org/dictionary/english/water"
+    },
+    {
+      "term": "happy",
+      "senseId": "skypedia-sense-000000163084",
+      "field": "example",
+      "severity": "moderate",
+      "finding": "Ví dụ nói cảm thấy vui sau tin tức, không thể hiện rõ nghĩa may mắn đang được gắn.",
+      "reference": "https://dictionary.cambridge.org/dictionary/english/happy"
+    },
+    {
+      "term": "habit",
+      "senseId": "skypedia-sense-000000212972",
+      "field": "example",
+      "severity": "moderate",
+      "finding": "Ví dụ là mẫu cụm với dấu ba chấm, không phải câu hoàn chỉnh; trường example có dữ liệu không đồng nghĩa đạt chất lượng câu mẫu.",
+      "reference": null
+    },
+    {
+      "term": "habit",
+      "senseId": "skypedia-sense-000000212973",
+      "field": "meaning/example",
+      "severity": "moderate",
+      "finding": "Nghĩa thể chất/vóc người là cách dùng hiếm; ví dụ muscular habit không phù hợp bộ từ thông dụng cho người mới. Cần đánh dấu nghĩa hiếm hoặc review thứ tự.",
+      "reference": null
+    }
+  ]
+}

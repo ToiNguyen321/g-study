@@ -15,6 +15,8 @@ import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
+import android.system.Os
+import android.system.OsConstants
 import android.util.AtomicFile
 import android.util.Base64
 import com.facebook.react.bridge.ActivityEventListener
@@ -25,7 +27,9 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.security.MessageDigest
 import java.util.UUID
+import java.util.zip.GZIPInputStream
 import java.util.concurrent.Executors
+import javax.net.ssl.HttpsURLConnection
 import org.json.JSONObject
 
 class GStudyMediaModule(private val context: ReactApplicationContext) :
@@ -46,7 +50,28 @@ class GStudyMediaModule(private val context: ReactApplicationContext) :
   private var ended = false
   private var pendingSeek: Int? = null
   private var focused = false
-  private var foreground = true
+  @Volatile private var foreground = true
+  private val alignmentIo = Executors.newSingleThreadExecutor()
+  private val audioAlignment by lazy { GStudyAudioAlignment(context) }
+
+  override fun alignReferenceAudio(fileId: String, checksum: String, sentencesJson: String, promise: Promise) {
+    alignmentIo.execute {
+      try {
+        if (!Regex("[a-f0-9-]{36}").matches(fileId)) { promise.resolve("[]"); return@execute }
+        val file = File(directory, "$fileId.wav")
+        // Android may alias the app's data root. Reject the child symlink itself,
+        // while comparing ownership against the canonical sandbox parent.
+        if (file.canonicalFile.parentFile != directory.canonicalFile || OsConstants.S_ISLNK(Os.lstat(file.absolutePath).st_mode)) {
+          if (BuildConfig.DEBUG) android.util.Log.d("GStudyAlignment", "Managed path rejected")
+          promise.resolve("[]"); return@execute
+        }
+        promise.resolve(audioAlignment.align(file, checksum, sentencesJson) { foreground })
+      } catch (error: Throwable) {
+        if (BuildConfig.DEBUG) android.util.Log.w("GStudyAlignment", "Optional analysis unavailable: ${error.javaClass.simpleName}")
+        promise.resolve("[]")
+      }
+    }
+  }
 
   private data class Capture(
     val session: String, val id: String, val temporary: File,
@@ -55,6 +80,11 @@ class GStudyMediaModule(private val context: ReactApplicationContext) :
   private var capture: Capture? = null
   private var pendingExport: Pair<Promise, ByteArray>? = null
   private var pendingImport: Promise? = null
+  private var pendingVocabulary = false
+  @Volatile private var dictionaryConnection: HttpsURLConnection? = null
+  @Volatile private var dictionaryCanceled = false
+  @Volatile private var dictionaryBusy = false
+  private val dictionaryIo = Executors.newSingleThreadExecutor()
   private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
     if (change < 0) playback.post {
       cancelCapture()
@@ -225,7 +255,7 @@ class GStudyMediaModule(private val context: ReactApplicationContext) :
             ended = position == current.duration
           }
           "speed" -> {
-            require(value in 0.849..1.251)
+            require(value in 0.749..1.501)
             val snapped = (Math.round(value * 20.0) / 20.0).toFloat()
             if (current.isPlaying) current.playbackParams = current.playbackParams.setSpeed(snapped)
             speed = snapped
@@ -665,6 +695,177 @@ class GStudyMediaModule(private val context: ReactApplicationContext) :
     }
   }
 
+  override fun pickVocabularyFile(promise: Promise) {
+    if (pendingExport != null || pendingImport != null) { promise.reject("unavailable", "Picker is busy"); return }
+    val activity = context.currentActivity ?: run { promise.reject("unavailable", "Activity is unavailable"); return }
+    try {
+      pendingImport = promise
+      pendingVocabulary = true
+      val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+        addCategory(Intent.CATEGORY_OPENABLE)
+        type = "*/*"
+        putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("text/plain", "text/csv", "text/tab-separated-values", "application/json"))
+      }
+      activity.startActivityForResult(intent, PICK_BACKUP_REQUEST)
+    } catch (_: Exception) {
+      pendingImport = null
+      pendingVocabulary = false
+      promise.reject("unavailable", "Picker could not be opened")
+    }
+  }
+
+  override fun isManagedDictionaryPath(path: String, promise: Promise) {
+    try {
+      val roots = listOf(File(context.filesDir, "gstudy-dictionary"), File(context.cacheDir, "gstudy-dictionary-basic"))
+      val candidate = File(path)
+      val valid = roots.any { root ->
+        val validRoot = root.absoluteFile == root.canonicalFile && root.isDirectory
+        candidate.absolutePath == path && validRoot &&
+          (candidate.absoluteFile == root.absoluteFile || (candidate.parentFile?.absoluteFile == root.absoluteFile && candidate.absoluteFile == candidate.canonicalFile && candidate.isFile))
+      }
+      promise.resolve(valid)
+    } catch (_: Exception) { promise.resolve(false) }
+  }
+
+  private fun dictionaryHttps(url: java.net.URL): Boolean =
+    url.protocol == "https" && url.userInfo == null && url.ref == null && (url.port == -1 || url.port == 443)
+
+  private fun dictionaryRelease(url: java.net.URL): Boolean = dictionaryHttps(url) &&
+    url.host == "github.com" && url.query == null &&
+    Regex("/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/releases/download/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+").matches(url.path)
+
+  override fun downloadDictionary(url: String, destination: String, maxBytes: Double, promise: Promise) {
+    val cap = maxBytes.toLong()
+    val directory = File(context.filesDir, "gstudy-dictionary")
+    if (directory.absoluteFile != directory.canonicalFile || !directory.isDirectory) { promise.reject("invalid", "Invalid dictionary directory"); return }
+    val expected = File(directory, "download-stage.sqlite").absoluteFile
+    if (expected != expected.canonicalFile) { promise.reject("invalid", "Invalid dictionary staging file"); return }
+    val target = File(destination).canonicalFile
+    val parsed = try { java.net.URL(url) } catch (_: Exception) { null }
+    if (parsed == null || !dictionaryRelease(parsed) || cap <= 0 || cap.toDouble() != maxBytes || cap > 20L * 1024 * 1024 || target != expected || !expected.path.startsWith(context.filesDir.canonicalPath + File.separator)) {
+      promise.reject("invalid", "Invalid dictionary download"); return
+    }
+    synchronized(this) {
+      if (dictionaryBusy) { promise.reject("unavailable", "Download is busy"); return }
+      dictionaryCanceled = false
+      dictionaryBusy = true
+    }
+    try { dictionaryIo.execute {
+      var connection: HttpsURLConnection? = null
+      val deadline = SystemClock.elapsedRealtime() + 180000
+      try {
+        var current = parsed
+        var redirects = 0
+        while (true) {
+          check(!dictionaryCanceled && SystemClock.elapsedRealtime() < deadline)
+          // Every new connection starts with no auth/cookie headers. Never auto-follow.
+          connection = current.openConnection() as HttpsURLConnection
+          dictionaryConnection = connection
+          connection.instanceFollowRedirects = false
+          connection.connectTimeout = 30000
+          connection.readTimeout = 30000
+          connection.useCaches = false
+          connection.setRequestProperty("Accept-Encoding", "identity")
+          connection.connect()
+          val code = connection.responseCode
+          if (code !in listOf(301, 302, 303, 307, 308)) break
+          check(redirects++ < 5)
+          val next = java.net.URL(current, connection.getHeaderField("Location") ?: error("Missing redirect"))
+          check(dictionaryHttps(next) && (next.host == "release-assets.githubusercontent.com" || (next.host == "github.com" && next.path == parsed.path)))
+          connection.disconnect()
+          current = next
+        }
+        check(!dictionaryCanceled && connection.responseCode == 200)
+        val encoding = connection.getHeaderField("Content-Encoding")
+        check(encoding == null || encoding.equals("identity", true))
+        val length = connection.contentLengthLong
+        check(length < 0 || length <= cap)
+        connection.inputStream.use { input -> target.outputStream().use { output ->
+          val buffer = ByteArray(32768)
+          var written = 0L
+          while (true) {
+            check(!dictionaryCanceled && SystemClock.elapsedRealtime() < deadline)
+            val count = input.read(buffer)
+            if (count < 0) break
+            check(count.toLong() <= cap - written)
+            output.write(buffer, 0, count)
+            written += count
+          }
+          check(written > 0)
+          output.flush()
+          output.fd.sync()
+        } }
+        check(!dictionaryCanceled)
+        promise.resolve(null)
+      } catch (_: Exception) {
+        target.delete()
+        promise.reject("storage", "Dictionary download failed")
+      } finally {
+        connection?.disconnect()
+        dictionaryConnection = null
+        dictionaryBusy = false
+      }
+    } } catch (_: java.util.concurrent.RejectedExecutionException) {
+      dictionaryBusy = false
+      promise.reject("unavailable", "Download is unavailable")
+    }
+  }
+
+  override fun extractDictionaryGzip(source: String, destination: String, maxBytes: Double, promise: Promise) {
+    val cap = maxBytes.toLong()
+    val directory = File(context.filesDir, "gstudy-dictionary")
+    val input = File(source)
+    val output = File(destination)
+    try {
+      check(directory.isDirectory && directory.absoluteFile == directory.canonicalFile)
+      check(input.canonicalFile == File(directory, "download-stage.sqlite").canonicalFile && input.isFile && !OsConstants.S_ISLNK(Os.lstat(source).st_mode))
+      check(output.absoluteFile == File(directory, "extract-stage.sqlite").absoluteFile && output.absoluteFile == output.canonicalFile && !output.exists())
+      check(cap > 0 && cap.toDouble() == maxBytes && cap <= 50L * 1024 * 1024)
+    } catch (_: Exception) { promise.reject("invalid", "Invalid dictionary extraction"); return }
+    synchronized(this) {
+      if (dictionaryBusy) { promise.reject("unavailable", "Dictionary transfer is busy"); return }
+      dictionaryCanceled = false
+      dictionaryBusy = true
+    }
+    try { dictionaryIo.execute {
+      try {
+        input.inputStream().buffered().use { raw ->
+          raw.mark(2)
+          check(raw.read() == 0x1f && raw.read() == 0x8b)
+          raw.reset()
+          GZIPInputStream(raw, 32768).use { gzip -> output.outputStream().use { target ->
+            val buffer = ByteArray(32768)
+            var written = 0L
+            while (true) {
+              check(!dictionaryCanceled)
+              val count = gzip.read(buffer)
+              if (count < 0) break
+              check(count.toLong() <= cap - written)
+              target.write(buffer, 0, count)
+              written += count
+            }
+            check(written > 0 && !dictionaryCanceled)
+            target.flush()
+            target.fd.sync()
+          } }
+        }
+        promise.resolve(null)
+      } catch (_: Exception) {
+        output.delete()
+        promise.reject("invalid", "Dictionary gzip extraction failed")
+      } finally { dictionaryBusy = false }
+    } } catch (_: java.util.concurrent.RejectedExecutionException) {
+      dictionaryBusy = false
+      promise.reject("unavailable", "Dictionary extraction unavailable")
+    }
+  }
+
+  override fun cancelDictionaryDownload(promise: Promise) {
+    dictionaryCanceled = true
+    dictionaryConnection?.disconnect()
+    promise.resolve(null)
+  }
+
   override fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int, data: Intent?) {
     if (requestCode == EXPORT_BACKUP_REQUEST) {
       val active = pendingExport ?: return
@@ -689,6 +890,8 @@ class GStudyMediaModule(private val context: ReactApplicationContext) :
     } else if (requestCode == PICK_BACKUP_REQUEST) {
       val promise = pendingImport ?: return
       pendingImport = null
+      val vocabulary = pendingVocabulary
+      pendingVocabulary = false
       val uri = data?.data
       if (resultCode != Activity.RESULT_OK || uri == null) {
         promise.resolve(null)
@@ -696,18 +899,28 @@ class GStudyMediaModule(private val context: ReactApplicationContext) :
       }
       io.execute {
         try {
+          if (vocabulary) {
+            val filename = context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+              if (cursor.moveToFirst()) cursor.getString(0) else null
+            } ?: throw IllegalArgumentException("Missing file name")
+            require(filename.substringAfterLast('.', "").lowercase() in setOf("txt", "csv", "tsv", "json"))
+          }
           val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
             val output = ByteArrayOutputStream()
             val buffer = ByteArray(8192)
             while (true) {
               val count = input.read(buffer)
               if (count < 0) break
-              check(count <= BACKUP_MAX_BYTES - output.size())
+              val limit = if (vocabulary) 2 * 1024 * 1024 else BACKUP_MAX_BYTES
+              check(count <= limit - output.size())
               output.write(buffer, 0, count)
             }
             output.toByteArray()
           } ?: throw IllegalStateException("Input stream unavailable")
-          promise.resolve(Base64.encodeToString(bytes, Base64.NO_WRAP))
+          if (vocabulary) {
+            val decoder = Charsets.UTF_8.newDecoder().onMalformedInput(java.nio.charset.CodingErrorAction.REPORT).onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+            promise.resolve(decoder.decode(java.nio.ByteBuffer.wrap(bytes)).toString())
+          } else promise.resolve(Base64.encodeToString(bytes, Base64.NO_WRAP))
         } catch (_: Exception) {
           promise.reject("storage", "Backup archive could not be read")
         }
@@ -726,6 +939,9 @@ class GStudyMediaModule(private val context: ReactApplicationContext) :
     context.removeActivityEventListener(this)
     playback.post { cancelCapture(); releasePlayer(); thread.quitSafely() }
     io.shutdown()
+    dictionaryCanceled = true
+    dictionaryConnection?.disconnect()
+    dictionaryIo.shutdown()
     super.invalidate()
   }
 }

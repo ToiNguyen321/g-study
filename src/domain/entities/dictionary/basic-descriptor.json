@@ -1,0 +1,15 @@
+{
+  "id": "dictionary-basic",
+  "version": "1",
+  "schemaVersion": 1,
+  "targetLanguage": "en",
+  "explanationLanguage": "vi",
+  "filename": "dictionary-basic-v1.sqlite",
+  "sha256": "0699642c80a7182ab0c2f4191b99bdd6e4debc96e8531431395caa38a3ad0dee",
+  "installedBytes": 7749632,
+  "entryCount": 7005,
+  "source": "Skypedia · Basic",
+  "sourceVersion": "68a5594836e6df8a3fab6eae5efda870ec8044f1",
+  "license": "CC BY-SA 4.0 (upstream claim; distribution review pending)",
+  "attribution": "Skypedia / MinhQND / Wiktionary; Wikipedia–Leipzig selection. See bundled LICENSE and ATTRIBUTION. Local QA build; distribution not cleared."
+}

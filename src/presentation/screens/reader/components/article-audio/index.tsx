@@ -1,9 +1,13 @@
 import { useIsFocused } from '@react-navigation/native';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { ComponentProps } from 'react';
 
 import { View } from 'react-native';
 
+import { useLocalWorkspace } from '@/app/local-workspace-provider';
+import { composeSampleAudio } from '@/di/sample-audio';
+import { sampleAudioDefaultVoice } from '@/domain/entities/audio/sample-audio';
+import { planArticleSpeech } from '@/domain/use-cases/audio/chunk-text';
 import type { OfflineConfig } from '@/domain/entities/audio/offline-tts';
 import type {
   AudioResult,
@@ -11,11 +15,14 @@ import type {
 } from '@/domain/entities/audio/sample-audio';
 import { Block } from '@/presentation/components/block';
 import { Button } from '@/presentation/components/button';
+import { IconButton } from '@/presentation/components/icon-button';
 import { Loading } from '@/presentation/components/loading';
 import { MaterialAudio } from '@/presentation/components/material-audio';
 import { Text } from '@/presentation/components/text';
 import { useOfflineTts } from '@/presentation/hooks/use-offline-tts';
 import { offlineTtsErrorKey } from '@/presentation/utils/offline-tts-error';
+
+import { styles } from './styles';
 
 type Props = Omit<ComponentProps<typeof MaterialAudio>, 'offlineConfig'> & {
   provider: SampleAudioProvider;
@@ -31,21 +38,99 @@ export function ReaderArticleAudio({ provider, ...props }: Props) {
 }
 
 function KittenArticleAudio(props: Omit<Props, 'provider'>) {
-  const { id, contentVersion } = props.document;
+  const { id, contentVersion, segments } = props.document;
+  // Saving reading progress changes the Reader document object on each sentence.
+  // Only content identity may reset provider resolution; resetting on progress
+  // would unmount the player and abort the article after its first sentence.
+  const audioDocument = useMemo(
+    () => ({ id, contentVersion, segments }),
+    [id, contentVersion, segments],
+  );
   const tts = useOfflineTts();
   const focused = useIsFocused();
+  const { profile, languageProfile } = useLocalWorkspace();
+  const [useGeminiCache, setUseGeminiCache] = useState(false);
   const [selection, setSelection] =
     useState<AudioResult<OfflineConfig | null>>();
   useEffect(() => {
     if (!focused) return;
     let current = true;
-    tts.settingsFor({ materialId: id, contentVersion }).then(result => {
-      if (current) setSelection(result);
+    setSelection(undefined);
+    setUseGeminiCache(false);
+    async function resolveAudio() {
+      const result = await tts.settingsFor({ materialId: id, contentVersion });
+      const config = result.kind === 'right' ? result.value : null;
+      const offline = config
+        ? await Promise.all(
+            segments.map(segment =>
+              tts.readSentence(
+                {
+                  materialId: id,
+                  contentVersion,
+                  segmentId: segment.id,
+                  text: segment.text,
+                },
+                config,
+              ),
+            ),
+          )
+        : [];
+      // Prefer a complete offline article; a saved Gemini article remains playable
+      // without installing a model or granting consent to synthesize it again.
+      let cachedGemini = false;
+      if (
+        !config ||
+        offline.some(clip => clip.kind === 'left' || !clip.value)
+      ) {
+        const { audio } = composeSampleAudio(
+          { ownerId: profile.id, languageProfileId: languageProfile.id },
+          languageProfile.locale,
+          languageProfile.preferredVoice ?? sampleAudioDefaultVoice,
+        );
+        for (const { source, sentences } of planArticleSpeech(audioDocument)) {
+          if (!current) return;
+          const clip = await audio.read(source);
+          if (clip.kind === 'right' && clip.value) {
+            cachedGemini = true;
+            break;
+          }
+          for (const sentence of sentences) {
+            const saved = await audio.read(sentence);
+            if (saved.kind === 'right' && saved.value) {
+              cachedGemini = true;
+              break;
+            }
+          }
+          if (cachedGemini) break;
+        }
+      }
+      if (current) {
+        setUseGeminiCache(cachedGemini);
+        setSelection(result);
+      }
+    }
+    resolveAudio().catch(() => {
+      if (current) setSelection({ kind: 'left', error: { code: 'storage' } });
     });
     return () => {
       current = false;
     };
-  }, [tts, id, contentVersion, focused]);
+  }, [
+    tts,
+    id,
+    contentVersion,
+    focused,
+    audioDocument,
+    segments,
+    profile.id,
+    languageProfile.id,
+    languageProfile.locale,
+    languageProfile.preferredVoice,
+  ]);
+
+  if (selection && useGeminiCache) {
+    return <MaterialAudio {...props} embedded cacheOnly />;
+  }
 
   const config = selection?.kind === 'right' ? selection.value : null;
   if (config) {
@@ -61,7 +146,22 @@ function KittenArticleAudio(props: Omit<Props, 'provider'>) {
   return (
     <View testID="reader.audio.material.panel">
       <Block gap="sm">
-        <Text t18n="reader.audio.provider.kitten" variant="label" />
+        <View style={styles.header}>
+          <View style={styles.title}>
+            <Text t18n="reader.audio.provider.kitten" variant="label" />
+          </View>
+          <View style={styles.actions}>
+            {props.headerActions}
+            {props.onClose && (
+              <IconButton
+                icon="close"
+                labelKey="common.dismiss"
+                onPress={props.onClose}
+                testID="reader.audio.material.close"
+              />
+            )}
+          </View>
+        </View>
         {!selection ? (
           <Loading />
         ) : (
@@ -75,22 +175,17 @@ function KittenArticleAudio(props: Omit<Props, 'provider'>) {
               }
             />
             {props.onPrepareOffline && (
-              <Button
-                t18n="offlineTts.lesson"
-                onPress={props.onPrepareOffline}
-                testID="reader.audio.material.offlineSetup"
-              />
+              <View style={styles.setup}>
+                <Button
+                  variant="secondary"
+                  t18n="offlineTts.lesson"
+                  onPress={props.onPrepareOffline}
+                  testID="reader.audio.material.offlineSetup"
+                />
+              </View>
             )}
           </>
         )}
-        {props.onClose && (
-          <Button
-            t18n="common.dismiss"
-            variant="ghost"
-            onPress={props.onClose}
-          />
-        )}
-        {props.headerActions}
       </Block>
     </View>
   );

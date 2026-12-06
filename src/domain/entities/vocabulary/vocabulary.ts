@@ -24,6 +24,7 @@ export type WordDraft = {
 };
 
 export type SenseDraft = {
+  sourceAttribution?: string;
   meaning: string;
   definition: string;
   example: string;
@@ -70,12 +71,8 @@ export type VocabularyFilter = {
   materialId?: string;
 };
 
+/** Saved occurrences from one material/content version; word identity alone never creates a Reader mark. */
 export type ReaderVocabulary = {
-  terms: {
-    vocabularyId?: string;
-    normalizedForm: string;
-    status: VocabularyStatus;
-  }[];
   occurrences: (ReaderSelection & {
     segmentId: string;
     status: VocabularyStatus;

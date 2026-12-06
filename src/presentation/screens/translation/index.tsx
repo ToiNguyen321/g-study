@@ -41,6 +41,48 @@ function TranslationContent({ params }: { params: TranslationParams }) {
         keyboardAware
         safeAreaEdges={['left', 'right', 'bottom']}
         testID="translation.screen.root"
+        footer={
+          model.change ? (
+            <Card>
+              <Block gap="sm">
+                <Text t18n="translation.discard" accessibilityRole="alert" />
+                <Button
+                  t18n="library.editor.discard"
+                  variant="destructive"
+                  onPress={model.confirmDiscard}
+                  testID="translation.discard"
+                />
+                <Button
+                  t18n="common.continueEditing"
+                  variant="ghost"
+                  onPress={model.stay}
+                />
+              </Block>
+            </Card>
+          ) : (
+            !model.documentError &&
+            model.result?.kind === 'right' &&
+            attempt?.status === 'draft' && (
+              <Block gap="sm">
+                <Button
+                  t18n="translation.saveDraft"
+                  variant="outline"
+                  onPress={() => model.save(false)}
+                  disabled={locked || model.answer === attempt.userAnswer}
+                  loading={model.busy === 'save'}
+                  testID="translation.draft.save"
+                />
+                <Button
+                  t18n="translation.submit"
+                  onPress={() => model.save(true)}
+                  disabled={locked || model.answer.trim().length === 0}
+                  loading={model.busy === 'submit'}
+                  testID="translation.submit"
+                />
+              </Block>
+            )
+          )
+        }
       >
         <Block gap="md">
           {model.documentError ? (
@@ -134,29 +176,6 @@ function TranslationContent({ params }: { params: TranslationParams }) {
                             accessibilityRole="alert"
                           />
                         )}
-                        {model.change === null && (
-                          <>
-                            <Button
-                              t18n="translation.saveDraft"
-                              variant="outline"
-                              onPress={() => model.save(false)}
-                              disabled={
-                                locked || model.answer === attempt.userAnswer
-                              }
-                              loading={model.busy === 'save'}
-                              testID="translation.draft.save"
-                            />
-                            <Button
-                              t18n="translation.submit"
-                              onPress={() => model.save(true)}
-                              disabled={
-                                locked || model.answer.trim().length === 0
-                              }
-                              loading={model.busy === 'submit'}
-                              testID="translation.submit"
-                            />
-                          </>
-                        )}
                       </>
                     ) : (
                       <>
@@ -177,24 +196,6 @@ function TranslationContent({ params }: { params: TranslationParams }) {
                 )
               )}
             </>
-          )}
-          {model.change && (
-            <Card>
-              <Block gap="sm">
-                <Text t18n="translation.discard" accessibilityRole="alert" />
-                <Button
-                  t18n="library.editor.discard"
-                  variant="destructive"
-                  onPress={model.confirmDiscard}
-                  testID="translation.discard"
-                />
-                <Button
-                  t18n="common.continueEditing"
-                  variant="ghost"
-                  onPress={model.stay}
-                />
-              </Block>
-            </Card>
           )}
           {model.history?.kind === 'left' && (
             <ErrorState

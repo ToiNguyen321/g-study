@@ -11,7 +11,7 @@ export function createReview(repository: ReviewRepository) {
     dueQueue(options?: number | ReviewQueueOptions) {
       const normalized: ReviewQueueOptions =
         typeof options === 'number' ? { limit: options } : options ?? {};
-      const { limit, materialId, tag } = normalized;
+      const { limit, materialId, tag, deckId } = normalized;
       if (
         limit !== undefined &&
         (!Number.isSafeInteger(limit) || limit < 1 || limit > 100)
@@ -24,13 +24,17 @@ export function createReview(repository: ReviewRepository) {
       if (tag !== undefined && !tag.trim()) {
         return Promise.resolve(reviewFailure('validation'));
       }
-      if (materialId !== undefined && tag !== undefined) {
+      if (
+        [materialId, tag, deckId].filter(Boolean).length > 1 ||
+        (deckId !== undefined && !deckId.trim())
+      ) {
         return Promise.resolve(reviewFailure('validation'));
       }
       return repository.dueQueue({
         limit,
         materialId: materialId?.trim(),
         tag: tag?.trim(),
+        deckId: deckId?.trim(),
       });
     },
     decks() {

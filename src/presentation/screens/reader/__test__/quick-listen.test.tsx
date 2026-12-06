@@ -99,6 +99,8 @@ describe('[Reader] One-tap sentence audio playback', () => {
     );
 
     const root = await render(<App />);
+    const skip = findNative(root, 'onboarding.skip')[0];
+    if (skip) await press(skip);
     const enter = async (testID: string, value: string) => {
       const input = root
         .findAllByType(TextInput)
@@ -120,8 +122,12 @@ describe('[Reader] One-tap sentence audio playback', () => {
     // First tap when uncached: skips options popup, opens player without auto-generating.
     await press(findNative(root, 'reader.audio.quick')[0]);
     expect(findNative(root, 'sampleAudio.root')).toHaveLength(1);
-    expect(findNative(root, 'sampleAudio.generate')).toHaveLength(1);
+    expect(findNative(root, 'sampleAudio.generate')).toHaveLength(0);
+    expect(findNative(root, 'reader.audio.provider.setup')).toHaveLength(1);
     expect(mockRequest).not.toHaveBeenCalled();
+    await press(findNative(root, 'reader.audio.open')[0]);
+    await press(findNative(root, 'reader.audio.provider.gemini')[0]);
+    await press(findNative(root, 'reader.audio.sentence.open')[0]);
 
     // Generate audio, then close player.
     await press(findNative(root, 'sampleAudio.generate')[0]);
@@ -168,7 +174,12 @@ describe('[Reader] One-tap sentence audio playback', () => {
       });
       await press(findNative(root, 'reader.audio.material.sentence.submit')[0]);
       await press(findNative(root, 'reader.audio.material.generate')[0]);
-      await act(async () => new Promise(resolve => setTimeout(resolve, 30)));
+      await act(
+        async () =>
+          new Promise<void>(resolve =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          ),
+      );
       expect(scrollSpy).toHaveBeenCalledWith(
         expect.objectContaining({ index: 1, animated: true }),
       );
@@ -199,9 +210,10 @@ describe('[Reader] One-tap sentence audio playback', () => {
       await press(findNative(root, 'reader.audio.open')[0]);
       await press(findNative(root, 'reader.audio.provider.kitten')[0]);
       await press(findNative(root, 'app.popup.dismiss')[0]);
-      expect(
-        findNative(root, 'reader.audio.material.offlineSetup'),
-      ).toHaveLength(1);
+      expect(findNative(root, 'reader.audio.material.cached')).toHaveLength(1);
+      expect(findNative(root, 'reader.audio.material.generate')).toHaveLength(
+        0,
+      );
     } finally {
       scrollSpy.mockRestore();
     }

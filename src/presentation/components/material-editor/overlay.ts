@@ -18,7 +18,8 @@ export function useMaterialEditorOverlay() {
           props.original === null
             ? 'library.editor.addTitle'
             : 'library.editor.editTitle',
-        scroll: true,
+        scroll: false,
+        contentPadding: false,
         onRequestClose: dismiss => {
           if (closeRequest.current === null) {
             dismiss();

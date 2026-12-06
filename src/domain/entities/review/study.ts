@@ -14,6 +14,7 @@ export const studyFilters = [
 ] as const;
 export type StudyFilter = (typeof studyFilters)[number];
 export type StudyScope = {
+  deckId?: string;
   materialId?: string;
   tag?: string;
   vocabularyId?: string;

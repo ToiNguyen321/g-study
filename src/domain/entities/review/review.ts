@@ -47,6 +47,7 @@ export type ReviewDeckStats = {
 };
 
 export type ReviewQueueOptions = {
+  deckId?: string;
   limit?: number;
   materialId?: string;
   tag?: string;

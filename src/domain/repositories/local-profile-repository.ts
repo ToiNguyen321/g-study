@@ -11,6 +11,16 @@ export type LearningPreferencesInput = {
 export interface LocalProfileRepository {
   /** Loads the existing local workspace or creates its default graph atomically. */
   initialize(): Promise<ResultState<LocalWorkspace>>;
+  activateEnglishProfile(
+    scope: Pick<LocalWorkspace['settings'], 'id' | 'ownerId'>,
+  ): Promise<ResultState<void>>;
+  completeOnboarding(
+    scope: Pick<LocalWorkspace['settings'], 'id' | 'ownerId'>,
+    materialId?: string,
+  ): Promise<ResultState<void>>;
+  consumeOnboardingTarget(
+    scope: Pick<LocalWorkspace['settings'], 'id' | 'ownerId'>,
+  ): Promise<ResultState<string | null>>;
   setThemeMode(
     scope: Pick<LocalWorkspace['settings'], 'id' | 'ownerId'>,
     mode: ThemeMode,

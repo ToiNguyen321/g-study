@@ -18,6 +18,7 @@ import { useOverlays } from '@/presentation/components/overlay-host/hook';
 import { ScreenWrapper } from '@/presentation/components/screen-wrapper';
 import { Text } from '@/presentation/components/text';
 import { useOfflineClip } from '@/presentation/hooks/use-offline-clip';
+import { offlineModelLabels } from '@/presentation/utils/offline-model-label';
 import { offlineTtsErrorKey } from '@/presentation/utils/offline-tts-error';
 
 import { useOfflineLessonAudio } from './hook';
@@ -40,8 +41,7 @@ export function OfflineLessonAudioScreen({ route }: Route) {
   const preview = useOfflineClip();
   const { document, config, sources, ready, job, busy, progress } = model;
   const catalog = model.models.filter(entry => entry.installed);
-  const activeName =
-    model.models.find(item => item.id === config?.model)?.name ?? config?.model;
+  const activeName = config ? offlineModelLabels[config.model] : undefined;
   const readyCount = ready ?? 0;
   const canGenerate = catalog.some(item => item.id === config?.model);
   const openModels = () =>
@@ -54,7 +54,7 @@ export function OfflineLessonAudioScreen({ route }: Route) {
           {catalog.map(item => (
             <Button
               key={item.id}
-              text={item.name}
+              text={offlineModelLabels[item.id]}
               selected={config?.model === item.id}
               variant={config?.model === item.id ? 'secondary' : 'outline'}
               onPress={() => {

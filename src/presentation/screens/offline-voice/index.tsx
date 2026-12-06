@@ -1,3 +1,4 @@
+import { View } from 'react-native';
 import { useEffect, useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import type { StaticScreenProps } from '@react-navigation/native';
@@ -18,9 +19,11 @@ import { useOverlays } from '@/presentation/components/overlay-host/hook';
 import { ScreenWrapper } from '@/presentation/components/screen-wrapper';
 import { Text } from '@/presentation/components/text';
 import { useOfflineClip } from '@/presentation/hooks/use-offline-clip';
+import { offlineModelLabels } from '@/presentation/utils/offline-model-label';
 import { offlineTtsErrorKey } from '@/presentation/utils/offline-tts-error';
 
 import { useOfflineVoice } from './hook';
+import { styles } from './styles';
 
 type Section = 'models' | 'voices' | 'storage';
 type Route = StaticScreenProps<{ section?: Section } | undefined>;
@@ -93,11 +96,24 @@ export function OfflineVoiceScreen({ route }: Route) {
         onBack={navigation.goBack}
         testID="offlineTts.header"
       />
-      <ScreenWrapper scroll safeAreaEdges={['left', 'right', 'bottom']}>
+      <ScreenWrapper
+        scroll
+        safeAreaEdges={['left', 'right', 'bottom']}
+        testID="offlineTts.screen"
+        footer={
+          section === 'voices' && (
+            <Button
+              t18n="offlineTts.saveVoice"
+              disabled={busy || !model.settings || savedVoice === voiceDraft}
+              onPress={() => model.saveVoice(voiceDraft)}
+            />
+          )
+        }
+      >
         <Block gap="md" testID="offlineTts.settings.root">
           <Card>
             <Block gap="xs">
-              <Text variant="sectionTitle">KittenTTS</Text>
+              <Text variant="sectionTitle" t18n="offlineTts.settings" />
               <Text
                 t18n={
                   model.settings === null
@@ -109,7 +125,9 @@ export function OfflineVoiceScreen({ route }: Route) {
                 tone="secondary"
               />
               {activeModel && model.settings && (
-                <Text>{`${activeModel.name} · ${model.settings.voice}`}</Text>
+                <Text>{`${offlineModelLabels[activeModel.id]} · ${
+                  model.settings.voice
+                }`}</Text>
               )}
               <Text
                 t18n="offlineTts.localDisclosure"
@@ -118,21 +136,22 @@ export function OfflineVoiceScreen({ route }: Route) {
               />
             </Block>
           </Card>
-          <Block gap="xs">
+          <View style={styles.tabs}>
             {(Object.keys(sections) as Section[]).map(value => (
-              <Button
-                key={value}
-                t18n={sections[value]}
-                selected={section === value}
-                variant={section === value ? 'secondary' : 'outline'}
-                onPress={() => {
-                  preview.stop();
-                  setSection(value);
-                }}
-                testID={`offlineTts.section.${value}`}
-              />
+              <View key={value} style={styles.tab}>
+                <Button
+                  t18n={sections[value]}
+                  selected={section === value}
+                  variant={section === value ? 'secondary' : 'outline'}
+                  onPress={() => {
+                    preview.stop();
+                    setSection(value);
+                  }}
+                  testID={`offlineTts.section.${value}`}
+                />
+              </View>
             ))}
-          </Block>
+          </View>
           {error && (
             <Block gap="xs">
               <Text
@@ -154,7 +173,9 @@ export function OfflineVoiceScreen({ route }: Route) {
                   return (
                     <Card key={item.id} testID={`offlineTts.model.${item.id}`}>
                       <Block gap="sm">
-                        <Text variant="cardTitle">{item.name}</Text>
+                        <Text variant="cardTitle">
+                          {offlineModelLabels[item.id]}
+                        </Text>
                         <Text tone="secondary">
                           {`${
                             item.installed
@@ -281,11 +302,6 @@ export function OfflineVoiceScreen({ route }: Route) {
                   </Card>
                 );
               })}
-              <Button
-                t18n="offlineTts.saveVoice"
-                disabled={busy || !model.settings || savedVoice === voiceDraft}
-                onPress={() => model.saveVoice(voiceDraft)}
-              />
             </>
           )}
           {section === 'storage' && (

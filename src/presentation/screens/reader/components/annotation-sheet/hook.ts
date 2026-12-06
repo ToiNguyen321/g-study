@@ -22,6 +22,8 @@ import {
 } from '@/domain/use-cases/reader/selection';
 import { useLearningSuggestion } from '@/presentation/hooks/use-learning-suggestion';
 import { useVocabulary } from '@/presentation/hooks/use-vocabulary';
+import { useDictionaryLookup } from '@/presentation/hooks/use-dictionary-lookup';
+import type { DictionarySense } from '@/domain/services/offline-dictionary';
 
 type NoteDraft = { note: string; color: HighlightColor };
 
@@ -86,6 +88,12 @@ export function useAnnotationSheet({
   const [drafts, setDrafts] = useState<Map<string, NoteDraft>>(() => new Map());
   const [saveWordNote, setSaveWordNote] = useState(true);
   const selectionKey = selection && `${selection.start}:${selection.end}`;
+  const canLookupDictionary = !wholeSentence && selection !== null;
+  const dictionary = useDictionaryLookup(
+    canLookupDictionary ? selection?.text ?? '' : '',
+    languageProfile.id,
+    `${location.materialId}:${location.contentVersion}:${segment.id}:${selectionKey}`,
+  );
   const annotation =
     original ??
     (selection &&
@@ -309,6 +317,23 @@ export function useAnnotationSheet({
     annotation,
     note,
     setNote: (value: string) => updateDraft({ note: value, color }),
+    dictionary,
+    canLookupDictionary,
+    applyDictionarySense(sense: DictionarySense) {
+      if (!canLookupDictionary || pending.current || confirm !== null) return;
+      // User text stays first. Selecting a suggestion appends it rather than
+      // replacing this occurrence's draft or touching another occurrence.
+      const alreadyIncluded = note
+        .split(/\r?\n/u)
+        .some(line => line.trim() === sense.meaning.trim());
+      if (!alreadyIncluded) {
+        updateDraft({
+          note: note.trim() ? `${note}\n${sense.meaning}` : sense.meaning,
+          color,
+        });
+      }
+      dictionary.clear();
+    },
     canSaveWordNote,
     saveWordNote,
     setSaveWordNote,

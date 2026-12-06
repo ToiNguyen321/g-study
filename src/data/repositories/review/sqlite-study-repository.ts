@@ -29,7 +29,7 @@ import type { ReviewScheduleEngine } from './sqlite-review-repository';
 
 const right = <T>(value: T) => ({ kind: 'right', value } as const);
 const sessionColumns =
-  'id, material_id, content_version, tag, vocabulary_id, sense_id, mode, reveal, direction, filter, card_limit, status, current_item_id, shuffle_seed';
+  'id, material_id, content_version, tag, vocabulary_id, sense_id, deck_id, mode, reveal, direction, filter, card_limit, status, current_item_id, shuffle_seed';
 const cardJoin = `JOIN vocabulary word ON word.owner_id = card.owner_id AND word.id = card.vocabulary_id
   JOIN vocabulary_senses sense ON sense.owner_id = card.owner_id AND sense.id = card.sense_id
    AND sense.vocabulary_id = card.vocabulary_id`;
@@ -49,6 +49,7 @@ function sessionFrom(row: SqliteRow): StudySession {
   }
   return {
     id: readerText(row, 'id'),
+    deckId: row.deck_id === null ? undefined : readerText(row, 'deck_id'),
     materialId:
       row.material_id === null ? undefined : readerText(row, 'material_id'),
     contentVersion:
@@ -80,8 +81,9 @@ function eligibleConfig(config: StudyConfig) {
     (config.direction === 'targetToExplanation' ||
       config.direction === 'explanationToTarget') &&
     studyFilters.includes(config.filter) &&
-    [config.materialId, config.tag, config.vocabularyId].filter(Boolean)
-      .length <= 1 &&
+    [config.materialId, config.tag, config.vocabularyId, config.deckId].filter(
+      Boolean,
+    ).length <= 1 &&
     (!config.senseId || !!config.vocabularyId) &&
     (config.limit === null ||
       (Number.isInteger(config.limit) &&
@@ -91,7 +93,11 @@ function eligibleConfig(config: StudyConfig) {
 }
 
 function studyScope(config: StudyConfig) {
-  const { clause, params } = buildScopeFilter(config.materialId, config.tag);
+  const { clause, params } = buildScopeFilter(
+    config.materialId,
+    config.tag,
+    config.deckId,
+  );
   return {
     clause:
       clause +
@@ -592,6 +598,7 @@ export function createSqliteStudyRepository(
             previous.tag !== config.tag ||
             previous.vocabularyId !== config.vocabularyId ||
             previous.senseId !== config.senseId ||
+            previous.deckId !== config.deckId ||
             previous.direction !== config.direction ||
             config.mode !== 'practice'
           ) {
@@ -631,9 +638,9 @@ export function createSqliteStudyRepository(
         const {
           rows: [row],
         } = await db.execute(
-          `INSERT INTO review_study_sessions (owner_id, language_profile_id, material_id, content_version, tag, vocabulary_id, sense_id,
+          `INSERT INTO review_study_sessions (owner_id, language_profile_id, material_id, content_version, tag, vocabulary_id, sense_id, deck_id,
          mode, reveal, direction, filter, card_limit, status, started_at, shuffle_seed)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?) RETURNING ${sessionColumns}`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?) RETURNING ${sessionColumns}`,
           [
             ...owner,
             config.materialId ?? null,
@@ -641,6 +648,7 @@ export function createSqliteStudyRepository(
             config.tag ?? null,
             config.vocabularyId ?? null,
             config.senseId ?? null,
+            config.deckId ?? null,
             config.mode,
             config.reveal,
             config.direction,

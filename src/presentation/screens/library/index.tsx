@@ -7,6 +7,7 @@ import { EmptyState } from '@/presentation/components/empty-state';
 import { ErrorState } from '@/presentation/components/error-state';
 import { Header } from '@/presentation/components/header';
 import { Icon } from '@/presentation/components/icon';
+import { IconButton } from '@/presentation/components/icon-button';
 import { Loading } from '@/presentation/components/loading';
 import { libraryErrorKey } from '@/presentation/components/material-editor/error-key';
 import { useOverlays } from '@/presentation/components/overlay-host/hook';
@@ -123,11 +124,9 @@ export function LibraryScreen() {
         titleKey="library.title"
         testID="library.header"
         rightAction={
-          <Button
-            iconOnly
-            t18n="library.add"
-            variant="primary"
-            icon={<Icon name="add" size="sm" tone="onPrimary" />}
+          <IconButton
+            icon="add"
+            labelKey="library.add"
             onPress={model.create}
             disabled={model.busy}
             testID="library.button.add"

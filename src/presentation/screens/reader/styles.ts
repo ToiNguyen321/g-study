@@ -62,7 +62,7 @@ export const styles = StyleSheet.create(
       bottom: 0,
       left: 0,
       borderRadius: radius.sm,
-      backgroundColor: colors.bg.surface,
+      backgroundColor: colors.action.selected,
     },
     reading: (fontSize: ReadingFontSize, lineSpacing: ReadingLineSpacing) => ({
       ...typography.reading,

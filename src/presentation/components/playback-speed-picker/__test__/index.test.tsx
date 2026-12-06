@@ -11,15 +11,17 @@ import type { Spec } from '@/specs/NativeGStudyMedia';
 import { findNative, press, render } from '../../../../../test-utils/render';
 
 describe('PlaybackSpeedPicker and speed validation', () => {
-  it('validates and snaps speeds inside [0.85, 1.25] with 0.05 step and float32 tolerance', async () => {
-    expect(normalizePlaybackSpeed(0.75)).toBeNull();
-    expect(normalizePlaybackSpeed(1.3)).toBeNull();
+  it('validates and snaps speeds inside [0.75, 1.5] with 0.05 step and float32 tolerance', async () => {
+    expect(normalizePlaybackSpeed(0.7)).toBeNull();
+    expect(normalizePlaybackSpeed(1.55)).toBeNull();
     expect(normalizePlaybackSpeed(0.97)).toBeNull();
     // IEEE-754 float32 round-trip from native players (e.g. AVAudioPlayer / MediaPlayer)
+    expect(normalizePlaybackSpeed(0.75)).toBe(0.75);
     expect(normalizePlaybackSpeed(0.8500000238418579)).toBe(0.85);
     expect(normalizePlaybackSpeed(1.149999976158142)).toBe(1.15);
-    expect(clampPlaybackSpeed(0.5)).toBe(0.85);
-    expect(clampPlaybackSpeed(2)).toBe(1.25);
+    expect(normalizePlaybackSpeed(1.5)).toBe(1.5);
+    expect(clampPlaybackSpeed(0.5)).toBe(0.75);
+    expect(clampPlaybackSpeed(2)).toBe(1.5);
 
     const mockNative = {
       load: async () =>
@@ -62,14 +64,21 @@ describe('PlaybackSpeedPicker and speed validation', () => {
     );
     expect(onChange).toHaveBeenLastCalledWith(1.05);
 
-    await press(findNative(root, 'playbackSpeed.preset.0.85')[0]);
-    expect(onChange).toHaveBeenLastCalledWith(0.85);
+    await press(findNative(root, 'playbackSpeed.preset.0.75')[0]);
+    expect(onChange).toHaveBeenLastCalledWith(0.75);
     expect(
       findNative(root, 'playbackSpeed.decrease')[0].props.accessibilityState
         .disabled,
     ).toBe(true);
 
     await press(findNative(root, 'playbackSpeed.increase')[0]);
-    expect(onChange).toHaveBeenLastCalledWith(0.9);
+    expect(onChange).toHaveBeenLastCalledWith(0.8);
+
+    await press(findNative(root, 'playbackSpeed.preset.1.5')[0]);
+    expect(onChange).toHaveBeenLastCalledWith(1.5);
+    expect(
+      findNative(root, 'playbackSpeed.increase')[0].props.accessibilityState
+        .disabled,
+    ).toBe(true);
   });
 });

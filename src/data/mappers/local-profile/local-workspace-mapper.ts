@@ -79,6 +79,11 @@ export function mapWorkspace(
       uiLocale: readText(settings, 'ui_locale'),
       themeMode,
       autoSaveHighlightedVocabulary: autoSaveHighlightedVocabulary === 1,
+      onboardingCompleted: readInteger(settings, 'onboarding_completed') === 1,
+      onboardingMaterialId: readNullableText(
+        settings,
+        'onboarding_material_id',
+      ),
     },
   };
 }

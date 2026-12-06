@@ -8,7 +8,12 @@ export type OverlayContent =
   | ReactElement
   | ((handle: OverlayHandle) => ReactElement | null);
 
-type DialogOptions = { titleKey?: TranslationKey; scroll?: boolean };
+type DialogOptions = {
+  titleKey?: TranslationKey;
+  scroll?: boolean;
+  /** Disable outer padding when content owns its viewport and inner padding. */
+  contentPadding?: boolean;
+};
 type GuardedDialogOptions = DialogOptions & {
   onRequestClose?: (dismiss: () => void) => void;
 };
@@ -18,6 +23,8 @@ type PopupOptions = DialogOptions & {
   height?: `${number}%`;
 };
 type SheetOptions = GuardedDialogOptions & {
+  /** Fixed-height content owns its scroll viewport and pinned actions. */
+  fillContent?: boolean;
   dismissOnBackdrop?: boolean;
   /** Height of the underlying screen header content, excluding safe area and border. */
   screenHeaderHeight?: number;

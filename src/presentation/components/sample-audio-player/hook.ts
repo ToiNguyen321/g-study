@@ -105,28 +105,20 @@ export function useSampleAudioPlayer(
         setError(settings.error);
         return;
       }
-      // An explicit local choice must never route the sentence to Gemini.
-      if (provider === 'kitten' && settings.value === null) {
-        setOfflineConfig(null);
-        setError({ code: 'offlineModelMissing' });
-        return;
-      }
       let resolvedConfig = settings.value;
       let result = await readSelected(source, resolvedConfig, cacheOnly);
       if (signal.aborted) return;
-      // When no explicit provider is locked in the session, fall back from an uncached
-      // KittenTTS configuration to an existing cached Gemini clip before asking to generate.
-      if (
-        provider === undefined &&
-        resolvedConfig !== null &&
-        result.kind === 'right' &&
-        result.value === null
-      ) {
-        const geminiCached = await readSelected(source, null, cacheOnly);
+      // Provider preference controls generation; cached playback can reuse Gemini.
+      if (provider !== 'gemini' && (result.kind === 'left' || !result.value)) {
+        const cached = await readSelected(source, null, cacheOnly);
         if (signal.aborted) return;
-        if (geminiCached.kind === 'right' && geminiCached.value !== null) {
+        if (cached.kind === 'right' && cached.value) {
           resolvedConfig = null;
-          result = geminiCached;
+          result = cached;
+        } else if (provider === 'kitten' && !resolvedConfig) {
+          setOfflineConfig(null);
+          setError({ code: 'offlineModelMissing' });
+          return;
         }
       }
       setOfflineConfig(resolvedConfig);
@@ -219,6 +211,10 @@ export function useSampleAudioPlayer(
 
   async function generate() {
     if (cacheOnly || voicePending.current) return;
+    if (provider === 'kitten' && !offlineConfig) {
+      setError({ code: 'offlineModelMissing' });
+      return;
+    }
     const current = session.current;
     if (!current || current.pending || current.controller.signal.aborted)
       return;

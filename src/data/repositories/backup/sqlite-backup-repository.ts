@@ -12,6 +12,28 @@ import type {
 } from '@/domain/entities/backup/backup';
 
 const tableColumns = {
+  vocabulary_decks: [
+    'id',
+    'owner_id',
+    'language_profile_id',
+    'name',
+    'normalized_name',
+    'archived',
+    'created_at',
+    'updated_at',
+    'deleted_at',
+    'revision',
+  ],
+  vocabulary_deck_items: [
+    'id',
+    'owner_id',
+    'deck_id',
+    'sense_id',
+    'created_at',
+    'updated_at',
+    'deleted_at',
+    'revision',
+  ],
   local_profiles: ['id', 'singleton', 'created_at'],
   language_profiles: [
     'id',
@@ -42,6 +64,8 @@ const tableColumns = {
     'reading_font_size',
     'reading_line_spacing',
     'auto_save_highlighted_vocabulary',
+    'onboarding_completed',
+    'onboarding_material_id',
   ],
   materials: [
     'id',
@@ -53,6 +77,7 @@ const tableColumns = {
     'language_profile_id',
     'title',
     'source_text',
+    'seed_key',
     'source_url',
     'tags',
     'search_title',
@@ -129,6 +154,7 @@ const tableColumns = {
     'revision',
     'vocabulary_id',
     'explanation_language',
+    'source_attribution',
     'meaning',
     'normalized_meaning',
     'definition',
@@ -201,6 +227,7 @@ const tableColumns = {
     'ended_at',
     'current_item_id',
     'shuffle_seed',
+    'deck_id',
   ],
   review_study_items: [
     'id',
@@ -365,6 +392,8 @@ const deleteOrder: TableName[] = [
   'audio_assets',
   'translations',
   'vocabulary_occurrences',
+  'vocabulary_deck_items',
+  'vocabulary_decks',
   'vocabulary_senses',
   'vocabulary',
   'annotations',
@@ -413,7 +442,9 @@ async function insertRows(
     ', ',
   )}) VALUES (${placeholders})`;
   for (const row of rows) {
-    const params = cols.map(col => bindParameter(row[col]));
+    const params = cols.map(col =>
+      bindParameter(row[col] ?? (col === 'onboarding_completed' ? 1 : null)),
+    );
     await tx.execute(sql, params);
   }
 }
@@ -466,6 +497,12 @@ export function createSqliteBackupRepository(
             vocabularyOccurrences: await selectTable(
               tx,
               'vocabulary_occurrences',
+              ownerId,
+            ),
+            vocabularyDecks: await selectTable(tx, 'vocabulary_decks', ownerId),
+            vocabularyDeckItems: await selectTable(
+              tx,
+              'vocabulary_deck_items',
               ownerId,
             ),
             reviewCards: await selectTable(tx, 'review_cards', ownerId),
@@ -521,19 +558,33 @@ export function createSqliteBackupRepository(
       try {
         await database.transaction(async tx => {
           await tx.execute('DELETE FROM ai_cache');
+          await tx.execute('DELETE FROM vocabulary_import_receipts');
           for (const table of deleteOrder) {
             await tx.execute(`DELETE FROM ${table}`);
           }
 
           await insertRows(tx, 'local_profiles', [data.localProfile]);
           await insertRows(tx, 'language_profiles', data.languageProfiles);
-          await insertRows(tx, 'app_settings', [data.appSettings]);
+          // Restoring an existing workspace must not force the first-run flow.
+          await insertRows(tx, 'app_settings', [
+            {
+              ...data.appSettings,
+              onboarding_completed: 1,
+              onboarding_material_id: null,
+            },
+          ]);
           await insertRows(tx, 'materials', data.materials);
           await insertRows(tx, 'segments', data.segments);
           await insertRows(tx, 'reading_progress', data.readingProgress);
           await insertRows(tx, 'annotations', data.annotations);
           await insertRows(tx, 'vocabulary', data.vocabulary);
           await insertRows(tx, 'vocabulary_senses', data.vocabularySenses);
+          await insertRows(tx, 'vocabulary_decks', data.vocabularyDecks ?? []);
+          await insertRows(
+            tx,
+            'vocabulary_deck_items',
+            data.vocabularyDeckItems ?? [],
+          );
           await insertRows(
             tx,
             'vocabulary_occurrences',

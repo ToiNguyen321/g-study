@@ -23,6 +23,8 @@ afterAll(() => mockConnection.close());
 describe('[Library] Screen layout and card interactions', () => {
   it('supports empty CTA, card press to Reader, independent action menu, and search clearing', async () => {
     const root = await render(<App />);
+    const skip = findNative(root, 'onboarding.skip')[0];
+    if (skip) await press(skip);
     const enter = async (testID: string, value: string) => {
       const input = root
         .findAllByType(TextInput)

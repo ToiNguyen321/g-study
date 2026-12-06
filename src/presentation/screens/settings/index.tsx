@@ -5,14 +5,13 @@ import { translate } from '@/locales/i18n';
 import { Block } from '@/presentation/components/block';
 import { Button } from '@/presentation/components/button';
 import { Card } from '@/presentation/components/card';
-import { GeminiVoicePicker } from '@/presentation/components/gemini-voice-picker';
 import { Header } from '@/presentation/components/header';
 import { Icon } from '@/presentation/components/icon';
 import { Input } from '@/presentation/components/input';
 import { ScreenWrapper } from '@/presentation/components/screen-wrapper';
 import { Text } from '@/presentation/components/text';
 
-import { GeminiSettings } from './components/gemini-settings';
+import { SettingsLink } from './components/settings-link';
 import { WidgetSettings } from './components/widget-settings';
 import {
   appearanceLabels,
@@ -37,7 +36,41 @@ export function SettingsScreen() {
         safeAreaEdges={['left', 'right', 'bottom']}
         testID="settings.screen.root"
       >
-        <Block gap="xl">
+        <Block gap="lg">
+          {model.hasWorkspace && (
+            <Card testID="settings.tools">
+              <Block gap="sm">
+                <Text
+                  t18n="settings.tools.title"
+                  variant="sectionTitle"
+                  accessibilityRole="header"
+                />
+                <SettingsLink
+                  title="offlineTts.settings"
+                  description="settings.offline.audioDescription"
+                  icon="volume"
+                  onPress={model.openOfflineAudio}
+                  testID="settings.audio.offline"
+                />
+                <View style={styles.divider} />
+                <SettingsLink
+                  title="settings.gemini.title"
+                  descriptionText={model.geminiDescription}
+                  icon="sparkles"
+                  onPress={model.openGemini}
+                  testID="settings.gemini.open"
+                />
+                <View style={styles.divider} />
+                <SettingsLink
+                  title="dictionary.title"
+                  description="settings.offline.dictionaryDescription"
+                  icon="bookOpen"
+                  onPress={model.openOfflineDictionary}
+                  testID="settings.dictionary.offline"
+                />
+              </Block>
+            </Card>
+          )}
           <Card>
             <Block gap="md">
               <Text
@@ -53,7 +86,7 @@ export function SettingsScreen() {
                 />
               ) : null}
               {preference && (
-                <Block gap="xs">
+                <View style={styles.appearanceOptions}>
                   {themeModes.map(mode => {
                     const checked = preference.mode === mode;
                     const label = appearanceLabels[mode];
@@ -75,25 +108,32 @@ export function SettingsScreen() {
                           pressed && !checked && styles.pressed,
                         ]}
                       >
-                        <View
-                          style={[
-                            styles.indicator,
-                            checked && styles.selectedIndicator,
-                          ]}
-                          importantForAccessibility="no-hide-descendants"
-                          accessibilityElementsHidden
-                        >
-                          {checked && <View style={styles.indicatorDot} />}
-                        </View>
+                        <Icon
+                          name={
+                            mode === 'system'
+                              ? 'appearanceSystem'
+                              : mode === 'light'
+                              ? 'sun'
+                              : 'moon'
+                          }
+                          size="md"
+                          tone={checked ? 'onSelected' : 'secondary'}
+                        />
+                        {checked && (
+                          <View style={styles.checkmark}>
+                            <Icon name="check" size="xs" tone="action" />
+                          </View>
+                        )}
                         <Text
                           t18n={label}
+                          align="center"
                           variant="label"
                           tone={checked ? 'onSelected' : 'primary'}
                         />
                       </Pressable>
                     );
                   })}
-                </Block>
+                </View>
               )}
               {preference?.failed && (
                 <Text
@@ -144,13 +184,6 @@ export function SettingsScreen() {
                       />
                     ))}
                   </View>
-                  <Text t18n="settings.learning.voice" variant="label" />
-                  <GeminiVoicePicker
-                    voice={model.voice}
-                    onSelect={model.setVoice}
-                    disabled={model.savingLearning}
-                    testIDPrefix="settings.learning.voice"
-                  />
                   <Button
                     t18n="settings.learning.save"
                     loading={model.savingLearning}
@@ -218,8 +251,6 @@ export function SettingsScreen() {
                 </Block>
               </Card>
 
-              <GeminiSettings />
-
               {model.widgetPrivacy && (
                 <WidgetSettings
                   privacy={model.widgetPrivacy}
@@ -236,26 +267,16 @@ export function SettingsScreen() {
               )}
 
               <Card>
-                <Button
-                  t18n="offlineTts.settings"
-                  variant="outline"
-                  icon={<Icon name="volume" size="sm" tone="action" />}
-                  onPress={model.openOfflineAudio}
-                  testID="settings.audio.offline"
-                />
-              </Card>
-
-              <Card>
                 <Block gap="md">
                   <Text
                     t18n="settings.data.title"
                     variant="sectionTitle"
                     accessibilityRole="header"
                   />
-                  <Button
-                    t18n="settings.data.backup"
-                    variant="outline"
-                    icon={<Icon name="backup" size="sm" tone="action" />}
+                  <SettingsLink
+                    title="settings.data.backup"
+                    description="settings.data.description"
+                    icon="backup"
                     onPress={model.openBackup}
                     testID="settings.data.backup"
                   />

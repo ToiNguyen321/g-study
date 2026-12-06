@@ -58,6 +58,9 @@ export type MaterialQueueItemInput = {
   fileId: string;
   durationMs: number;
   label: string;
+  /** Optional non-destructive range of the original WAV; item position is relative to this range. */
+  startMs?: number;
+  endMs?: number;
 };
 
 export type MaterialQueueStartInput = {

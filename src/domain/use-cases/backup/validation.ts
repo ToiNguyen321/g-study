@@ -302,6 +302,8 @@ function validateData(
     'vocabulary',
     'vocabularySenses',
     'vocabularyOccurrences',
+    'vocabularyDecks',
+    'vocabularyDeckItems',
     'reviewCards',
     'reviewLogs',
     'reviewStudySessions',
@@ -320,7 +322,9 @@ function validateData(
   const parsedArrays: Record<string, Record<string, unknown>[]> = {};
   for (const key of arrayKeys) {
     const arr =
-      schemaVersion < 17 && key.startsWith('reviewStudy')
+      (schemaVersion < 17 && key.startsWith('reviewStudy')) ||
+      (schemaVersion < 18 &&
+        (key === 'vocabularyDecks' || key === 'vocabularyDeckItems'))
         ? []
         : recordArray(raw[key]);
     if (!arr) return backupFailure('invalidData');
@@ -333,6 +337,43 @@ function validateData(
   if (parsedArrays.languageProfiles.length === 0) {
     return backupFailure('invalidData');
   }
+  // Deck links may not cross a learning profile, even when all IDs exist.
+  const wordsById = new Map(parsedArrays.vocabulary.map(row => [row.id, row]));
+  const sensesById = new Map(
+    parsedArrays.vocabularySenses.map(row => [row.id, row]),
+  );
+  const decksById = new Map(
+    parsedArrays.vocabularyDecks.map(row => [row.id, row]),
+  );
+  const profiles = new Set(parsedArrays.languageProfiles.map(row => row.id));
+  if (
+    parsedArrays.vocabularyDecks.some(
+      row => !profiles.has(row.language_profile_id),
+    ) ||
+    parsedArrays.vocabularyDeckItems.some(row => {
+      const deck = decksById.get(row.deck_id);
+      const sense = sensesById.get(row.sense_id);
+      const word = sense && wordsById.get(sense.vocabulary_id);
+      return (
+        !deck || !word || deck.language_profile_id !== word.language_profile_id
+      );
+    })
+  )
+    return backupFailure('invalidData');
+  if (
+    parsedArrays.reviewStudySessions.some(session => {
+      if (session.deck_id == null) return false;
+      const deck = decksById.get(session.deck_id);
+      return (
+        !deck ||
+        deck.language_profile_id !== session.language_profile_id ||
+        session.material_id != null ||
+        session.tag != null ||
+        session.vocabulary_id != null
+      );
+    })
+  )
+    return backupFailure('invalidData');
   const reviewCards = parsedArrays.reviewCards.map(row =>
     schemaVersion < 17 ? { ...row, suspended: 0, scheduler_state: null } : row,
   );
@@ -421,6 +462,8 @@ function validateData(
       vocabulary: parsedArrays.vocabulary,
       vocabularySenses: parsedArrays.vocabularySenses,
       vocabularyOccurrences: parsedArrays.vocabularyOccurrences,
+      vocabularyDecks: parsedArrays.vocabularyDecks,
+      vocabularyDeckItems: parsedArrays.vocabularyDeckItems,
       reviewCards,
       reviewLogs: parsedArrays.reviewLogs,
       reviewStudySessions: parsedArrays.reviewStudySessions,

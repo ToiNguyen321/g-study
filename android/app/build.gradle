@@ -108,6 +108,7 @@ android {
 }
 
 dependencies {
+    implementation files('../../vendor/audio-alignment/android/sherpa-onnx-2.0.3.jar')
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
 
@@ -117,3 +118,7 @@ dependencies {
         implementation jscFlavor
     }
 }
+
+// Generated, pinned build-time artifacts; never downloaded by the running app.
+android.sourceSets.main.assets.srcDirs += [file('../../vendor/audio-alignment/assets'), file('../../resources')]
+android.sourceSets.main.jniLibs.srcDirs += [file('../../vendor/audio-alignment/android/jniLibs')]

@@ -100,11 +100,10 @@ export function SampleAudioPlayer({
       <Block gap="sm">
         <View style={onClose ? styles.header : undefined}>
           {offlineConfig ? (
-            <Text
-              variant="caption"
-              tone="secondary"
-            >{`KittenTTS · ${offlineConfig.voice}`}</Text>
-          ) : provider === 'kitten' ? (
+            <Text variant="caption" tone="secondary">{`${translate(
+              'reader.audio.provider.kitten',
+            )} · ${offlineConfig.voice}`}</Text>
+          ) : provider === 'kitten' && !asset ? (
             <Text
               t18n="reader.audio.provider.kitten"
               variant="caption"
@@ -113,7 +112,7 @@ export function SampleAudioPlayer({
           ) : (
             <Button
               text={`${translate(
-                provider === 'gemini'
+                provider === 'gemini' || asset
                   ? 'sampleAudio.voice.gemini'
                   : 'sampleAudio.voice',
               )} · ${voice}`}

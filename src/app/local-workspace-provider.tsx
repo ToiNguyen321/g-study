@@ -9,7 +9,11 @@ import {
 import type { ReactNode } from 'react';
 
 import type { ResultState } from '@/core/result-state';
+import { InvalidActiveProfileError } from '@/domain/entities/local-profile/local-workspace';
 import type { LocalWorkspace } from '@/domain/entities/local-profile/local-workspace';
+import { Block } from '@/presentation/components/block';
+import { Button } from '@/presentation/components/button';
+import { Text } from '@/presentation/components/text';
 import { ErrorState } from '@/presentation/components/error-state';
 import { Loading } from '@/presentation/components/loading';
 import { ScreenWrapper } from '@/presentation/components/screen-wrapper';
@@ -52,14 +56,18 @@ export function useLocalWorkspaceActions(): WorkspaceActions {
 /** Waits for the local database and lets the user retry a failed startup. */
 export function LocalWorkspaceProvider({
   initialize,
+  recoverInvalidWorkspace,
   renderFallback,
   children,
 }: {
   initialize: () => Promise<ResultState<LocalWorkspace>>;
+  recoverInvalidWorkspace?: () => Promise<ResultState<void>>;
   renderFallback: (content: ReactNode) => ReactNode;
   children: ReactNode;
 }) {
   const [attempt, setAttempt] = useState(0);
+  const [recovering, setRecovering] = useState(false);
+  const [recoveryFailed, setRecoveryFailed] = useState(false);
   const [result, setResult] = useState<ResultState<LocalWorkspace> | null>(
     null,
   );
@@ -111,16 +119,44 @@ export function LocalWorkspaceProvider({
     );
   }
   if (result.kind === 'left') {
+    const invalidProfile =
+      result.error.cause instanceof InvalidActiveProfileError;
     return renderFallback(
       <ScreenWrapper testID="local-app.screen.error">
-        <ErrorState
-          titleKey="localApp.storageUnavailable"
-          retryTestID="local-app.button.retry"
-          onRetry={() => {
-            setResult(null);
-            setAttempt(current => current + 1);
-          }}
-        />
+        {invalidProfile && recoverInvalidWorkspace ? (
+          <Block gap="md">
+            <Text t18n="onboarding.unsupported" />
+            <Text t18n="onboarding.recoveryDescription" tone="secondary" />
+            {recoveryFailed && (
+              <Text t18n="onboarding.recoveryError" tone="error" />
+            )}
+            <Button
+              t18n="onboarding.recovery"
+              loading={recovering}
+              onPress={() => {
+                if (recovering) return;
+                setRecovering(true);
+                recoverInvalidWorkspace().then(next => {
+                  setRecovering(false);
+                  if (next.kind === 'right') {
+                    setRecoveryFailed(false);
+                    setResult(null);
+                    setAttempt(value => value + 1);
+                  } else setRecoveryFailed(true);
+                });
+              }}
+            />
+          </Block>
+        ) : (
+          <ErrorState
+            titleKey="localApp.storageUnavailable"
+            retryTestID="local-app.button.retry"
+            onRetry={() => {
+              setResult(null);
+              setAttempt(current => current + 1);
+            }}
+          />
+        )}
       </ScreenWrapper>,
     );
   }

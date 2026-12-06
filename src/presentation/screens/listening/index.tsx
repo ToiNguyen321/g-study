@@ -41,6 +41,51 @@ function ListeningContent({ params }: { params: ListeningParams }) {
         keyboardAware
         safeAreaEdges={['left', 'right', 'bottom']}
         testID="listening.screen.root"
+        footer={
+          model.confirmMove ? (
+            <Card>
+              <Block gap="sm">
+                <Text t18n="translation.discard" accessibilityRole="alert" />
+                <Button
+                  t18n="library.editor.discard"
+                  variant="destructive"
+                  onPress={model.discard}
+                  testID="listening.discard"
+                />
+                <Button
+                  t18n="common.continueEditing"
+                  variant="ghost"
+                  onPress={model.stay}
+                  testID="listening.stay"
+                />
+              </Block>
+            </Card>
+          ) : (
+            !model.loadError &&
+            !!source &&
+            model.mode === 'dictation' &&
+            model.draft?.kind === 'right' &&
+            attempt?.status === 'draft' && (
+              <Block gap="sm">
+                <Button
+                  t18n="translation.saveDraft"
+                  variant="outline"
+                  disabled={locked || !model.dirty}
+                  loading={model.busy === 'save'}
+                  onPress={() => model.write('save')}
+                  testID="listening.draft.save"
+                />
+                <Button
+                  t18n="translation.submit"
+                  disabled={locked}
+                  loading={model.busy === 'submit'}
+                  onPress={() => model.write('submit')}
+                  testID="listening.submit"
+                />
+              </Block>
+            )
+          )
+        }
       >
         <Block gap="md">
           {model.loadError ? (
@@ -165,25 +210,6 @@ function ListeningContent({ params }: { params: ListeningParams }) {
                           accessibilityLiveRegion="polite"
                         />
                       )}
-                      {model.confirmMove === null && (
-                        <>
-                          <Button
-                            t18n="translation.saveDraft"
-                            variant="outline"
-                            disabled={locked || !model.dirty}
-                            loading={model.busy === 'save'}
-                            onPress={() => model.write('save')}
-                            testID="listening.draft.save"
-                          />
-                          <Button
-                            t18n="translation.submit"
-                            disabled={locked}
-                            loading={model.busy === 'submit'}
-                            onPress={() => model.write('submit')}
-                            testID="listening.submit"
-                          />
-                        </>
-                      )}
                     </>
                   ) : (
                     attempt && (
@@ -214,25 +240,6 @@ function ListeningContent({ params }: { params: ListeningParams }) {
               tone="error"
               accessibilityRole="alert"
             />
-          )}
-          {model.confirmMove && (
-            <Card>
-              <Block gap="sm">
-                <Text t18n="translation.discard" accessibilityRole="alert" />
-                <Button
-                  t18n="library.editor.discard"
-                  variant="destructive"
-                  onPress={model.discard}
-                  testID="listening.discard"
-                />
-                <Button
-                  t18n="common.continueEditing"
-                  variant="ghost"
-                  onPress={model.stay}
-                  testID="listening.stay"
-                />
-              </Block>
-            </Card>
           )}
           {model.mode === 'dictation' && model.history?.kind === 'left' && (
             <ErrorState

@@ -301,7 +301,7 @@ test('archive loại thẻ khỏi hàng ôn, giữ lịch và trạng thái họ
   }
 });
 
-test('nhận diện từ và cụm nguyên vẹn ở bài khác và ưu tiên offset đã lưu', async () => {
+test('chỉ đánh dấu occurrence đã lưu đúng bài, version, câu và vị trí; không nhận diện từ thủ công', async () => {
   const { database, close } = openTestDatabase();
   try {
     const { vocabulary, library, reader } = await start(database);
@@ -309,13 +309,15 @@ test('nhận diện từ và cụm nguyên vẹn ở bài khác và ưu tiên of
       await library.save(
         {
           title: 'Nguồn mới',
-          sourceText: 'Café or CAFE\u0301 AU LAIT, then cafeteria.',
+          sourceText: 'Café or CAFE\u0301 AU LAIT, then cafeteria. Café again.',
           tags: [],
         },
         null,
       ),
     );
-    const [segment] = value(await reader.read(material.id)).segments;
+    const [segment, nextSegment] = value(
+      await reader.read(material.id),
+    ).segments;
     const id = value(await vocabulary.save({ word, sense: none }));
     value(
       await vocabulary.setStatus(value(await vocabulary.get(id)), 'learning'),
@@ -329,10 +331,7 @@ test('nhận diện từ và cụm nguyên vẹn ở bài khác và ưu tiên of
     const marks = createReaderMarkLookup(
       value(await vocabulary.readerVocabulary(material.id, 1)),
     )(segment);
-    expect(marks.map(item => [item.text, item.status])).toEqual([
-      ['Café', 'learning'],
-      ['CAFE\u0301 AU LAIT', 'new'],
-    ]);
+    expect(marks).toEqual([]);
     const selected = readerWords(segment.text)[2];
     value(
       await vocabulary.save({
@@ -351,13 +350,42 @@ test('nhận diện từ và cụm nguyên vẹn ở bài khác và ưu tiên of
       value(await vocabulary.readerVocabulary(material.id, 1)),
     )(segment);
     expect(withOccurrence.map(item => [item.text, item.status])).toEqual([
-      ['Café', 'learning'],
       ['CAFE\u0301', 'learning'],
     ]);
-    expect(withOccurrence.map(item => item.meaning)).toEqual([
-      undefined,
-      meaning.meaning,
-    ]);
+    expect(withOccurrence.map(item => item.meaning)).toEqual([meaning.meaning]);
+    expect(withOccurrence[0]).toMatchObject({
+      start: selected.start,
+      end: selected.end,
+    });
+    const lookup = createReaderMarkLookup(
+      value(await vocabulary.readerVocabulary(material.id, 1)),
+    );
+    expect(lookup(nextSegment)).toEqual([]);
+    // Even an occurrence in the same sentence is rejected if the original range no longer matches.
+    expect(lookup({ ...segment, text: 'Changed source.' })).toEqual([]);
+    expect(
+      createReaderMarkLookup(
+        value(await vocabulary.readerVocabulary(material.id, 2)),
+      )(segment),
+    ).toEqual([]);
+    const another = value(
+      await library.save(
+        { title: 'Bài khác', sourceText: segment.text, tags: [] },
+        null,
+      ),
+    );
+    const [anotherSegment] = value(await reader.read(another.id)).segments;
+    expect(
+      createReaderMarkLookup(
+        value(await vocabulary.readerVocabulary(another.id, 1)),
+      )(anotherSegment),
+    ).toEqual([]);
+    value(await vocabulary.setArchived(value(await vocabulary.get(id)), true));
+    expect(
+      createReaderMarkLookup(
+        value(await vocabulary.readerVocabulary(material.id, 1)),
+      )(segment),
+    ).toEqual([]);
   } finally {
     close();
   }
@@ -460,7 +488,7 @@ test('migration 5 giữ dữ liệu Reader và rollback nếu schema bị xung �
     await database.execute('DROP TABLE review_cards');
     await migrateLocalDatabase(database);
     expect((await database.execute('PRAGMA user_version')).rows).toEqual([
-      { user_version: 17 },
+      { user_version: 25 },
     ]);
     expect(value(await reader.read(material.id)).annotations).toMatchObject([
       {

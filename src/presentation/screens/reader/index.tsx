@@ -30,7 +30,6 @@ import { ScreenWrapper } from '@/presentation/components/screen-wrapper';
 import { Text } from '@/presentation/components/text';
 import { ThemedSafeAreaView } from '@/presentation/components/themed-safe-area-view';
 import { vocabularyStatusLabels } from '@/presentation/components/vocabulary-editor/labels';
-import { useOfflineTts } from '@/presentation/hooks/use-offline-tts';
 
 import { ReaderAudioOptions } from './components/audio-options';
 import { ReaderArticleAudio } from './components/article-audio';
@@ -47,6 +46,7 @@ type ReaderRoute = StaticScreenProps<{
   materialId: string;
   source?: ReaderSource;
   versionUpdatedNotice?: boolean;
+  sampleHint?: boolean;
 }>;
 
 const highlightColorKeys = {
@@ -81,6 +81,7 @@ export function ReaderScreen({ route }: ReaderRoute) {
       source={source}
       materialId={materialId}
       versionUpdatedNotice={versionUpdatedNotice}
+      sampleHint={route.params?.sampleHint}
       goBack={navigation.goBack}
       openRecording={segmentId =>
         navigation.navigate('Recording', { materialId, segmentId })
@@ -106,6 +107,7 @@ function ReaderContent({
   materialId,
   source,
   versionUpdatedNotice,
+  sampleHint,
   goBack,
   openPractice,
   openListening,
@@ -117,6 +119,7 @@ function ReaderContent({
   materialId: string;
   source?: ReaderSource;
   versionUpdatedNotice?: boolean;
+  sampleHint?: boolean;
   goBack: () => void;
   openPractice: (segmentId: string) => void;
   openListening: (segmentId: string) => void;
@@ -127,7 +130,6 @@ function ReaderContent({
 }) {
   const model = useReaderViewModel(materialId, source);
   const { document, result } = model;
-  const tts = useOfflineTts();
   const { theme } = useUnistyles();
   const { showPopup, showToast } = useOverlays();
   const shownVersionNotice = useRef(false);
@@ -152,7 +154,8 @@ function ReaderContent({
   const [playingSegmentId, setPlayingSegmentId] = useState<string | null>(null);
   const [audioSegmentId, setAudioSegmentId] = useState<string | null>(null);
   const [autoPlaySentence, setAutoPlaySentence] = useState(false);
-  const [audioProvider, setAudioProvider] = useState<SampleAudioProvider>();
+  const [audioProvider, setAudioProvider] =
+    useState<SampleAudioProvider>('kitten');
   const selectionButton = useRef<ComponentRef<typeof Pressable>>(null);
   const focusRequest = useRef<number | null>(null);
 
@@ -180,12 +183,20 @@ function ReaderContent({
     document?.segments.findIndex(
       item => item.id === (playingSegmentId ?? document.currentSegmentId),
     ) ?? -1;
-  const { list, onScrollToIndexFailed, reduceMotion } = useSentenceScroll({
+  const {
+    list,
+    onListLayout,
+    onContentSizeChange,
+    onSentenceLayout,
+    onScrollToIndexFailed,
+    reduceMotion,
+  } = useSentenceScroll({
     index: currentIndex,
     version: document?.contentVersion,
     fontSize,
     lineSpacing,
     dockOpen: materialAudio,
+    followPlayback: materialAudio && playingSegmentId !== null,
   });
   const annotations = useMemo(() => {
     const grouped = new Map<string, Annotation[]>();
@@ -461,27 +472,6 @@ function ReaderContent({
     if (!document) return;
     setAudioSegmentId(null);
     setAutoPlaySentence(false);
-    if (!audioProvider) {
-      let resolved: SampleAudioProvider = 'gemini';
-      try {
-        const audioSource = {
-          materialId,
-          contentVersion: document.contentVersion,
-          segmentId: segment.id,
-          text: segment.text,
-        };
-        const config = await tts.settingsFor(audioSource);
-        if (config.kind === 'right' && config.value) {
-          const cached = await tts.readSentence(audioSource, config.value);
-          if (cached.kind === 'right' && cached.value) {
-            resolved = 'kitten';
-          }
-        }
-      } catch {
-        // Default to Gemini when offline TTS lookup fails.
-      }
-      setAudioProvider(resolved);
-    }
     setMaterialAudio(true);
   }
 
@@ -689,6 +679,11 @@ function ReaderContent({
         padding="none"
         testID="reader.screen.root"
       >
+        {sampleHint &&
+          document?.segments.some(segment => /\bhabit\b/i.test(segment.text)) &&
+          document.segments.some(segment =>
+            /clear my mind/i.test(segment.text),
+          ) && <Text t18n="onboarding.hint" tone="secondary" />}
         {result === null ? (
           <View style={[styles.column, styles.screenTop]}>
             <Loading testID="reader.loading" />
@@ -807,6 +802,8 @@ function ReaderContent({
                 keyExtractor={item => item.id}
                 refreshing={model.refreshing}
                 onRefresh={model.reload}
+                onLayout={onListLayout}
+                onContentSizeChange={onContentSizeChange}
                 onScrollToIndexFailed={onScrollToIndexFailed}
                 renderItem={({ item, index }) => {
                   const current = index === currentIndex;
@@ -822,7 +819,11 @@ function ReaderContent({
                     items,
                   );
                   return (
-                    <View style={styles.sentenceCard}>
+                    <View
+                      style={styles.sentenceCard}
+                      testID={`reader.sentenceRow.${index}`}
+                      onLayout={event => onSentenceLayout(index, event)}
+                    >
                       <Block gap="xs">
                         <Pressable
                           accessibilityRole="button"
@@ -852,11 +853,10 @@ function ReaderContent({
                           style={[styles.sentence, current && styles.current]}
                           testID={`reader.sentence.${index}`}
                         >
-                          {current && (
-                            <ReaderSentenceHighlight
-                              reduceMotion={reduceMotion}
-                            />
-                          )}
+                          <ReaderSentenceHighlight
+                            active={current}
+                            reduceMotion={reduceMotion}
+                          />
                           <SentenceText
                             text={item.text}
                             annotations={items}
