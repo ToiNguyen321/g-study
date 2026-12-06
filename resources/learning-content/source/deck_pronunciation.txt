@@ -1,0 +1,210 @@
+@daily-essentials
+wake up|phrasal verb|weɪk ˈʌp|I wake up at seven.|Tôi thức giấc lúc bảy giờ.
+get dressed|verb phrase|ɡɛt ˈdrɛst|I get dressed before breakfast.|Tôi mặc quần áo trước bữa sáng.
+breakfast|noun|ˈbrɛkfəst|We have breakfast at home.|Chúng tôi ăn sáng ở nhà.
+lunch|noun|lʌntʃ|Lunch is at twelve.|Bữa trưa vào lúc mười hai giờ.
+dinner|noun|ˈdɪnər|We cook dinner together.|Chúng tôi cùng nấu bữa tối.
+kitchen|noun|ˈkɪtʃən|My father is in the kitchen.|Bố tôi đang ở trong bếp.
+bedroom|noun|ˈbɛdˌrum|My bedroom is small.|Phòng ngủ của tôi nhỏ.
+bathroom|noun|ˈbæθˌrum|The bathroom is upstairs.|Phòng tắm ở tầng trên.
+window|noun|ˈwɪndoʊ|Please open the window.|Làm ơn mở cửa sổ.
+door|noun|dɔr|Close the door, please.|Làm ơn đóng cửa lại.
+chair|noun|tʃɛr|Sit on this chair.|Hãy ngồi trên chiếc ghế này.
+table|noun|ˈteɪbəl|The book is on the table.|Cuốn sách ở trên bàn.
+cup|noun|kʌp|I need a cup for my tea.|Tôi cần một chiếc tách để uống trà.
+bottle|noun|ˈbɑtəl|The bottle is empty.|Chiếc chai đã rỗng.
+bread|noun|brɛd|We eat bread every morning.|Chúng tôi ăn bánh mì mỗi sáng.
+water|noun|ˈwɔtər|Drink some water.|Hãy uống một ít nước.
+market|noun|ˈmɑrkət|She goes to the market on Sunday.|Cô ấy đi chợ vào Chủ nhật.
+walk|verb|wɔk|I walk to school.|Tôi đi bộ đến trường.
+come home|verb phrase|kʌm ˈhoʊm|I come home at five.|Tôi về nhà lúc năm giờ.
+go to bed|verb phrase|ɡoʊ tə ˈbɛd|We go to bed early.|Chúng tôi đi ngủ sớm.
+@shopping-food
+price|noun|praɪs|What is the price of this shirt?|Chiếc áo này có giá bao nhiêu?
+cheap|adjective|tʃip|These apples are cheap.|Những quả táo này rẻ.
+expensive|adjective|ɪkˈspɛnsɪv|That bag is too expensive.|Chiếc túi kia quá đắt.
+cash|noun|kæʃ|I don't have much cash.|Tôi không có nhiều tiền mặt.
+receipt|noun|rɪˈsit|Can I have a receipt, please?|Cho tôi xin biên lai được không?
+shopping list|noun phrase|ˈʃɑpɪŋ lɪst|Eggs are on my shopping list.|Trứng có trong danh sách đồ tôi cần mua.
+bag|noun|bæɡ|Put the oranges in this bag.|Hãy bỏ cam vào túi này.
+bottle of water|noun phrase|ˈbɑtəl əv ˈwɔtər|I bought a bottle of water.|Tôi đã mua một chai nước.
+vegetables|noun|ˈvɛdʒtəbəlz|We need fresh vegetables.|Chúng tôi cần rau củ tươi.
+fruit|noun|frut|I eat fruit after lunch.|Tôi ăn trái cây sau bữa trưa.
+rice|noun|raɪs|We eat rice with fish.|Chúng tôi ăn cơm với cá.
+chicken|noun|ˈtʃɪkən|She cooks chicken for dinner.|Cô ấy nấu thịt gà cho bữa tối.
+fish|noun|fɪʃ|The shop sells fresh fish.|Cửa hàng bán cá tươi.
+milk|noun|mɪlk|There is milk in the fridge.|Có sữa trong tủ lạnh.
+egg|noun|ɛɡ|I eat an egg for breakfast.|Tôi ăn một quả trứng vào bữa sáng.
+menu|noun|ˈmɛnju|May I see the menu?|Tôi có thể xem thực đơn không?
+order|verb|ˈɔrdər|I would like to order soup.|Tôi muốn gọi món súp.
+bill|noun|bɪl|Could we have the bill, please?|Cho chúng tôi xin hóa đơn thanh toán được không?
+change|noun|tʃeɪndʒ|Here is your change.|Đây là tiền thừa của bạn.
+pay by card|verb phrase|peɪ baɪ ˈkɑrd|Can I pay by card?|Tôi có thể thanh toán bằng thẻ không?
+@travel
+station|noun|ˈsteɪʃən|Meet me at the station.|Hãy gặp tôi ở nhà ga.
+platform|noun|ˈplætˌfɔrm|Our train leaves from platform two.|Tàu của chúng tôi khởi hành từ sân ga số hai.
+timetable|noun|ˈtaɪmˌteɪbəl|Check the timetable before you leave.|Hãy xem lịch tàu trước khi đi.
+single ticket|noun phrase|ˈsɪŋɡəl ˈtɪkət|I need a single ticket to York.|Tôi cần một vé một chiều đến York.
+return ticket|noun phrase|rɪˈtɜrn ˈtɪkət|A return ticket is cheaper.|Vé khứ hồi rẻ hơn.
+fare|noun|fɛr|The bus fare is two dollars.|Giá vé xe buýt là hai đô la.
+journey|noun|ˈdʒɜrni|The journey takes an hour.|Chuyến đi mất một giờ.
+delay|noun|dɪˈleɪ|There was a long delay.|Đã có một sự chậm trễ kéo dài.
+departure|noun|dɪˈpɑrtʃər|Departure is at nine.|Giờ khởi hành là chín giờ.
+arrival|noun|əˈraɪvəl|Call me after your arrival.|Hãy gọi tôi sau khi bạn đến nơi.
+route|noun|rut|This route is faster.|Tuyến đường này nhanh hơn.
+transfer|verb|trænsˈfɜr|Transfer to another bus at the market.|Hãy chuyển sang xe buýt khác tại chợ.
+bus stop|noun phrase|ˈbʌs stɑp|Wait at the bus stop.|Hãy đợi tại điểm dừng xe buýt.
+traffic jam|noun phrase|ˈtræfɪk dʒæm|We were late because of a traffic jam.|Chúng tôi đến muộn vì kẹt xe.
+pedestrian crossing|noun phrase|pəˈdɛstriən ˈkrɔsɪŋ|Use the pedestrian crossing.|Hãy đi qua đường tại vạch dành cho người đi bộ.
+turn right|verb phrase|tɜrn ˈraɪt|Turn right at the corner.|Hãy rẽ phải ở góc đường.
+go straight|verb phrase|ɡoʊ ˈstreɪt|Go straight for two blocks.|Hãy đi thẳng qua hai dãy nhà.
+get on|phrasal verb|ɡɛt ˈɑn|Get on the bus here.|Hãy lên xe buýt ở đây.
+get off|phrasal verb|ɡɛt ˈɔf|Get off at the next stop.|Hãy xuống ở điểm dừng tiếp theo.
+within walking distance|prepositional phrase|wɪˈðɪn ˈwɔkɪŋ ˈdɪstəns|The hotel is within walking distance of the station.|Khách sạn cách nhà ga một quãng có thể đi bộ.
+@work-basics
+colleague|noun|ˈkɑliɡ|My colleague helped me today.|Hôm nay đồng nghiệp đã giúp tôi.
+manager|noun|ˈmænɪdʒər|Ask your manager first.|Hãy hỏi quản lý của bạn trước.
+meeting|noun|ˈmitɪŋ|The meeting starts at ten.|Cuộc họp bắt đầu lúc mười giờ.
+schedule|noun|ˈskɛdʒul|Check your schedule for Monday.|Hãy kiểm tra lịch trình thứ Hai của bạn.
+appointment|noun|əˈpɔɪntmənt|I have an appointment at three.|Tôi có một cuộc hẹn lúc ba giờ.
+task|noun|tæsk|This task takes ten minutes.|Nhiệm vụ này mất mười phút.
+report|noun|rɪˈpɔrt|Send the report by Friday.|Hãy gửi báo cáo chậm nhất vào thứ Sáu.
+deadline|noun|ˈdɛdˌlaɪn|The deadline is tomorrow.|Hạn chót là ngày mai.
+shift|noun|ʃɪft|My shift ends at six.|Ca làm việc của tôi kết thúc lúc sáu giờ.
+office|noun|ˈɔfɪs|She is at the office.|Cô ấy đang ở văn phòng.
+customer|noun|ˈkʌstəmər|A customer called this morning.|Một khách hàng đã gọi điện sáng nay.
+reply|verb|rɪˈplaɪ|Please reply to my email.|Vui lòng trả lời email của tôi.
+confirm|verb|kənˈfɜrm|Can you confirm the date?|Bạn có thể xác nhận ngày được không?
+request|verb|rɪˈkwɛst|You can request more time.|Bạn có thể yêu cầu thêm thời gian.
+prepare|verb|prɪˈpɛr|I need to prepare for the meeting.|Tôi cần chuẩn bị cho cuộc họp.
+attend|verb|əˈtɛnd|Will you attend the training session?|Bạn sẽ tham dự buổi đào tạo chứ?
+finish on time|verb phrase|ˈfɪnɪʃ ɑn ˈtaɪm|We hope to finish on time.|Chúng tôi hy vọng hoàn thành đúng hạn.
+take a break|verb phrase|teɪk ə ˈbreɪk|Let's take a break after this task.|Hãy nghỉ giải lao sau nhiệm vụ này.
+work from home|verb phrase|wɜrk frəm ˈhoʊm|I work from home on Fridays.|Tôi làm việc tại nhà vào các ngày thứ Sáu.
+ask for help|verb phrase|æsk fər ˈhɛlp|Don't be afraid to ask for help.|Đừng ngại nhờ người khác giúp đỡ.
+@communication
+introduce|verb|ˌɪntrəˈdus|Let me introduce my friend.|Hãy để tôi giới thiệu bạn của mình.
+invite|verb|ɪnˈvaɪt|I'd like to invite you to dinner.|Tôi muốn mời bạn đến ăn tối.
+accept|verb|əkˈsɛpt|She decided to accept the invitation.|Cô ấy quyết định nhận lời mời.
+decline|verb|dɪˈklaɪn|He politely chose to decline the offer.|Anh ấy lịch sự từ chối lời đề nghị.
+apologise|verb|əˈpɑləˌdʒaɪz|I need to apologise for being late.|Tôi cần xin lỗi vì đến muộn.
+suggest|verb|səˈdʒɛst|Can you suggest a good book?|Bạn có thể gợi ý một cuốn sách hay không?
+agree|verb|əˈɡri|I agree with your idea.|Tôi đồng ý với ý tưởng của bạn.
+disagree|verb|ˌdɪsəˈɡri|We can disagree and still be friends.|Chúng ta có thể bất đồng mà vẫn là bạn bè.
+explain|verb|ɪkˈspleɪn|Could you explain this rule?|Bạn có thể giải thích quy tắc này không?
+repeat|verb|rɪˈpit|Please repeat the question.|Vui lòng nhắc lại câu hỏi.
+message|noun|ˈmɛsɪdʒ|I sent her a message.|Tôi đã gửi cô ấy một tin nhắn.
+neighbour|noun|ˈneɪbər|Our neighbour is very friendly.|Hàng xóm của chúng tôi rất thân thiện.
+conversation|noun|ˌkɑnvərˈseɪʃən|We had a short conversation.|Chúng tôi đã có một cuộc trò chuyện ngắn.
+keep in touch|verb phrase|kip ɪn ˈtʌtʃ|Let's keep in touch after the course.|Hãy giữ liên lạc sau khóa học.
+look forward to|phrasal verb|lʊk ˈfɔrwərd tə|I look forward to our next meeting.|Tôi mong chờ cuộc gặp tiếp theo của chúng ta.
+make plans|verb phrase|meɪk ˈplænz|We need to make plans for the weekend.|Chúng tôi cần lên kế hoạch cho cuối tuần.
+in advance|adverbial phrase|ɪn ədˈvæns|Book your tickets in advance.|Hãy đặt vé trước.
+on time|adverbial phrase|ɑn ˈtaɪm|She always arrives on time.|Cô ấy luôn đến đúng giờ.
+be available|verb phrase|bi əˈveɪləbəl|Can you be available at noon?|Bạn có thể thu xếp thời gian rảnh vào buổi trưa không?
+change one's mind|verb phrase|tʃeɪndʒ wʌnz ˈmaɪnd|It's normal to change one's mind.|Đổi ý là chuyện bình thường.
+@learning
+concentrate|verb|ˈkɑnsənˌtreɪt|I concentrate better in a quiet room.|Tôi tập trung tốt hơn trong phòng yên tĩnh.
+revise|verb|rɪˈvaɪz|I revise my notes before a test.|Tôi ôn lại ghi chú trước bài kiểm tra.
+review|verb|rɪˈvju|Review these words tomorrow.|Hãy ôn lại những từ này vào ngày mai.
+memorise|verb|ˈmɛməˌraɪz|Try to memorise the new phrases.|Hãy cố học thuộc các cụm từ mới.
+recall|verb|rɪˈkɔl|Can you recall the answer?|Bạn có thể nhớ lại đáp án không?
+practice|noun|ˈpræktɪs|Regular practice helps you improve.|Luyện tập đều đặn giúp bạn tiến bộ.
+habit|noun|ˈhæbɪt|Reading is a useful habit.|Đọc sách là một thói quen hữu ích.
+progress|noun|ˈprɑɡrɛs|You are making good progress.|Bạn đang có tiến bộ tốt.
+goal|noun|ɡoʊl|My goal is to read every day.|Mục tiêu của tôi là đọc mỗi ngày.
+feedback|noun|ˈfidˌbæk|Ask your teacher for feedback.|Hãy xin phản hồi từ giáo viên.
+mistake|noun|mɪˈsteɪk|I made a mistake in this sentence.|Tôi mắc một lỗi trong câu này.
+strength|noun|strɛŋkθ|Listening is her main strength.|Nghe là điểm mạnh chính của cô ấy.
+weakness|noun|ˈwiknəs|Grammar is my biggest weakness.|Ngữ pháp là điểm yếu lớn nhất của tôi.
+consistent|adjective|kənˈsɪstənt|Try to be consistent with your study routine.|Hãy cố gắng duy trì lịch học đều đặn.
+challenging|adjective|ˈtʃælɪndʒɪŋ|This exercise is challenging but useful.|Bài tập này khó nhưng hữu ích.
+keep track of|verb phrase|kip ˈtræk əv|I keep track of the words I learn.|Tôi theo dõi những từ mình học được.
+set a goal|verb phrase|sɛt ə ˈɡoʊl|Set a goal for this week.|Hãy đặt một mục tiêu cho tuần này.
+pay attention to|verb phrase|peɪ əˈtɛnʃən tə|Pay attention to the verb endings.|Hãy chú ý đến các đuôi động từ.
+learn from mistakes|verb phrase|lɜrn frəm mɪˈsteɪks|We can learn from mistakes.|Chúng ta có thể rút kinh nghiệm từ lỗi sai.
+break down a task|verb phrase|breɪk daʊn ə ˈtæsk|Learn to break down a task into smaller steps.|Hãy học cách chia một nhiệm vụ thành các bước nhỏ hơn.
+@digital
+account|noun|əˈkaʊnt|Create an account if you need one.|Hãy tạo tài khoản nếu bạn cần.
+password|noun|ˈpæsˌwɜrd|Keep your password safe.|Hãy giữ mật khẩu của bạn an toàn.
+notification|noun|ˌnoʊtəfəˈkeɪʃən|I received a notification.|Tôi đã nhận được một thông báo.
+settings|noun|ˈsɛtɪŋz|Open the settings to change the language.|Mở phần cài đặt để đổi ngôn ngữ.
+storage|noun|ˈstɔrɪdʒ|My phone has enough storage.|Điện thoại của tôi có đủ dung lượng lưu trữ.
+backup|noun|ˈbækˌʌp|Make a backup of your files.|Hãy tạo bản sao lưu các tệp của bạn.
+restore|verb|rɪˈstɔr|You can restore your saved data.|Bạn có thể khôi phục dữ liệu đã lưu.
+attachment|noun|əˈtætʃmənt|The email has an attachment.|Email có một tệp đính kèm.
+download|verb|ˌdaʊnˈloʊd|Download the file before you go offline.|Hãy tải tệp xuống trước khi mất kết nối mạng.
+upload|verb|ˌʌpˈloʊd|Upload the document when it is ready.|Hãy tải tài liệu lên khi nó đã sẵn sàng.
+update|verb|ʌpˈdeɪt|Update the app to the latest version.|Hãy cập nhật ứng dụng lên phiên bản mới nhất.
+connection|noun|kəˈnɛkʃən|The internet connection is slow.|Kết nối Internet chậm.
+permission|noun|pərˈmɪʃən|The app needs permission to use the microphone.|Ứng dụng cần được cấp quyền sử dụng micrô.
+private|adjective|ˈpraɪvət|Your notes remain private.|Ghi chú của bạn vẫn được giữ riêng tư.
+reliable|adjective|rɪˈlaɪəbəl|Choose a reliable source.|Hãy chọn một nguồn đáng tin cậy.
+search for|verb phrase|sɜrtʃ fər|You can search for a word offline.|Bạn có thể tìm một từ khi không có mạng.
+sign in|phrasal verb|saɪn ˈɪn|You do not need to sign in.|Bạn không cần đăng nhập.
+turn off|phrasal verb|tɜrn ˈɔf|Turn off unnecessary notifications.|Hãy tắt các thông báo không cần thiết.
+save a copy|verb phrase|seɪv ə ˈkɑpi|Save a copy before editing the file.|Hãy lưu một bản sao trước khi chỉnh sửa tệp.
+free up space|verb phrase|fri ʌp ˈspeɪs|Remove unused files to free up space.|Xóa những tệp không dùng để giải phóng dung lượng.
+@environment
+resident|noun|ˈrɛzɪdənt|Each resident can join the meeting.|Mỗi cư dân đều có thể tham dự cuộc họp.
+volunteer|noun|ˌvɑlənˈtɪr|A volunteer planted the trees.|Một tình nguyện viên đã trồng những cây này.
+community|noun|kəˈmjunəti|The community organised a clean-up.|Cộng đồng đã tổ chức một buổi dọn vệ sinh.
+waste|noun|weɪst|We should produce less waste.|Chúng ta nên tạo ra ít rác thải hơn.
+recycle|verb|riˈsaɪkəl|Remember to recycle paper.|Hãy nhớ tái chế giấy.
+reuse|verb|riˈjuz|We can reuse these containers.|Chúng ta có thể tái sử dụng những hộp đựng này.
+repair|verb|rɪˈpɛr|They repair broken bicycles.|Họ sửa chữa những chiếc xe đạp bị hỏng.
+resource|noun|ˈrisɔrs|Water is a valuable resource.|Nước là một tài nguyên quý giá.
+public transport|noun phrase|ˈpʌblɪk ˈtrænspɔrt|Public transport reduces traffic.|Giao thông công cộng giúp giảm lưu lượng xe.
+pollution|noun|pəˈluʃən|Air pollution affects our health.|Ô nhiễm không khí ảnh hưởng đến sức khỏe của chúng ta.
+green space|noun phrase|ˈɡrin speɪs|The neighbourhood needs more green space.|Khu dân cư cần thêm không gian xanh.
+energy|noun|ˈɛnərdʒi|Turn off lights to save energy.|Hãy tắt đèn để tiết kiệm năng lượng.
+reduce|verb|rɪˈdus|We want to reduce plastic waste.|Chúng tôi muốn giảm rác thải nhựa.
+protect|verb|prəˈtɛkt|We must protect the local river.|Chúng ta phải bảo vệ con sông địa phương.
+responsibility|noun|rɪˌspɑnsəˈbɪləti|Everyone has a responsibility to keep the park clean.|Mọi người đều có trách nhiệm giữ công viên sạch sẽ.
+take part in|verb phrase|teɪk ˈpɑrt ɪn|Many students take part in the project.|Nhiều học sinh tham gia vào dự án.
+throw away|phrasal verb|θroʊ əˈweɪ|Don't throw away usable bottles.|Đừng vứt bỏ những chiếc chai còn dùng được.
+make a difference|verb phrase|meɪk ə ˈdɪfərəns|Small changes can make a difference.|Những thay đổi nhỏ có thể tạo ra khác biệt tích cực.
+look after|phrasal verb|lʊk ˈæftər|We look after the garden together.|Chúng tôi cùng chăm sóc khu vườn.
+share resources|verb phrase|ʃɛr ˈrisɔrsɪz|Neighbours can share resources.|Hàng xóm có thể chia sẻ tài nguyên với nhau.
+@argument
+claim|noun|kleɪm|The article makes a strong claim.|Bài viết đưa ra một khẳng định mạnh mẽ.
+evidence|noun|ˈɛvɪdəns|We need more evidence before deciding.|Chúng ta cần thêm bằng chứng trước khi quyết định.
+assumption|noun|əˈsʌmpʃən|That assumption may be wrong.|Giả định đó có thể sai.
+conclusion|noun|kənˈkluʒən|The conclusion follows from the evidence.|Kết luận được rút ra từ bằng chứng.
+perspective|noun|pərˈspɛktɪv|Consider the issue from another perspective.|Hãy xem xét vấn đề từ một góc nhìn khác.
+relevant|adjective|ˈrɛləvənt|Include only relevant information.|Chỉ đưa vào những thông tin có liên quan.
+plausible|adjective|ˈplɔzəbəl|Her explanation sounds plausible.|Lời giải thích của cô ấy nghe có vẻ hợp lý.
+contradict|verb|ˌkɑntrəˈdɪkt|The results contradict our initial theory.|Kết quả mâu thuẫn với lý thuyết ban đầu của chúng tôi.
+interpret|verb|ɪnˈtɜrprət|Different readers may interpret the text differently.|Những người đọc khác nhau có thể diễn giải văn bản theo các cách khác nhau.
+justify|verb|ˈdʒʌstəˌfaɪ|Can you justify your decision?|Bạn có thể đưa ra căn cứ cho quyết định của mình không?
+evaluate|verb|ɪˈvæljuˌeɪt|We need to evaluate the available evidence.|Chúng ta cần đánh giá các bằng chứng hiện có.
+limitation|noun|ˌlɪməˈteɪʃən|The small sample is a limitation of the study.|Mẫu nghiên cứu nhỏ là một hạn chế của nghiên cứu.
+implication|noun|ˌɪmpləˈkeɪʃən|One implication is that costs may rise.|Một hệ quả có thể là chi phí tăng lên.
+nevertheless|adverb|ˌnɛvərðəˈlɛs|The plan is expensive; nevertheless, it may work.|Kế hoạch tốn kém; tuy vậy, nó có thể hiệu quả.
+whereas|conjunction|wɛrˈæz|The first method is quick, whereas the second is more accurate.|Phương pháp thứ nhất nhanh, trong khi phương pháp thứ hai chính xác hơn.
+in contrast|adverbial phrase|ɪn ˈkɑntræst|In contrast, the other group showed little improvement.|Ngược lại, nhóm còn lại cho thấy ít tiến bộ.
+on the whole|adverbial phrase|ɑn ðə ˈhoʊl|On the whole, the results are encouraging.|Nhìn chung, kết quả rất đáng khích lệ.
+in light of|prepositional phrase|ɪn ˈlaɪt əv|We changed the plan in light of new evidence.|Chúng tôi thay đổi kế hoạch sau khi xét đến bằng chứng mới.
+support a claim|verb phrase|səˈpɔrt ə ˈkleɪm|Use examples to support a claim.|Hãy dùng ví dụ để hỗ trợ một luận điểm.
+draw a conclusion|verb phrase|drɔ ə kənˈkluʒən|It is too early to draw a conclusion.|Vẫn còn quá sớm để rút ra kết luận.
+@professional
+allocate|verb|ˈæləˌkeɪt|We must allocate resources fairly.|Chúng ta phải phân bổ nguồn lực công bằng.
+priority|noun|praɪˈɔrəti|Safety is our highest priority.|An toàn là ưu tiên cao nhất của chúng tôi.
+constraint|noun|kənˈstreɪnt|Time is our main constraint.|Thời gian là ràng buộc chính của chúng tôi.
+feasible|adjective|ˈfizəbəl|The proposal seems feasible.|Đề xuất có vẻ khả thi.
+substantial|adjective|səbˈstænʃəl|The change will require a substantial investment.|Thay đổi này sẽ cần một khoản đầu tư đáng kể.
+mitigate|verb|ˈmɪtəˌɡeɪt|We need measures to mitigate the risks.|Chúng ta cần các biện pháp giảm thiểu rủi ro.
+assess|verb|əˈsɛs|Assess the impact before making a decision.|Hãy đánh giá tác động trước khi quyết định.
+implement|verb|ˈɪmpləˌmɛnt|The team will implement the new policy.|Nhóm sẽ triển khai chính sách mới.
+maintain|verb|meɪnˈteɪn|We must maintain the equipment regularly.|Chúng ta phải bảo trì thiết bị thường xuyên.
+overlook|verb|ˌoʊvərˈlʊk|Do not overlook small errors.|Đừng bỏ sót những lỗi nhỏ.
+negotiate|verb|nɪˈɡoʊʃiˌeɪt|They need to negotiate a better contract.|Họ cần đàm phán một hợp đồng tốt hơn.
+compromise|noun|ˈkɑmprəˌmaɪz|Both sides accepted a compromise.|Cả hai bên đã chấp nhận một sự thỏa hiệp.
+outcome|noun|ˈaʊtˌkʌm|We cannot predict the final outcome.|Chúng ta không thể dự đoán kết quả cuối cùng.
+accountability|noun|əˌkaʊntəˈbɪləti|Clear roles improve accountability.|Vai trò rõ ràng giúp tăng trách nhiệm giải trình.
+trade-off|noun|ˈtreɪdˌɔf|There is a trade-off between speed and accuracy.|Có sự đánh đổi giữa tốc độ và độ chính xác.
+take into account|verb phrase|teɪk ˈɪntu əˈkaʊnt|Take into account the needs of all users.|Hãy tính đến nhu cầu của mọi người dùng.
+meet a deadline|verb phrase|mit ə ˈdɛdˌlaɪn|Good planning helps us meet a deadline.|Lập kế hoạch tốt giúp chúng ta hoàn thành đúng hạn.
+reach an agreement|verb phrase|ritʃ ən əˈɡrimənt|The parties hope to reach an agreement.|Các bên hy vọng đạt được thỏa thuận.
+address a concern|verb phrase|əˈdrɛs ə kənˈsɜrn|The manager arranged a meeting to address a concern.|Quản lý sắp xếp một cuộc họp để giải quyết một mối lo ngại.
+long-term impact|noun phrase|ˌlɔŋˈtɜrm ˈɪmpækt|Consider the long-term impact of this choice.|Hãy xem xét tác động dài hạn của lựa chọn này.

@@ -90,7 +90,7 @@ export function createDeckRepository(
     async items(deckId: string) {
       try {
         const { rows } = await database.execute(
-          `SELECT item.id, word.surface_form, sense.meaning FROM vocabulary_deck_items item JOIN vocabulary_decks deck ON deck.owner_id = item.owner_id AND deck.id = item.deck_id JOIN vocabulary_senses sense ON sense.owner_id = item.owner_id AND sense.id = item.sense_id JOIN vocabulary word ON word.owner_id = sense.owner_id AND word.id = sense.vocabulary_id WHERE deck.owner_id = ? AND deck.language_profile_id = ? AND deck.id = ? AND deck.deleted_at IS NULL AND item.deleted_at IS NULL AND sense.deleted_at IS NULL AND word.deleted_at IS NULL ORDER BY word.normalized_form, sense.normalized_meaning`,
+          `SELECT item.id, word.id AS vocabulary_id, word.surface_form, sense.meaning FROM vocabulary_deck_items item JOIN vocabulary_decks deck ON deck.owner_id = item.owner_id AND deck.id = item.deck_id JOIN vocabulary_senses sense ON sense.owner_id = item.owner_id AND sense.id = item.sense_id JOIN vocabulary word ON word.owner_id = sense.owner_id AND word.id = sense.vocabulary_id WHERE deck.owner_id = ? AND deck.language_profile_id = ? AND deck.id = ? AND deck.deleted_at IS NULL AND item.deleted_at IS NULL AND sense.deleted_at IS NULL AND word.deleted_at IS NULL ORDER BY word.normalized_form, sense.normalized_meaning`,
           [scope.ownerId, scope.languageProfileId, deckId],
         );
         return {
@@ -98,11 +98,17 @@ export function createDeckRepository(
           value: rows.map(row => {
             if (
               typeof row.id !== 'string' ||
+              typeof row.vocabulary_id !== 'string' ||
               typeof row.surface_form !== 'string' ||
               typeof row.meaning !== 'string'
             )
               throw new Error('Invalid deck item.');
-            return { id: row.id, term: row.surface_form, meaning: row.meaning };
+            return {
+              id: row.id,
+              vocabularyId: row.vocabulary_id,
+              term: row.surface_form,
+              meaning: row.meaning,
+            };
           }),
         };
       } catch (cause) {

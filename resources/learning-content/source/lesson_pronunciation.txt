@@ -1,0 +1,152 @@
+a1-01|apartment|noun|əˈpɑrtmənt
+a1-01|get up|phrasal verb|ɡɛt ˈʌp
+a1-01|breakfast|noun|ˈbrɛkfəst
+a1-01|together|adverb|təˈɡɛðər
+a1-01|take the bus|verb phrase|teɪk ðə ˈbʌs
+a1-02|market|noun|ˈmɑrkət
+a1-02|shopping list|noun phrase|ˈʃɑpɪŋ lɪst
+a1-02|sweet|adjective|swit
+a1-02|expensive|adjective|ɪkˈspɛnsɪv
+a1-02|instead|adverb|ɪnˈstɛd
+a1-03|next door|adverbial phrase|nɛkst ˈdɔr
+a1-03|daughter|noun|ˈdɔtər
+a1-03|hospital|noun|ˈhɑspɪtəl
+a1-03|garden|noun|ˈɡɑrdən
+a1-03|friendly|adjective|ˈfrɛndli
+a1-04|restaurant|noun|ˈrɛstərɑnt
+a1-04|waiter|noun|ˈweɪtər
+a1-04|menu|noun|ˈmɛnju
+a1-04|dessert|noun|dɪˈzɜrt
+a1-04|bill|noun|bɪl
+a1-05|library|noun|ˈlaɪbrɛri
+a1-05|directions|noun|dəˈrɛkʃənz
+a1-05|straight|adverb|streɪt
+a1-05|turn left|verb phrase|tɜrn ˈlɛft
+a1-05|next to|preposition|ˈnɛkst tə
+a1-06|raining|verb|ˈreɪnɪŋ
+a1-06|bicycle|noun|ˈbaɪsɪkəl
+a1-06|sweater|noun|ˈswɛtər
+a1-06|draws|verb|drɔz
+a1-06|go for a short walk|verb phrase|ɡoʊ fər ə ʃɔrt ˈwɔk
+a2-01|parking|noun|ˈpɑrkɪŋ
+a2-01|bus route|noun phrase|ˈbʌs rut
+a2-01|monthly ticket|noun phrase|ˈmʌnθli ˈtɪkət
+a2-01|crowded|adjective|ˈkraʊdɪd
+a2-01|journey|noun|ˈdʒɜrni
+a2-02|colleague|noun|ˈkɑliɡ
+a2-02|fully booked|adjective phrase|ˈfʊli bʊkt
+a2-02|on time|adverbial phrase|ɑn ˈtaɪm
+a2-02|replied|verb|rɪˈplaɪd
+a2-02|looked forward to|phrasal verb|lʊkt ˈfɔrwərd tə
+a2-03|confirmation email|noun phrase|ˌkɑnfərˈmeɪʃən ˈimeɪl
+a2-03|check in|phrasal verb|tʃɛk ˈɪn
+a2-03|included|verb|ɪnˈkludɪd
+a2-03|reservation|noun|ˌrɛzərˈveɪʃən
+a2-03|extra fee|noun phrase|ˈɛkstrə ˈfi
+a2-04|realised|verb|ˈriəlaɪzd
+a2-04|pocket|noun|ˈpɑkət
+a2-04|borrow|verb|ˈbɑroʊ
+a2-04|collected|verb|kəˈlɛktɪd
+a2-04|from then on|adverbial phrase|frəm ðɛn ˈɑn
+a2-05|talented|adjective|ˈtæləntɪd
+a2-05|beginner|noun|bɪˈɡɪnər
+a2-05|provided|verb|prəˈvaɪdɪd
+a2-05|shapes|noun|ʃeɪps
+a2-05|confident|adjective|ˈkɑnfɪdənt
+a2-06|convenient|adjective|kənˈvinjənt
+a2-06|prepare|verb|prɪˈpɛr
+a2-06|containers|noun|kənˈteɪnərz
+a2-06|fridge|noun|frɪdʒ
+a2-06|suggested|verb|səˈdʒɛstɪd
+a2-07|station|noun|ˈsteɪʃən
+a2-07|delayed|verb|dɪˈleɪd
+a2-07|timetable|noun|ˈtaɪmˌteɪbəl
+a2-07|original|adjective|əˈrɪdʒənəl
+a2-07|decided|verb|dɪˈsaɪdɪd
+a2-08|form a study group|verb phrase|fɔrm ə ˈstʌdi ɡrup
+a2-08|agreed|verb|əˈɡrid
+a2-08|prepared|verb|prɪˈpɛrd
+a2-08|interrupting|verb|ˌɪntəˈrʌptɪŋ
+a2-08|expressions|noun|ɪkˈsprɛʃənz
+b1-01|concentrate|verb|ˈkɑnsənˌtreɪt
+b1-01|giving up|phrasal verb|ˈɡɪvɪŋ ʌp
+b1-01|manage|verb|ˈmænɪdʒ
+b1-01|household tasks|noun phrase|ˈhaʊshoʊld tæsks
+b1-01|routine|noun|ruˈtin
+b1-02|present|verb|prɪˈzɛnt
+b1-02|main points|noun phrase|meɪn ˈpɔɪnts
+b1-02|necessary|adjective|ˈnɛsəˌsɛri
+b1-02|delay|noun|dɪˈleɪ
+b1-02|successful communication|noun phrase|səkˈsɛsfəl kəˌmjunəˈkeɪʃən
+b1-03|volunteers|noun|ˌvɑlənˈtɪrz
+b1-03|repair|noun|rɪˈpɛr
+b1-03|professional attention|noun phrase|prəˈfɛʃənəl əˈtɛnʃən
+b1-03|retired|adjective|rɪˈtaɪrd
+b1-03|generations|noun|ˌdʒɛnəˈreɪʃənz
+b1-04|supervisor|noun|ˈsupərˌvaɪzər
+b1-04|embarrassed|adjective|ɪmˈbɛrəst
+b1-04|recommendation|noun|ˌrɛkəmənˈdeɪʃən
+b1-04|revised|adjective|rɪˈvaɪzd
+b1-04|specific|adjective|spəˈsɪfɪk
+b1-05|expenses|noun|ɪkˈspɛnsɪz
+b1-05|guesthouse|noun|ˈɡɛstˌhaʊs
+b1-05|within walking distance|prepositional phrase|wɪˈðɪn ˈwɔkɪŋ ˈdɪstəns
+b1-05|budget|noun|ˈbʌdʒət
+b1-05|total cost|noun phrase|ˈtoʊtəl kɔst
+b1-06|descriptive|adjective|dɪˈskrɪptɪv
+b1-06|storage space|noun phrase|ˈstɔrɪdʒ speɪs
+b1-06|backup|noun|ˈbækˌʌp
+b1-06|immediate attention|noun phrase|ɪˈmidiət əˈtɛnʃən
+b1-06|interrupted|verb|ˌɪntəˈrʌptɪd
+b1-07|residents|noun|ˈrɛzɪdənts
+b1-07|suitable|adjective|ˈsutəbəl
+b1-07|permission|noun|pərˈmɪʃən
+b1-07|looking after|phrasal verb|ˈlʊkɪŋ ˈæftər
+b1-07|productive|adjective|prəˈdʌktɪv
+b1-08|deliver|verb|dɪˈlɪvər
+b1-08|client|noun|ˈklaɪənt
+b1-08|preview|noun|ˈpriˌvju
+b1-08|deadline|noun|ˈdɛdˌlaɪn
+b1-08|essential|adjective|ɪˈsɛnʃəl
+b2-01|genuine obstacles|noun phrase|ˈdʒɛnjuɪn ˈɑbstəkəlz
+b2-01|accumulate|verb|əˈkjumjəˌleɪt
+b2-01|default choice|noun phrase|dɪˈfɔlt tʃɔɪs
+b2-01|deliberate|adjective|dɪˈlɪbərət
+b2-01|substantial value|noun phrase|səbˈstænʃəl ˈvælju
+b2-02|engaged|adjective|ɪnˈɡeɪdʒd
+b2-02|emerge|verb|ɪˈmɜrdʒ
+b2-02|agenda|noun|əˈdʒɛndə
+b2-02|facilitator|noun|fəˈsɪləˌteɪtər
+b2-02|perspectives|noun|pərˈspɛktɪvz
+b2-03|ageing|adjective|ˈeɪdʒɪŋ
+b2-03|occupy|verb|ˈɑkjəˌpaɪ
+b2-03|flexible spaces|noun phrase|ˈflɛksəbəl ˈspeɪsɪz
+b2-03|funds|noun|fʌndz
+b2-03|coexist|verb|ˌkoʊɪɡˈzɪst
+b2-04|qualifications|noun|ˌkwɑləfəˈkeɪʃənz
+b2-04|subsequently|adverb|ˈsʌbsɪkwəntli
+b2-04|observation|noun|ˌɑbzərˈveɪʃən
+b2-04|postpone judgement|verb phrase|poʊstˈpoʊn ˈdʒʌdʒmənt
+b2-04|available evidence|noun phrase|əˈveɪləbəl ˈɛvɪdəns
+b2-05|maintenance|noun|ˈmeɪntənəns
+b2-05|allocate|verb|ˈæləˌkeɪt
+b2-05|underlying|adjective|ˌʌndərˈlaɪɪŋ
+b2-05|defects|noun|ˈdifɛkts
+b2-05|ongoing responsibility|noun phrase|ˈɑnˌɡoʊɪŋ rɪˌspɑnsəˈbɪləti
+b2-06|takes account of|verb phrase|teɪks əˈkaʊnt əv
+b2-06|incomplete picture|noun phrase|ˌɪnkəmˈplit ˈpɪktʃər
+b2-06|temporary|adjective|ˈtɛmpəˌrɛri
+b2-06|broaden|verb|ˈbrɔdən
+b2-06|personalisation|noun|ˌpɜrsənələˈzeɪʃən
+c1-01|apparent precision|noun phrase|əˈpærənt prɪˈsɪʒən
+c1-01|obscure|verb|əbˈskjʊr
+c1-01|spontaneously|adverb|spɑnˈteɪniəsli
+c1-01|warranted|adjective|ˈwɔrəntɪd
+c1-01|inferences|noun|ˈɪnfərənsɪz
+c1-01|restraint|noun|rɪˈstreɪnt
+c1-02|compelling|adjective|kəmˈpɛlɪŋ
+c1-02|thereby|adverb|ˌðɛrˈbaɪ
+c1-02|on equal terms|prepositional phrase|ɑn ˈikwəl tɜrmz
+c1-02|discrepancy|noun|dɪˈskrɛpənsi
+c1-02|constrain|verb|kənˈstreɪn
+c1-02|conclusive proof|noun phrase|kənˈklusɪv pruf

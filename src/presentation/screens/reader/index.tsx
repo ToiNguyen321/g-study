@@ -1,3 +1,4 @@
+import { CatalogReaderFooter } from '@/presentation/features/learning/reader-footer';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentRef } from 'react';
 import { AccessibilityInfo, FlatList, Pressable, View } from 'react-native';
@@ -783,6 +784,13 @@ function ReaderContent({
                 // Only inset the content so the native indicator sits at the viewport edge.
                 contentContainerStyle={[styles.column, styles.listContent]}
                 automaticallyAdjustsScrollIndicatorInsets={false}
+                ListFooterComponent={
+                  <CatalogReaderFooter
+                    materialId={materialId}
+                    contentVersion={document.contentVersion}
+                    onVocabularySaved={model.refreshVocabulary}
+                  />
+                }
                 data={document.segments}
                 extraData={[
                   currentIndex,

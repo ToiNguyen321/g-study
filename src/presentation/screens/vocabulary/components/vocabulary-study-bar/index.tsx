@@ -21,7 +21,7 @@ export function VocabularyStudyBar({
   totalCount: number;
   onPress: () => void;
 }) {
-  const title = scopeTitle ?? translate('review.deck.all');
+  const title = scopeTitle ?? translate('vocabulary.reviewHeadline');
   const subtitle =
     totalCount > 0
       ? `${dueCount} ${translate(
@@ -43,20 +43,14 @@ export function VocabularyStudyBar({
         <Icon name="flashcard" size="sm" tone="action" />
       </View>
       <View style={styles.body}>
-        <Text variant="label" tone="onSelected" numberOfLines={1}>
+        <Text variant="cardTitle" tone="onSelected">
           {title}
         </Text>
-        <Text variant="caption" tone="onSelected" numberOfLines={1}>
+        <Text variant="bodySmall" tone="onSelected">
           {subtitle}
         </Text>
       </View>
-      <View
-        style={styles.trailing}
-        importantForAccessibility="no-hide-descendants"
-      >
-        <Text variant="label" tone="onSelected" t18n="vocabulary.studyList" />
-        <Icon name="chevronRight" size="xs" tone="onSelected" />
-      </View>
+      <Icon name="chevronRight" size="sm" tone="onSelected" />
     </Pressable>
   );
 }

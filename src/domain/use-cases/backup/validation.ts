@@ -1,3 +1,4 @@
+import { validLearningBackup } from '@/domain/learning/backup';
 import { sampleAudioMaxBytes } from '@/domain/entities/audio/sample-audio';
 import {
   backupFailure,
@@ -294,6 +295,11 @@ function validateData(
     return backupFailure('invalidData');
   }
   const arrayKeys = [
+    'catalogDeckLinks',
+    'learningLevels',
+    'placementAttempts',
+    'catalogMaterialLinks',
+    'catalogQuizAttempts',
     'languageProfiles',
     'materials',
     'segments',
@@ -322,6 +328,14 @@ function validateData(
   const parsedArrays: Record<string, Record<string, unknown>[]> = {};
   for (const key of arrayKeys) {
     const arr =
+      (schemaVersion < 20 &&
+        [
+          'catalogDeckLinks',
+          'learningLevels',
+          'placementAttempts',
+          'catalogMaterialLinks',
+          'catalogQuizAttempts',
+        ].includes(key)) ||
       (schemaVersion < 17 && key.startsWith('reviewStudy')) ||
       (schemaVersion < 18 &&
         (key === 'vocabularyDecks' || key === 'vocabularyDeckItems'))
@@ -337,6 +351,7 @@ function validateData(
   if (parsedArrays.languageProfiles.length === 0) {
     return backupFailure('invalidData');
   }
+  if (!validLearningBackup(parsedArrays)) return backupFailure('invalidData');
   // Deck links may not cross a learning profile, even when all IDs exist.
   const wordsById = new Map(parsedArrays.vocabulary.map(row => [row.id, row]));
   const sensesById = new Map(
@@ -452,6 +467,11 @@ function validateData(
   return {
     kind: 'right',
     value: {
+      catalogDeckLinks: parsedArrays.catalogDeckLinks,
+      learningLevels: parsedArrays.learningLevels,
+      placementAttempts: parsedArrays.placementAttempts,
+      catalogMaterialLinks: parsedArrays.catalogMaterialLinks,
+      catalogQuizAttempts: parsedArrays.catalogQuizAttempts,
       localProfile: raw.localProfile,
       languageProfiles: parsedArrays.languageProfiles,
       appSettings: sanitizedSettings,

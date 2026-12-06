@@ -1,3 +1,4 @@
+import { LearningPreferencesSummary } from '@/presentation/features/learning/preferences-summary';
 import { Pressable, View } from 'react-native';
 
 import { themeModes } from '@/domain/entities/local-profile/theme-mode';
@@ -155,6 +156,20 @@ export function SettingsScreen() {
                     accessibilityRole="header"
                   />
                   <Text t18n="settings.learning.profile" tone="secondary" />
+                  <LearningPreferencesSummary />
+                  <SettingsLink
+                    title="reminders.title"
+                    description="reminders.settingsDescription"
+                    icon="repeat"
+                    onPress={model.openReminders}
+                    testID="settings.reminders"
+                  />
+                  <Button
+                    t18n="learning.offlineContent"
+                    variant="outline"
+                    onPress={model.openLearningContent}
+                    testID="settings.learning.content"
+                  />
                   <Input
                     labelKey="settings.learning.dailyGoal"
                     value={model.goalInput}

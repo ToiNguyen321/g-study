@@ -1,3 +1,5 @@
+import { useLocalWorkspace } from '@/app/local-workspace-provider';
+import { studyReminders } from '@/di/study-reminders';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, AppState, Easing } from 'react-native';
@@ -69,6 +71,7 @@ export function useReviewViewModel(
   senseId?: string,
   deckId?: string,
 ) {
+  const { profile, languageProfile, settings } = useLocalWorkspace();
   const review = useReview();
   const repository = useStudy();
   const navigation = useNavigation();
@@ -457,12 +460,22 @@ export function useReviewViewModel(
             rating,
             revealed,
           ),
-        next =>
-          transition(
+        next => {
+          // A committed rating may change due data. The reminder stays neutral, without stale counts.
+          void studyReminders
+            .reconcile(
+              { ownerId: profile.id, languageProfileId: languageProfile.id },
+              settings.uiLocale,
+            )
+            .catch(() => {
+              // The service retains the error/intent for reminder settings; a committed rating remains successful.
+            });
+          return transition(
             next,
             rating === 'again' || rating === 'hard' ? -1 : 1,
             distance,
-          ),
+          );
+        },
       );
     },
     undo(distance: number) {

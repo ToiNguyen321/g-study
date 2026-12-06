@@ -1,0 +1,210 @@
+@daily-essentials|A1|Everyday essentials|daily-life|starter
+wake up|phrase|thức giấc
+get dressed|phrase|mặc quần áo
+breakfast|word|bữa sáng
+lunch|word|bữa trưa
+dinner|word|bữa tối
+kitchen|word|nhà bếp
+bedroom|word|phòng ngủ
+bathroom|word|phòng tắm
+window|word|cửa sổ
+door|word|cửa ra vào
+chair|word|ghế
+table|word|bàn
+cup|word|cốc, tách
+bottle|word|chai
+bread|word|bánh mì
+water|word|nước uống
+market|word|chợ
+walk|word|đi bộ
+come home|phrase|về nhà
+go to bed|phrase|đi ngủ
+@shopping-food|A1|Shopping and food|shopping|full
+price|word|giá
+cheap|word|rẻ
+expensive|word|đắt
+cash|word|tiền mặt
+receipt|word|biên lai
+shopping list|phrase|danh sách đồ cần mua
+bag|word|túi
+bottle of water|phrase|chai nước
+vegetables|word|rau củ
+fruit|word|trái cây
+rice|word|gạo; cơm
+chicken|word|thịt gà
+fish|word|cá
+milk|word|sữa
+egg|word|quả trứng
+menu|word|thực đơn
+order|word|gọi món
+bill|word|hóa đơn thanh toán
+change|word|tiền trả lại, tiền thừa
+pay by card|phrase|thanh toán bằng thẻ
+@travel|A2|Getting around|travel|full
+station|word|nhà ga
+platform|word|sân ga
+timetable|word|lịch chạy xe hoặc tàu
+single ticket|phrase|vé một chiều
+return ticket|phrase|vé khứ hồi
+fare|word|giá vé phương tiện
+journey|word|chuyến đi
+delay|word|sự chậm trễ
+departure|word|sự khởi hành
+arrival|word|sự đến nơi
+route|word|tuyến đường
+transfer|word|chuyển sang phương tiện khác
+bus stop|phrase|điểm dừng xe buýt
+traffic jam|phrase|kẹt xe
+pedestrian crossing|phrase|vạch sang đường cho người đi bộ
+turn right|phrase|rẽ phải
+go straight|phrase|đi thẳng
+get on|phrase|lên xe
+get off|phrase|xuống xe
+within walking distance|phrase|trong khoảng cách có thể đi bộ
+@work-basics|A2|Workplace basics|work|full
+colleague|word|đồng nghiệp
+manager|word|quản lý
+meeting|word|cuộc họp
+schedule|word|lịch trình
+appointment|word|cuộc hẹn
+task|word|nhiệm vụ
+report|word|báo cáo
+deadline|word|hạn chót
+shift|word|ca làm việc
+office|word|văn phòng
+customer|word|khách hàng
+reply|word|trả lời
+confirm|word|xác nhận
+request|word|yêu cầu
+prepare|word|chuẩn bị
+attend|word|tham dự
+finish on time|phrase|hoàn thành đúng hạn
+take a break|phrase|nghỉ giải lao
+work from home|phrase|làm việc tại nhà
+ask for help|phrase|nhờ giúp đỡ
+@communication|A2|Social communication|people|full
+introduce|word|giới thiệu
+invite|word|mời
+accept|word|chấp nhận
+decline|word|từ chối (thường mang sắc thái lịch sự hoặc trang trọng)
+apologise|word|xin lỗi
+suggest|word|gợi ý
+agree|word|đồng ý
+disagree|word|không đồng ý
+explain|word|giải thích
+repeat|word|lặp lại
+message|word|tin nhắn
+neighbour|word|hàng xóm
+conversation|word|cuộc trò chuyện
+keep in touch|phrase|giữ liên lạc
+look forward to|phrase|mong chờ
+make plans|phrase|lên kế hoạch
+in advance|phrase|trước, từ sớm
+on time|phrase|đúng giờ
+be available|phrase|có thời gian rảnh
+change one's mind|phrase|đổi ý
+@learning|B1|Learning strategies|study|full
+concentrate|word|tập trung
+revise|word|ôn lại bài
+review|word|ôn tập, xem lại
+memorise|word|ghi nhớ bằng học thuộc
+recall|word|nhớ lại
+practice|word|sự luyện tập
+habit|word|thói quen
+progress|word|sự tiến bộ
+goal|word|mục tiêu
+feedback|word|phản hồi
+mistake|word|lỗi sai
+strength|word|điểm mạnh
+weakness|word|điểm yếu
+consistent|word|đều đặn, nhất quán
+challenging|word|đầy thử thách
+keep track of|phrase|theo dõi
+set a goal|phrase|đặt mục tiêu
+pay attention to|phrase|chú ý đến
+learn from mistakes|phrase|rút kinh nghiệm từ lỗi sai
+break down a task|phrase|chia nhỏ nhiệm vụ
+@digital|B1|Digital life|technology|full
+account|word|tài khoản
+password|word|mật khẩu
+notification|word|thông báo
+settings|word|cài đặt
+storage|word|dung lượng lưu trữ
+backup|word|bản sao lưu
+restore|word|khôi phục
+attachment|word|tệp đính kèm
+download|word|tải xuống
+upload|word|tải lên
+update|word|cập nhật
+connection|word|kết nối
+permission|word|quyền cho phép
+private|word|riêng tư
+reliable|word|đáng tin cậy
+search for|phrase|tìm kiếm
+sign in|phrase|đăng nhập
+turn off|phrase|tắt
+save a copy|phrase|lưu một bản sao
+free up space|phrase|giải phóng dung lượng
+@environment|B1|Community and environment|environment|full
+resident|word|cư dân
+volunteer|word|tình nguyện viên
+community|word|cộng đồng
+waste|word|rác thải
+recycle|word|tái chế
+reuse|word|tái sử dụng
+repair|word|sửa chữa
+resource|word|nguồn lực, tài nguyên
+public transport|phrase|giao thông công cộng
+pollution|word|ô nhiễm
+green space|phrase|không gian xanh
+energy|word|năng lượng
+reduce|word|giảm
+protect|word|bảo vệ
+responsibility|word|trách nhiệm
+take part in|phrase|tham gia vào
+throw away|phrase|vứt bỏ
+make a difference|phrase|tạo ra sự khác biệt tích cực
+look after|phrase|chăm sóc
+share resources|phrase|chia sẻ tài nguyên
+@argument|B2|Arguments and evidence|study|full
+claim|word|khẳng định, luận điểm
+evidence|word|bằng chứng
+assumption|word|giả định
+conclusion|word|kết luận
+perspective|word|góc nhìn
+relevant|word|có liên quan
+plausible|word|có vẻ hợp lý
+contradict|word|mâu thuẫn với
+interpret|word|diễn giải
+justify|word|biện minh, đưa căn cứ cho
+evaluate|word|đánh giá
+limitation|word|hạn chế
+implication|word|hệ quả; hàm ý
+nevertheless|word|tuy vậy
+whereas|word|trong khi (đối lập)
+in contrast|phrase|ngược lại
+on the whole|phrase|nhìn chung
+in light of|phrase|xét đến
+support a claim|phrase|đưa bằng chứng hỗ trợ luận điểm
+draw a conclusion|phrase|rút ra kết luận
+@professional|B2|Professional decisions|work|full
+allocate|word|phân bổ
+priority|word|ưu tiên
+constraint|word|ràng buộc
+feasible|word|khả thi
+substantial|word|đáng kể
+mitigate|word|giảm thiểu tác động bất lợi
+assess|word|đánh giá
+implement|word|triển khai
+maintain|word|duy trì, bảo trì
+overlook|word|bỏ sót
+negotiate|word|đàm phán
+compromise|word|sự thỏa hiệp
+outcome|word|kết quả
+accountability|word|trách nhiệm giải trình
+trade-off|word|sự đánh đổi
+take into account|phrase|tính đến
+meet a deadline|phrase|hoàn thành đúng hạn
+reach an agreement|phrase|đạt được thỏa thuận
+address a concern|phrase|giải quyết một mối lo ngại
+long-term impact|phrase|tác động dài hạn

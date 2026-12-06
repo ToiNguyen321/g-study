@@ -20,6 +20,7 @@ import { localApp } from '@/di/local-app';
 import { OverlayProvider } from '@/presentation/components/overlay-host';
 import { AppNavigation } from '@/presentation/navigation/app-navigation';
 import { OnboardingScreen } from '@/presentation/screens/onboarding';
+import { useStudyReminders } from '@/presentation/navigation/use-study-reminders';
 import { useStudyDeepLinkAndWidgets } from '@/presentation/navigation/use-study-deep-link';
 import { ThemePreferenceProvider } from '@/styles/theme-provider';
 import { UnsupportedProfileScreen } from '@/presentation/screens/unsupported-profile';
@@ -40,6 +41,7 @@ function ThemedNavigation() {
   const [navReady, setNavReady] = useState(false);
   const consumed = useRef(false);
   useStudyDeepLinkAndWidgets(navigationRef, navReady);
+  useStudyReminders(navigationRef, navReady);
   return (
     <AppNavigation
       ref={

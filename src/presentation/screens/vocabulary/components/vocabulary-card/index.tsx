@@ -1,16 +1,15 @@
 import { Text as NativeText, Pressable, View } from 'react-native';
-
 import type { WordSummary } from '@/domain/entities/vocabulary/vocabulary';
 import { translate } from '@/locales/i18n';
 import { Icon } from '@/presentation/components/icon';
 import { Text } from '@/presentation/components/text';
-import { vocabularyStatusLabels } from '@/presentation/components/vocabulary-editor/labels';
-
+import {
+  vocabularyStatusLabels,
+  vocabularyTypeLabels,
+} from '@/presentation/components/vocabulary-editor/labels';
 import { styles } from './styles';
 
-/**
- * Pressable Vocabulary list card showing the term, learning status badge, and meaning preview.
- */
+/** Word title and meaning get the full line; status moves to the metadata footer to accommodate long phrases. */
 export function VocabularyCard({
   item,
   onPress,
@@ -19,7 +18,6 @@ export function VocabularyCard({
   onPress: (vocabularyId: string) => void;
 }) {
   const statusLabel = translate(vocabularyStatusLabels[item.status]);
-
   return (
     <View style={styles.card} testID={`vocabulary.entry.${item.id}`}>
       <Pressable
@@ -31,21 +29,14 @@ export function VocabularyCard({
       >
         <View style={styles.topRow}>
           <View style={styles.termWrap}>
-            <Text variant="cardTitle" numberOfLines={2}>
+            <Text variant="sectionTitle" numberOfLines={2}>
               {item.surfaceForm}
             </Text>
           </View>
-          <View style={styles.trailing}>
-            <View style={styles.statusBadge(item.status)}>
-              <NativeText style={styles.statusText(item.status)}>
-                {statusLabel}
-              </NativeText>
-            </View>
-            <Icon name="chevronRight" size="xs" tone="muted" />
-          </View>
+          <Icon name="chevronRight" size="sm" tone="action" />
         </View>
         {item.firstMeaning ? (
-          <Text variant="bodySmall" tone="secondary" numberOfLines={2}>
+          <Text variant="body" tone="secondary" numberOfLines={2}>
             {item.firstMeaning}
           </Text>
         ) : (
@@ -55,11 +46,24 @@ export function VocabularyCard({
             t18n="vocabulary.noMeaning"
           />
         )}
-        {item.senseCount > 1 && (
-          <Text variant="caption" tone="secondary">{`${
-            item.senseCount
-          } ${translate('vocabulary.meaningCount')}`}</Text>
-        )}
+        <View style={styles.footer}>
+          <View style={styles.statusBadge(item.status)}>
+            {/* Native Text maps the existing vocabulary foreground/background pair; shared Text has no status-specific tone. */}
+            <NativeText style={styles.statusText(item.status)}>
+              {statusLabel}
+            </NativeText>
+          </View>
+          <Text
+            t18n={vocabularyTypeLabels[item.type]}
+            variant="caption"
+            tone="secondary"
+          />
+          {item.senseCount > 1 && (
+            <Text variant="caption" tone="secondary">{`${
+              item.senseCount
+            } ${translate('vocabulary.meaningCount')}`}</Text>
+          )}
+        </View>
       </Pressable>
     </View>
   );

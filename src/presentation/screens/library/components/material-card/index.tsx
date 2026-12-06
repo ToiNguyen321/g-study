@@ -52,6 +52,7 @@ export function MaterialCard({
               : `${item.title}. ${translate('library.read')}`
           }
           disabled={disabled}
+          accessibilityState={{ disabled }}
           onPress={() =>
             item.archived ? onOpenActions(item) : onOpenReader(item.id)
           }
@@ -66,20 +67,44 @@ export function MaterialCard({
           }
         >
           <View style={styles.mainContent}>
-            <Text variant="cardTitle" numberOfLines={2}>
-              {item.title}
-            </Text>
-            {item.tags.length > 0 && (
-              <View style={styles.tagsRow}>
-                {item.tags.map(tag => (
-                  <View key={tag} style={styles.tagChip}>
-                    <Text variant="caption" tone="secondary" numberOfLines={1}>
-                      {tag}
-                    </Text>
-                  </View>
-                ))}
+            <View style={styles.titleRow}>
+              <View
+                style={[
+                  styles.bookBadge,
+                  item.archived && styles.archivedBadge,
+                ]}
+              >
+                <Icon
+                  name={item.archived ? 'archive' : 'bookOpen'}
+                  tone={item.archived ? 'secondary' : 'onSelected'}
+                />
               </View>
-            )}
+              <View style={styles.titleCopy}>
+                <Text variant="sectionTitle" numberOfLines={2}>
+                  {item.title}
+                </Text>
+                {item.tags.length > 0 && (
+                  <View style={styles.tagsRow}>
+                    {item.tags.slice(0, 3).map(tag => (
+                      <View key={tag} style={styles.tagChip}>
+                        <Text
+                          variant="caption"
+                          tone="secondary"
+                          numberOfLines={1}
+                        >
+                          {tag}
+                        </Text>
+                      </View>
+                    ))}
+                    {item.tags.length > 3 && (
+                      <Text variant="caption" tone="secondary">{`+${
+                        item.tags.length - 3
+                      }`}</Text>
+                    )}
+                  </View>
+                )}
+              </View>
+            </View>
             {(metaText.length > 0 || !item.archived) && (
               <View style={styles.metaRow}>
                 {metaText.length > 0 ? (

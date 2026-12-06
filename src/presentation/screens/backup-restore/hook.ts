@@ -5,6 +5,7 @@ import {
   useLocalWorkspace,
   useLocalWorkspaceActions,
 } from '@/app/local-workspace-provider';
+import { studyReminders } from '@/di/study-reminders';
 import { localApp } from '@/di/local-app';
 import type {
   BackupError,
@@ -87,6 +88,13 @@ export function useBackupRestoreViewModel() {
     setStatusMessageKey(null);
     setConfirmRestore(false);
     try {
+      // Device-local reminders must remain off after restore, even when restored owner IDs match.
+      try {
+        await studyReminders.disableForRestore();
+      } catch {
+        setError({ code: 'storage' });
+        return;
+      }
       const result = await backup.restorePackage(pickedPackage);
       const widgetService =
         typeof localApp.widgets === 'function'

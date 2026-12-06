@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { FlatList, ScrollView } from 'react-native';
+import { FlatList, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { styles } from './styles';
+import { styles as screenStyles } from '@/presentation/components/screen-wrapper/styles';
 import type { StaticScreenProps } from '@react-navigation/native';
 import { isValidImportItem } from '@/domain/use-cases/vocabulary/import-parser';
 import { translate } from '@/locales/i18n';
@@ -20,7 +21,9 @@ import { useVocabularyImportViewModel } from './hook';
 /** Paste and review an import; data is written only after explicit confirmation. */
 export function VocabularyImportScreen({
   route,
-}: StaticScreenProps<{ deckId?: string } | undefined>): React.JSX.Element {
+}: StaticScreenProps<
+  { deckId?: string; catalogDeckId?: string } | undefined
+>): React.JSX.Element {
   const insets = useSafeAreaInsets();
   const [headerHeight, setHeaderHeight] = useState(0);
   const {
@@ -205,8 +208,36 @@ export function VocabularyImportScreen({
           keyboardVerticalOffset={headerHeight + insets.top}
           safeAreaEdges={['left', 'right', 'bottom']}
           testID="import.preview.screen"
+          padding="none"
+          contentWidth="full"
+          footer={
+            <View style={[screenStyles.column, styles.footer]}>
+              {' '}
+              <Block gap="sm">
+                {error && <Text t18n="import.saveError" tone="error" />}
+                {error && inspectedItems !== items && (
+                  <Button
+                    t18n="import.refreshPreview"
+                    variant="outline"
+                    onPress={refreshInspection}
+                    disabled={busy}
+                  />
+                )}
+                <Button
+                  t18n="import.save"
+                  onPress={save}
+                  loading={busy}
+                  disabled={!canSave}
+                  testID="import.save"
+                />
+              </Block>
+            </View>
+          }
         >
           <FlatList
+            style={styles.scroll}
+            contentContainerStyle={[screenStyles.column, styles.previewContent]}
+            automaticallyAdjustsScrollIndicatorInsets={false}
             data={previewRows}
             keyExtractor={row => String(row.index)}
             keyboardShouldPersistTaps="handled"
@@ -216,6 +247,12 @@ export function VocabularyImportScreen({
             }
             ListHeaderComponent={
               <Block gap="sm">
+                {route.params?.catalogDeckId && (
+                  <Text
+                    t18n="learning.personalDeckImportHint"
+                    tone="secondary"
+                  />
+                )}
                 <Text variant="caption">{`${selected.filter(Boolean).length}/${
                   items.length
                 } ${translate('import.selectedItems')}`}</Text>
@@ -257,24 +294,6 @@ export function VocabularyImportScreen({
               );
             }}
           />
-          <Block gap="sm">
-            {error && <Text t18n="import.saveError" tone="error" />}
-            {error && inspectedItems !== items && (
-              <Button
-                t18n="import.refreshPreview"
-                variant="outline"
-                onPress={refreshInspection}
-                disabled={busy}
-              />
-            )}
-            <Button
-              t18n="import.save"
-              onPress={save}
-              loading={busy}
-              disabled={!canSave}
-              testID="import.save"
-            />
-          </Block>
         </ScreenWrapper>
       ) : (
         <ScreenWrapper
@@ -282,10 +301,26 @@ export function VocabularyImportScreen({
           keyboardVerticalOffset={headerHeight + insets.top}
           safeAreaEdges={['left', 'right', 'bottom']}
           testID="import.screen"
+          padding="none"
+          contentWidth="full"
+          footer={
+            saved === null && items === null ? (
+              <View style={[screenStyles.column, styles.footer]}>
+                <Button
+                  disabled={busy}
+                  testID="import.preview"
+                  t18n="import.preview"
+                  onPress={preview}
+                />
+              </View>
+            ) : undefined
+          }
         >
           <ScrollView
             style={styles.scroll}
-            contentContainerStyle={styles.content}
+            contentContainerStyle={[screenStyles.column, styles.content]}
+            contentInsetAdjustmentBehavior="never"
+            automaticallyAdjustsScrollIndicatorInsets={false}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
           >
@@ -385,14 +420,6 @@ export function VocabularyImportScreen({
               ) : null}
             </Block>
           </ScrollView>
-          {saved === null && items === null && (
-            <Button
-              disabled={busy}
-              testID="import.preview"
-              t18n="import.preview"
-              onPress={preview}
-            />
-          )}
         </ScreenWrapper>
       )}
     </>

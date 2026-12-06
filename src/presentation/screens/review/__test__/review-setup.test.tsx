@@ -4,6 +4,7 @@ import {
   StyleSheet,
   TextInput,
 } from 'react-native';
+import type { ViewStyle } from 'react-native';
 import { act } from 'react-test-renderer';
 
 import { translate } from '@/locales/i18n';
@@ -102,8 +103,8 @@ describe('[Review] Total flashcards fallback and inline article decks', () => {
       now: 0,
     });
     const fill = findNative(root, 'review.progress.fill')[0];
-    const fillStyles = fill.props.style as { width?: unknown }[];
-    expect(StyleSheet.flatten(fillStyles[0]).width).toBeUndefined();
+    const fillStyles = fill.props.style as ViewStyle[];
+    expect(StyleSheet.flatten(fillStyles[0])?.width).toBeUndefined();
     expect(fillStyles[1].width).toBeDefined();
     await press(findNative(root, 'review.rating.good')[0]);
     expect(findNative(root, 'review.showResult')).toHaveLength(0);

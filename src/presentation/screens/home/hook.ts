@@ -23,6 +23,15 @@ export function useHomeViewModel() {
     null,
   );
   const [attempt, setAttempt] = useState(0);
+  const resultSource = useRef<typeof dashboard | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [cached, setCached] = useState<{
+    source: typeof dashboard;
+    value: TodaySummary;
+  } | null>(null);
+  const refreshing = useRef(false);
+  const retryCount = useRef(0);
+  const readSource = useRef(dashboard);
   const { profile, languageProfile } = useLocalWorkspace();
   const [sampleBusy, setSampleBusy] = useState(false);
   const [sampleError, setSampleError] = useState(false);
@@ -36,55 +45,97 @@ export function useHomeViewModel() {
     return () => {
       sampleRequest.current += 1;
     };
-  }, [focused]);
+  }, [focused, profile.id, languageProfile.id]);
   const openSample = async () => {
     if (samplePending.current) return;
     samplePending.current = true;
     const request = sampleRequest.current;
     setSampleBusy(true);
     setSampleError(false);
-    const next = await localApp.openSample({
-      ownerId: profile.id,
-      languageProfileId: languageProfile.id,
-    });
-    if (request !== sampleRequest.current) {
-      samplePending.current = false;
-      return;
-    }
-    samplePending.current = false;
-    setSampleBusy(false);
-    if (next.kind === 'left') setSampleError(true);
-    else
-      navigation.navigate('Reader', {
-        materialId: next.value,
-        sampleHint: true,
+    try {
+      const next = await localApp.openSample({
+        ownerId: profile.id,
+        languageProfileId: languageProfile.id,
       });
+      if (request !== sampleRequest.current) return;
+      if (next.kind === 'left') setSampleError(true);
+      else
+        navigation.navigate('Reader', {
+          materialId: next.value,
+          sampleHint: true,
+        });
+    } catch {
+      // A rejected native/storage boundary gets the same safe, retryable sample error.
+      if (request === sampleRequest.current) setSampleError(true);
+    } finally {
+      samplePending.current = false;
+      if (request === sampleRequest.current) setSampleBusy(false);
+    }
   };
 
   useEffect(() => {
     if (!focused) return;
     let active = true;
-    dashboard.today().then(next => {
-      if (active) setResult(next);
-    });
+    if (readSource.current !== dashboard) {
+      retryCount.current = 0;
+      readSource.current = dashboard;
+    }
+    refreshing.current = true;
+    setLoading(true);
+    dashboard
+      .today()
+      .catch(cause => ({
+        kind: 'left' as const,
+        error: { code: 'storage' as const, cause },
+      }))
+      .then(next => {
+        if (active) {
+          resultSource.current = dashboard;
+          setResult(next);
+          if (next.kind === 'right') {
+            setCached({ source: dashboard, value: next.value });
+            retryCount.current = 0;
+          }
+        }
+      })
+      .finally(() => {
+        if (active) {
+          refreshing.current = false;
+          setLoading(false);
+        }
+      });
     return () => {
       active = false;
     };
   }, [focused, dashboard, attempt]);
 
-  const summary = result?.kind === 'right' ? result.value : null;
+  const currentResult = resultSource.current === dashboard ? result : null;
+  const summary =
+    currentResult?.kind === 'right'
+      ? currentResult.value
+      : cached?.source === dashboard
+      ? cached.value
+      : null;
   const error: DashboardError | null =
-    result?.kind === 'left' ? result.error : null;
+    currentResult?.kind === 'left' ? currentResult.error : null;
 
   return {
-    result,
+    result: currentResult,
+    loading,
+    canRetry: !loading && retryCount.current < 3,
+    retryExhausted: !loading && retryCount.current >= 3,
     summary,
     error,
     sampleBusy,
     sampleError,
     openSample,
     openImport: () => navigation.navigate('VocabularyImport'),
-    refresh: () => setAttempt(value => value + 1),
+    refresh: () => {
+      if (refreshing.current || retryCount.current >= 3) return;
+      refreshing.current = true;
+      retryCount.current++;
+      setAttempt(value => value + 1);
+    },
     addFirstMaterial: () =>
       showEditor({
         library,

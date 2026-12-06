@@ -1,7 +1,14 @@
+import { View } from 'react-native';
+import {
+  useWorkspaceStartup,
+  startupRetryLimit,
+} from './use-workspace-startup';
+import { styles } from './styles';
+import { ThemedSafeAreaView } from '@/presentation/components/themed-safe-area-view';
 import {
   createContext,
-  useCallback,
   useContext,
+  useRef,
   useEffect,
   useMemo,
   useState,
@@ -9,10 +16,8 @@ import {
 import type { ReactNode } from 'react';
 
 import type { ResultState } from '@/core/result-state';
-import { InvalidActiveProfileError } from '@/domain/entities/local-profile/local-workspace';
 import type { LocalWorkspace } from '@/domain/entities/local-profile/local-workspace';
 import { Block } from '@/presentation/components/block';
-import { Button } from '@/presentation/components/button';
 import { Text } from '@/presentation/components/text';
 import { ErrorState } from '@/presentation/components/error-state';
 import { Loading } from '@/presentation/components/loading';
@@ -53,7 +58,7 @@ export function useLocalWorkspaceActions(): WorkspaceActions {
   return useContext(WorkspaceActionsContext);
 }
 
-/** Waits for the local database and lets the user retry a failed startup. */
+/** Bootstrap alone may need a blocking fallback. A failed reload retains the last hydrated workspace. */
 export function LocalWorkspaceProvider({
   initialize,
   recoverInvalidWorkspace,
@@ -65,105 +70,158 @@ export function LocalWorkspaceProvider({
   renderFallback: (content: ReactNode) => ReactNode;
   children: ReactNode;
 }) {
-  const [attempt, setAttempt] = useState(0);
+  const model = useWorkspaceStartup(initialize);
+  const [showHelp, setShowHelp] = useState(false);
   const [recovering, setRecovering] = useState(false);
-  const [recoveryFailed, setRecoveryFailed] = useState(false);
-  const [result, setResult] = useState<ResultState<LocalWorkspace> | null>(
-    null,
-  );
-
+  const [recoveryFailure, setRecoveryFailure] = useState<unknown | null>(null);
+  const recoveryPending = useRef(false);
+  const recoveryAttempts = useRef(0);
+  const mounted = useRef(true);
   useEffect(() => {
-    let cancelled = false;
-    initialize().then(workspace => {
-      if (!cancelled) {
-        setResult(workspace);
-      }
-    });
+    mounted.current = true;
     return () => {
-      cancelled = true;
+      mounted.current = false;
     };
-  }, [initialize, attempt]);
-
-  const updateLanguageProfile = useCallback(
-    (languageProfile: LocalWorkspace['languageProfile']) => {
-      setResult(current =>
-        current?.kind === 'right'
-          ? {
-              kind: 'right',
-              value: { ...current.value, languageProfile },
-            }
-          : current,
-      );
-    },
-    [],
-  );
-
-  const reloadWorkspace = useCallback(async () => {
-    const next = await initialize();
-    if (next.kind === 'right') {
-      setResult(next);
-    }
-    return next;
-  }, [initialize]);
-
+  }, []);
   const actions = useMemo(
-    () => ({ updateLanguageProfile, reloadWorkspace }),
-    [updateLanguageProfile, reloadWorkspace],
+    () => ({
+      updateLanguageProfile: model.updateLanguageProfile,
+      reloadWorkspace: model.reload,
+    }),
+    [model.updateLanguageProfile, model.reload],
   );
-
-  if (result === null) {
-    return renderFallback(
-      <ScreenWrapper testID="local-app.screen.loading">
-        <Loading />
-      </ScreenWrapper>,
-    );
+  async function recover() {
+    if (
+      !recoverInvalidWorkspace ||
+      recoveryPending.current ||
+      recoveryAttempts.current >= startupRetryLimit
+    )
+      return;
+    recoveryPending.current = true;
+    recoveryAttempts.current++;
+    setRecovering(true);
+    setRecoveryFailure(null);
+    try {
+      const next = await recoverInvalidWorkspace();
+      if (next.kind === 'left') {
+        if (mounted.current)
+          setRecoveryFailure(
+            next.error.cause ?? new Error('Workspace recovery failed.'),
+          );
+      } else await model.reload();
+    } catch (cause) {
+      if (mounted.current)
+        setRecoveryFailure(cause ?? new Error('Workspace recovery failed.'));
+    } finally {
+      recoveryPending.current = false;
+      if (mounted.current) setRecovering(false);
+    }
   }
-  if (result.kind === 'left') {
+  const descriptionKey =
+    model.retries >= startupRetryLimit && !model.loading
+      ? 'startup.retryLimit'
+      : model.issue?.kind === 'schema'
+      ? 'startup.schemaDescription'
+      : model.issue?.kind === 'native'
+      ? 'startup.nativeDescription'
+      : 'startup.storageDescription';
+  const helpAction = {
+    labelKey: showHelp
+      ? ('startup.hideHelp' as const)
+      : ('startup.help' as const),
+    onPress: () => setShowHelp(v => !v),
+    testID: 'local-app.button.help',
+  };
+  const errorContent = (
+    <Block gap="md">
+      <ErrorState
+        titleKey="localApp.storageUnavailable"
+        descriptionKey={descriptionKey}
+        onRetry={model.issue?.retryable ? model.retry : undefined}
+        retrying={model.loading}
+        retryDisabled={!model.canRetry}
+        retryTestID="local-app.button.retry"
+        secondaryAction={helpAction}
+        testID="local-app.error"
+      />
+      {showHelp && <Text t18n="startup.helpDescription" tone="secondary" />}
+    </Block>
+  );
+  if (!model.workspace) {
+    if (model.error === null)
+      return renderFallback(
+        <ScreenWrapper testID="local-app.screen.loading">
+          <Loading labelKey="startup.loading" variant="skeleton" />
+        </ScreenWrapper>,
+      );
     const invalidProfile =
-      result.error.cause instanceof InvalidActiveProfileError;
+      model.issue?.kind === 'profile' && recoverInvalidWorkspace;
     return renderFallback(
-      <ScreenWrapper testID="local-app.screen.error">
-        {invalidProfile && recoverInvalidWorkspace ? (
+      <ScreenWrapper scroll testID="local-app.screen.error">
+        {invalidProfile ? (
           <Block gap="md">
-            <Text t18n="onboarding.unsupported" />
-            <Text t18n="onboarding.recoveryDescription" tone="secondary" />
-            {recoveryFailed && (
-              <Text t18n="onboarding.recoveryError" tone="error" />
-            )}
-            <Button
-              t18n="onboarding.recovery"
-              loading={recovering}
-              onPress={() => {
-                if (recovering) return;
-                setRecovering(true);
-                recoverInvalidWorkspace().then(next => {
-                  setRecovering(false);
-                  if (next.kind === 'right') {
-                    setRecoveryFailed(false);
-                    setResult(null);
-                    setAttempt(value => value + 1);
-                  } else setRecoveryFailed(true);
-                });
+            <ErrorState
+              titleKey="onboarding.unsupported"
+              descriptionKey={
+                recoveryAttempts.current >= startupRetryLimit && !recovering
+                  ? 'startup.retryLimit'
+                  : recoveryFailure !== null
+                  ? 'onboarding.recoveryError'
+                  : 'onboarding.recoveryDescription'
+              }
+              primaryAction={{
+                labelKey: 'onboarding.recovery',
+                onPress: () => {
+                  void recover();
+                },
+                loading: recovering,
+                disabled: recoveryAttempts.current >= startupRetryLimit,
+                testID: 'local-app.button.recover',
               }}
+              secondaryAction={helpAction}
             />
+            {showHelp && (
+              <Text t18n="startup.helpDescription" tone="secondary" />
+            )}
           </Block>
         ) : (
-          <ErrorState
-            titleKey="localApp.storageUnavailable"
-            retryTestID="local-app.button.retry"
-            onRetry={() => {
-              setResult(null);
-              setAttempt(current => current + 1);
-            }}
-          />
+          errorContent
         )}
       </ScreenWrapper>,
     );
   }
   return (
-    <LocalWorkspaceContext.Provider value={result.value}>
+    <LocalWorkspaceContext.Provider value={model.workspace}>
       <WorkspaceActionsContext.Provider value={actions}>
-        {children}
+        <View style={styles.fill}>
+          <View style={styles.fill}>{children}</View>
+          {model.error !== null && (
+            <ThemedSafeAreaView edges={['left', 'right', 'bottom']}>
+              <View style={styles.banner}>
+                <ErrorState
+                  variant="banner"
+                  titleKey="startup.cachedTitle"
+                  descriptionKey={
+                    model.retries >= startupRetryLimit && !model.loading
+                      ? 'startup.retryLimit'
+                      : model.issue?.retryable
+                      ? 'startup.cachedDescription'
+                      : descriptionKey
+                  }
+                  onRetry={model.issue?.retryable ? model.retry : undefined}
+                  retrying={model.loading}
+                  retryDisabled={!model.canRetry}
+                  retryTestID="local-app.button.retry"
+                  testID="local-app.cachedError"
+                  secondaryAction={helpAction}
+                />
+                {showHelp && (
+                  <Text t18n="startup.helpDescription" tone="secondary" />
+                )}
+              </View>
+            </ThemedSafeAreaView>
+          )}
+        </View>
       </WorkspaceActionsContext.Provider>
     </LocalWorkspaceContext.Provider>
   );

@@ -39,6 +39,10 @@ describe('[Library] Screen layout and card interactions', () => {
     expect(libraryTab).toBeDefined();
     await press(libraryTab!);
 
+    expect(
+      findNative(root, 'library.personal')[0].props.accessibilityState.selected,
+    ).toBe(true);
+    expect(findNative(root, 'library.resultCount')).toHaveLength(1);
     // Empty active state provides direct CTA to add first material.
     expect(findNative(root, 'library.empty')).toHaveLength(1);
     await press(findNative(root, 'library.empty.add')[0]);

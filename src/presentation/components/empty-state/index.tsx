@@ -1,3 +1,4 @@
+import { Icon } from '@/presentation/components/icon';
 import type { TranslationKey } from '@/locales/i18n';
 import { Block } from '@/presentation/components/block';
 import { Button } from '@/presentation/components/button';
@@ -18,8 +19,13 @@ export function EmptyState({
 }) {
   return (
     <Card testID={testID}>
-      <Block gap="sm">
-        <Text t18n={titleKey} variant="heading" accessibilityRole="header" />
+      <Block gap="md">
+        <Icon name="library" tone="secondary" size="lg" />
+        <Text
+          t18n={titleKey}
+          variant="sectionTitle"
+          accessibilityRole="header"
+        />
         {descriptionKey !== undefined && (
           <Text t18n={descriptionKey} tone="secondary" />
         )}

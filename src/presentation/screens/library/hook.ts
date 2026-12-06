@@ -30,23 +30,77 @@ export function useLibraryViewModel() {
   const [query, setQuery] = useState('');
   const [revision, setRevision] = useState(0);
   const [state, setState] = useState<{
+    source: typeof library;
     archived: boolean;
     query: string;
     revision: number;
     result: MaterialResult<MaterialSummary[]>;
   } | null>(null);
+  const [cached, setCached] = useState<{
+    source: typeof library;
+    archived: boolean;
+    query: string;
+    items: MaterialSummary[];
+  } | null>(null);
+  const [loading, setLoading] = useState(false);
+  const retryCount = useRef(0);
+  const loadingRef = useRef(false);
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
-  const refresh = () => setRevision(value => value + 1);
+  const refresh = () => {
+    if (loadingRef.current || retryCount.current >= 3) return;
+    loadingRef.current = true;
+    retryCount.current++;
+    setRevision(value => value + 1);
+  };
+
+  // A successful mutation must refresh even when the read-retry budget was exhausted.
+  const reloadAfterChange = () => {
+    retryCount.current = 0;
+    setRevision(value => value + 1);
+  };
+  const readScope = useRef({ library, archived, query });
 
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
-      library.list({ archived, query }).then(result => {
-        if (!cancelled) {
-          setState({ archived, query, revision, result });
-        }
-      });
+      const previous = readScope.current;
+      if (
+        previous.library !== library ||
+        previous.archived !== archived ||
+        previous.query !== query
+      ) {
+        retryCount.current = 0;
+        readScope.current = { library, archived, query };
+      }
+      loadingRef.current = true;
+      setLoading(true);
+      library
+        .list({ archived, query })
+        .catch(cause => ({
+          kind: 'left' as const,
+          error: { code: 'storage' as const, cause },
+        }))
+        .then(result => {
+          if (!cancelled) {
+            setState({ source: library, archived, query, revision, result });
+            if (result.kind === 'right') {
+              setCached({
+                source: library,
+                archived,
+                query,
+                items: result.value,
+              });
+              retryCount.current = 0;
+            }
+          }
+        })
+        .finally(() => {
+          if (!cancelled) {
+            loadingRef.current = false;
+            setLoading(false);
+          }
+        });
       return () => {
         cancelled = true;
       };
@@ -61,7 +115,7 @@ export function useLibraryViewModel() {
     showEditor({
       library,
       original,
-      onSaved: refresh,
+      onSaved: reloadAfterChange,
       onRead: openReader,
       onStudy: materialId => navigation.navigate('Review', { materialId }),
     });
@@ -75,13 +129,35 @@ export function useLibraryViewModel() {
     setBusy(true);
     try {
       await action();
+    } catch {
+      // Boundary rejections need user feedback too; retain the list and never report a successful write.
+      showToast('library.storageError', { tone: 'error' });
     } finally {
       pending.current = false;
       setBusy(false);
     }
   }
 
+  const current =
+    state?.source === library &&
+    state.archived === archived &&
+    state.query === query &&
+    state.revision === revision
+      ? state.result
+      : null;
+  const items =
+    current?.kind === 'right'
+      ? current.value
+      : cached?.source === library &&
+        cached.archived === archived &&
+        cached.query === query
+      ? cached.items
+      : null;
   return {
+    items,
+    loading,
+    canRetry: !loading && retryCount.current < 3,
+    retryExhausted: !loading && retryCount.current >= 3,
     archived,
     setArchived,
     query,
@@ -89,12 +165,7 @@ export function useLibraryViewModel() {
     busy,
     refresh,
     openReader,
-    result:
-      state?.archived === archived &&
-      state.query === query &&
-      state.revision === revision
-        ? state.result
-        : null,
+    result: current,
     create() {
       if (!pending.current) {
         setArchived(false);
@@ -108,7 +179,7 @@ export function useLibraryViewModel() {
         if (result.kind === 'left') {
           showToast(libraryErrorKey(result.error), { tone: 'error' });
         } else if (result.value.archived) {
-          refresh();
+          reloadAfterChange();
           showToast('library.conflict', { tone: 'error' });
         } else {
           editMaterial(result.value);
@@ -117,7 +188,7 @@ export function useLibraryViewModel() {
     remove: (item: MaterialSummary) =>
       run(async () => {
         const result = await library.remove(item);
-        refresh();
+        reloadAfterChange();
         showToast(
           result.kind === 'left'
             ? libraryErrorKey(result.error)
@@ -128,7 +199,7 @@ export function useLibraryViewModel() {
     toggleArchive: (item: MaterialSummary) =>
       run(async () => {
         const result = await library.setArchived(item, !item.archived);
-        refresh();
+        reloadAfterChange();
         if (result.kind === 'left') {
           showToast(libraryErrorKey(result.error), { tone: 'error' });
         } else {

@@ -16,7 +16,7 @@ import { translate } from '@/locales/i18n';
 import { useOverlays } from '@/presentation/components/overlay-host/hook';
 import { AddSense } from './components/add-sense';
 
-type Item = { id: string; term: string; meaning: string };
+type Item = { id: string; vocabularyId: string; term: string; meaning: string };
 type Props = StaticScreenProps<{ deckId: string; title: string }>;
 
 export function VocabularyDeckDetailScreen({ route }: Props) {
@@ -66,6 +66,11 @@ export function VocabularyDeckDetailScreen({ route }: Props) {
           keyExtractor={item => item.id}
           ListHeaderComponent={
             <Block gap="md">
+              <Text
+                t18n="deck.personalEditHint"
+                tone="secondary"
+                variant="bodySmall"
+              />
               <Button
                 t18n="deck.study"
                 onPress={() => navigation.navigate('Review', { deckId })}
@@ -108,6 +113,16 @@ export function VocabularyDeckDetailScreen({ route }: Props) {
               <Block gap="sm">
                 <Text variant="cardTitle">{item.term}</Text>
                 <Text>{item.meaning}</Text>
+                <Button
+                  t18n="deck.editWord"
+                  variant="outline"
+                  onPress={() =>
+                    navigation.navigate('WordDetail', {
+                      vocabularyId: item.vocabularyId,
+                    })
+                  }
+                  testID={`deck.word.${item.id}`}
+                />
                 <Button
                   t18n="deck.remove"
                   variant="outline"

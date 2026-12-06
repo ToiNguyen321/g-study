@@ -1,3 +1,13 @@
+import { createEntitlementService } from '@/domain/use-cases/access/access';
+import { createSqliteIdentityRepository } from '@/data/repositories/identity/sqlite-identity-repository';
+import type { LocalIdentityEvidence } from '@/domain/entities/access/local-identity';
+import {
+  importCatalogDeck,
+  readCatalogDeckCopies,
+} from '@/data/repositories/learning/decks';
+import { bundledLearningCatalog } from '@/data/repositories/learning/catalog';
+import { createPlacementRepository } from '@/data/repositories/learning/placement';
+import { createLessonRepository } from '@/data/repositories/learning/lessons';
 import { createBundledDictionarySource } from '@/infrastructure/storage/bundled-dictionary';
 import type { ImportApproval } from '@/domain/use-cases/vocabulary/import-conflicts';
 import { createSqliteBackupRepository } from '@/data/repositories/backup/sqlite-backup-repository';
@@ -77,6 +87,7 @@ export function createLocalApp(
   let dictionaryManager:
     | Promise<ReturnType<typeof createDictionaryManager>>
     | undefined;
+  let recoveredAssessments = false;
   let recoveredTts = false;
   let widgetGenerationId = '00000000-0000-4000-8000-000000000001';
   let widgetRevision = 0;
@@ -136,6 +147,14 @@ export function createLocalApp(
     try {
       database ??= await openDatabase();
       await migrateLocalDatabase(database);
+      if (!recoveredAssessments) {
+        // A killed process cannot prove uninterrupted foreground presence. Never resume it for scoring.
+        await database.execute(
+          'UPDATE placement_attempts SET invalidated_at=? WHERE submitted_at IS NULL AND invalidated_at IS NULL',
+          [now().toISOString()],
+        );
+        recoveredAssessments = true;
+      }
       if (!recoveredTts) {
         // A fresh process cannot own a persisted running job. Recovery waits for an explicit resume.
         await database.execute(
@@ -233,6 +252,32 @@ export function createLocalApp(
         now,
       ).activateEnglishProfile(scope);
     },
+    /** Read-only T22 evidence; deliberately independent of access decisions and learning profile preferences. */
+    async identity(): Promise<ResultState<LocalIdentityEvidence>> {
+      if (!database)
+        return {
+          kind: 'left',
+          error: {
+            code: 'storage',
+            cause: new Error('Local database is unavailable.'),
+          },
+        };
+      return createSqliteIdentityRepository(database).read();
+    },
+    access: createEntitlementService(),
+    learningCatalog: bundledLearningCatalog,
+    async catalogDeckCopies(scope: MaterialScope) {
+      if (!database) throw new Error('Local database is unavailable.');
+      return readCatalogDeckCopies(database, scope);
+    },
+    placement(scope: MaterialScope) {
+      if (!database) throw new Error('Local database is unavailable.');
+      return createPlacementRepository(database, scope, now);
+    },
+    lessons(scope: MaterialScope) {
+      if (!database) throw new Error('Local database is unavailable.');
+      return createLessonRepository(database, scope, now);
+    },
     decks(scope: MaterialScope) {
       if (!database) throw new Error('Local database is unavailable.');
       return createDeckRepository(database, scope, now);
@@ -246,6 +291,7 @@ export function createLocalApp(
       actionId?: string,
       restoreArchived?: boolean,
       approval?: ImportApproval,
+      catalogDeckId?: string,
     ) {
       if (!database)
         return {
@@ -255,6 +301,19 @@ export function createLocalApp(
             cause: new Error('Local database is unavailable.'),
           },
         };
+      if (catalogDeckId)
+        return importCatalogDeck(
+          database,
+          scope,
+          explanationLanguage,
+          items,
+          now,
+          catalogDeckId,
+          deckName ?? '',
+          actionId ?? '',
+          restoreArchived ?? false,
+          approval,
+        );
       return importVocabulary(
         database,
         scope,

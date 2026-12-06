@@ -11,9 +11,11 @@ import { styles } from './styles';
 export function Loading({
   labelKey = 'common.loading',
   testID,
+  variant = 'inline',
 }: {
   labelKey?: TranslationKey;
   testID?: string;
+  variant?: 'inline' | 'skeleton';
 }) {
   const { theme } = useUnistyles();
 
@@ -26,6 +28,18 @@ export function Loading({
       style={styles.loading}
       testID={testID}
     >
+      {variant === 'skeleton' && (
+        <View
+          style={styles.skeleton}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          <View style={styles.skeletonHeading} />
+          <View style={styles.skeletonLine} />
+          <View style={styles.skeletonLine} />
+          <View style={styles.skeletonCard} />
+        </View>
+      )}
       <ActivityIndicator
         accessible={false}
         color={theme.colors.action.primary}

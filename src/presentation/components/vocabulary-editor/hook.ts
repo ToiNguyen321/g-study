@@ -1,3 +1,4 @@
+import type { ImportItem } from '@/domain/use-cases/vocabulary/import-parser';
 import { useEffect, useRef, useState } from 'react';
 
 import { useLocalWorkspace } from '@/app/local-workspace-provider';
@@ -19,7 +20,12 @@ import type {
 import { useVocabulary } from '@/presentation/hooks/use-vocabulary';
 
 export type VocabularyEditorMode =
-  | { kind: 'create'; source?: VocabularySource; context?: string }
+  | {
+      kind: 'create';
+      source?: VocabularySource;
+      context?: string;
+      suggestion?: ImportItem;
+    }
   | { kind: 'word'; original: VocabularyDetail }
   | { kind: 'sense'; wordId: string; term: string; original?: VocabularySense };
 
@@ -56,6 +62,12 @@ function initialWord(mode: VocabularyEditorMode): WordDraft {
     surfaceForm,
     type: readerWords(surfaceForm).length > 1 ? 'phrase' : 'word',
     personalNote: '',
+    ...(mode.kind === 'create' && mode.suggestion
+      ? {
+          phonetic: mode.suggestion.phonetic,
+          partOfSpeech: mode.suggestion.partOfSpeech,
+        }
+      : {}),
   };
 }
 
@@ -74,7 +86,17 @@ export function useVocabularyEditor({
   const [appliedSuggestion, setAppliedSuggestion] = useState(false);
   const [baselineWord] = useState(() => initialWord(mode));
   const [baselineSense] = useState<SenseDraft>(() =>
-    mode.kind === 'sense' && mode.original ? mode.original : emptySense,
+    mode.kind === 'sense' && mode.original
+      ? mode.original
+      : mode.kind === 'create' && mode.suggestion
+      ? {
+          ...emptySense,
+          meaning: mode.suggestion.meaning,
+          example: mode.suggestion.example ?? '',
+          exampleTranslation: mode.suggestion.exampleTranslation ?? '',
+          sourceAttribution: mode.suggestion.sourceAttribution,
+        }
+      : emptySense,
   );
   const [word, setWord] = useState(baselineWord);
   const [sense, setSense] = useState<SenseDraft>(baselineSense);

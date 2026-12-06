@@ -59,6 +59,8 @@ test('hai từ điển JSON có cùng bộ khóa và tiếng Việt vẫn là m�
 test('cho thử lại khi đọc danh sách từ bộ nhớ local thất bại', async () => {
   mockFailNextList = true;
   const root = await render(<App />);
+  const skip = findNative(root, 'onboarding.skip')[0];
+  if (skip) await press(skip);
   const library = findByRole(root, 'tab').find(
     tab => tab.props.accessibilityLabel === translate('library.title'),
   );
@@ -73,6 +75,8 @@ test('cho thử lại khi đọc danh sách từ bộ nhớ local thất bại',
 
 test('từ Thư viện mở editor, lưu xem trước, tìm lại và xác nhận khi đóng bản nháp', async () => {
   const root = await render(<App />);
+  const skip = findNative(root, 'onboarding.skip')[0];
+  if (skip) await press(skip);
   const library = findByRole(root, 'tab').find(
     tab => tab.props.accessibilityLabel === translate('library.title'),
   );

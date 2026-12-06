@@ -240,6 +240,7 @@ export function useSettingsViewModel() {
   }
 
   return {
+    openLearningContent: () => navigation?.navigate('Catalog'),
     preference,
     systemAppearanceKey,
     goalInput,
@@ -284,6 +285,7 @@ export function useSettingsViewModel() {
     openOfflineAudio: () => navigation?.navigate('OfflineVoice'),
     openOfflineDictionary: () => navigation?.navigate('OfflineDictionary'),
     openGemini: () => navigation?.navigate('GeminiSettings'),
+    openReminders: () => navigation?.navigate('StudyReminders'),
     goBack: () => navigation?.goBack(),
   };
 }

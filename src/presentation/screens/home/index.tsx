@@ -1,3 +1,4 @@
+import { LearningRecommendation } from '@/presentation/features/learning/recommendation';
 import { Pressable, View } from 'react-native';
 
 import { translate } from '@/locales/i18n';
@@ -50,17 +51,38 @@ export function HomeScreen() {
       safeAreaEdges={['left', 'right']}
       testID="home.screen.root"
     >
-      {model.result === null ? (
-        <Loading testID="home.loading" />
-      ) : error ? (
+      {model.result === null && !summary ? (
+        <Loading variant="skeleton" testID="home.loading" />
+      ) : error && !summary ? (
         <ErrorState
           titleKey={dashboardErrorKey(error)}
+          descriptionKey={
+            model.retryExhausted ? 'state.retryLimit' : 'state.loadDescription'
+          }
           onRetry={model.refresh}
+          retrying={model.loading}
+          retryDisabled={!model.canRetry}
           testID="home.error"
         />
       ) : (
         summary && (
           <Block gap="xl">
+            {model.loading && <Loading testID="home.refreshing" />}
+            {error && (
+              <ErrorState
+                variant="banner"
+                titleKey="state.cachedTitle"
+                descriptionKey={
+                  model.retryExhausted
+                    ? 'state.retryLimit'
+                    : 'state.cachedDescription'
+                }
+                onRetry={model.refresh}
+                retrying={model.loading}
+                retryDisabled={!model.canRetry}
+                testID="home.cachedError"
+              />
+            )}
             <Block gap="md">
               <Text t18n="home.welcome" variant="sectionTitle" />
               <View style={styles.metrics}>
@@ -172,6 +194,7 @@ export function HomeScreen() {
               )}
             </Block>
 
+            <LearningRecommendation />
             <Block gap="sm">
               <Text
                 t18n="today.quickActions"

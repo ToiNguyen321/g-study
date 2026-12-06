@@ -1,3 +1,4 @@
+import { encodeUtf8, sha256Hex } from '@/domain/use-cases/backup/sha256';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert } from 'react-native';
 import { useNavigation, usePreventRemove } from '@react-navigation/native';
@@ -21,7 +22,7 @@ import { useImportDictionary } from './hooks/use-import-dictionary';
 
 /** Owns the in-session draft, preflight snapshot, consent and idempotent commit. No draft is persisted. */
 export function useVocabularyImportViewModel(route: {
-  params?: { deckId?: string };
+  params?: { deckId?: string; catalogDeckId?: string };
 }) {
   const navigation = useNavigation();
   const { profile, languageProfile } = useLocalWorkspace();
@@ -77,6 +78,31 @@ export function useVocabularyImportViewModel(route: {
   const { dictionaryReady, ambiguous, clearSuggestions, suggestMissing } =
     useImportDictionary(items, setItems, setBusy, setError, inFlight);
   const action = useRef<{ id: string; payload: string } | null>(null);
+  useEffect(() => {
+    if (!route.params?.catalogDeckId) return;
+    let active = true;
+    localApp
+      .learningCatalog()
+      .then(catalog => {
+        const deck = catalog.decks.find(
+          d => d.id === route.params?.catalogDeckId,
+        );
+        if (!deck) throw new Error('unavailable');
+        if (active) {
+          updateInput(JSON.stringify({ version: 1, items: deck.entries }));
+          // Preview edits belong to the user's pending copy, never the bundled source object.
+          setItems(deck.entries.map(item => ({ ...item })));
+          setSelected(deck.entries.map(() => true));
+          setDeckName(deck.title);
+        }
+      })
+      .catch(() => {
+        if (active) setError(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [route.params?.catalogDeckId]);
   const dirty = saved === null && input.trim().length > 0;
   useEffect(() => {
     let active = true;
@@ -284,7 +310,13 @@ export function useVocabularyImportViewModel(route: {
     if (action.current?.payload !== payload)
       action.current = {
         payload,
-        id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        id: route.params?.catalogDeckId
+          ? `catalog-${route.params.catalogDeckId}-${sha256Hex(
+              encodeUtf8(
+                JSON.stringify([scope, chosen, targetName, targetDeck]),
+              ),
+            )}`
+          : `${Date.now()}-${Math.random().toString(36).slice(2)}`,
       };
     try {
       const result = await localApp.importVocabulary(
@@ -296,6 +328,7 @@ export function useVocabularyImportViewModel(route: {
         action.current.id,
         restoreArchived,
         approval,
+        route.params?.catalogDeckId,
       );
       if (result.kind === 'left') {
         setError(true);

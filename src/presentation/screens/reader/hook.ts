@@ -762,5 +762,6 @@ export function useReaderViewModel(materialId: string, source?: ReaderSource) {
     setReadingPreference,
     editMaterial,
     readerMarks,
+    refreshVocabulary: () => setVocabularyRevision(value => value + 1),
   };
 }

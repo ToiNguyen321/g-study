@@ -1,3 +1,8 @@
+import { LearningLevelScreen } from '@/presentation/screens/learning-level';
+import { PlacementScreen } from '@/presentation/screens/placement';
+import { CatalogScreen } from '@/presentation/screens/catalog/screen';
+import { LessonDetailScreen } from '@/presentation/screens/lesson-detail';
+import { LessonQuizScreen } from '@/presentation/screens/lesson-quiz';
 import { useNavigation } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import type {
@@ -28,6 +33,7 @@ import { ReviewScreen } from '@/presentation/screens/review';
 import { TranslationScreen } from '@/presentation/screens/translation';
 import { RecordingScreen } from '@/presentation/screens/recording';
 import { ReaderScreen } from '@/presentation/screens/reader';
+import { StudyRemindersScreen } from '@/presentation/screens/study-reminders';
 import { SettingsScreen } from '@/presentation/screens/settings';
 import { GeminiSettingsScreen } from '@/presentation/screens/gemini-settings';
 import { VocabularyScreen } from '@/presentation/screens/vocabulary';
@@ -116,7 +122,13 @@ const AppStack = createNativeStackNavigator({
   screenOptions: { headerShown: false },
   screens: {
     Tabs: AppTabs,
+    LearningLevel: LearningLevelScreen,
+    Placement: PlacementScreen,
+    Catalog: CatalogScreen,
+    LessonDetail: LessonDetailScreen,
+    LessonQuiz: LessonQuizScreen,
     Settings: SettingsScreen,
+    StudyReminders: StudyRemindersScreen,
     GeminiSettings: GeminiSettingsScreen,
     OfflineVoice: OfflineVoiceScreen,
     OfflineDictionary: OfflineDictionaryScreen,

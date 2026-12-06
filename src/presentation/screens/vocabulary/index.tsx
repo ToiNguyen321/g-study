@@ -11,6 +11,8 @@ import { Loading } from '@/presentation/components/loading';
 import { useOverlays } from '@/presentation/components/overlay-host/hook';
 import { ScreenWrapper } from '@/presentation/components/screen-wrapper';
 import { styles as screenStyles } from '@/presentation/components/screen-wrapper/styles';
+import { vocabularyStatusLabels } from '@/presentation/components/vocabulary-editor/labels';
+import { VocabularyShortcuts } from './components/vocabulary-shortcuts';
 import { vocabularyErrorKey } from '@/presentation/components/vocabulary-editor/labels';
 
 import { VocabularyCard } from './components/vocabulary-card';
@@ -135,53 +137,72 @@ export function VocabularyScreen() {
       <ScreenWrapper
         safeAreaEdges={['left', 'right']}
         contentWidth="full"
-        padding="vertical"
+        padding="none"
         testID="vocabulary.screen.root"
       >
-        <View style={screenStyles.column}>
-          <VocabularyFilters
-            query={model.query}
-            onQueryChange={model.setQuery}
-            filtered={
-              model.archived ||
-              model.status !== undefined ||
-              model.materialId !== undefined
-            }
-            onOpenFilters={showFilters}
-          />
-          {result === null ? (
-            <View style={styles.statusSection}>
-              <Loading testID="vocabulary.loading" />
-            </View>
-          ) : result.kind === 'left' ? (
-            <View style={styles.statusSection}>
-              <ErrorState
-                titleKey={vocabularyErrorKey(result.error)}
-                onRetry={model.refresh}
-                testID="vocabulary.error"
+        <FlatList
+          style={styles.list}
+          contentContainerStyle={[screenStyles.column, styles.listContent]}
+          automaticallyAdjustsScrollIndicatorInsets={false}
+          data={result?.kind === 'right' ? result.value : []}
+          keyExtractor={item => item.id}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          ListHeaderComponent={
+            <Block gap="lg">
+              <VocabularyFilters
+                query={model.query}
+                onQueryChange={model.setQuery}
+                filtered={
+                  model.archived ||
+                  model.status !== undefined ||
+                  model.materialId !== undefined
+                }
+                onOpenFilters={showFilters}
+                count={result?.kind === 'right' ? result.value.length : null}
+                summary={[
+                  translate(
+                    model.archived
+                      ? 'vocabulary.archived'
+                      : 'vocabulary.active',
+                  ),
+                  model.status
+                    ? translate(vocabularyStatusLabels[model.status])
+                    : null,
+                  selectedMaterialTitle,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
               />
-            </View>
-          ) : null}
-        </View>
-        {result?.kind === 'right' && (
-          <FlatList
-            style={styles.list}
-            contentContainerStyle={[screenStyles.column, styles.listContent]}
-            automaticallyAdjustsScrollIndicatorInsets={false}
-            data={result.value}
-            keyExtractor={item => item.id}
-            keyboardShouldPersistTaps="handled"
-            ListHeaderComponent={
-              !model.archived ? (
-                <VocabularyStudyBar
-                  scopeTitle={selectedMaterialTitle}
-                  dueCount={studyCounts.dueCount}
-                  totalCount={studyCounts.totalCount}
-                  onPress={model.openReview}
+              <VocabularyShortcuts
+                onDecks={model.openDecks}
+                onImport={model.openImport}
+              />
+              {result === null ? (
+                <Loading variant="skeleton" testID="vocabulary.loading" />
+              ) : result.kind === 'left' ? (
+                <ErrorState
+                  titleKey={vocabularyErrorKey(result.error)}
+                  descriptionKey="state.loadDescription"
+                  onRetry={model.refresh}
+                  testID="vocabulary.error"
                 />
-              ) : undefined
-            }
-            ListEmptyComponent={
+              ) : null}
+              {result?.kind === 'right' &&
+                !model.archived &&
+                studyCounts.totalCount > 0 &&
+                (!model.materialId || selectedMaterial) && (
+                  <VocabularyStudyBar
+                    scopeTitle={selectedMaterialTitle}
+                    dueCount={studyCounts.dueCount}
+                    totalCount={studyCounts.totalCount}
+                    onPress={model.openReview}
+                  />
+                )}
+            </Block>
+          }
+          ListEmptyComponent={
+            result?.kind === 'right' ? (
               <EmptyState
                 titleKey={
                   filtered
@@ -189,6 +210,13 @@ export function VocabularyScreen() {
                     : model.archived
                     ? 'vocabulary.emptyArchived'
                     : 'vocabulary.empty'
+                }
+                descriptionKey={
+                  filtered
+                    ? 'library.emptySearchDescription'
+                    : model.archived
+                    ? 'vocabulary.emptyArchivedDescription'
+                    : 'vocabulary.emptyDescription'
                 }
                 action={
                   filtered
@@ -207,12 +235,12 @@ export function VocabularyScreen() {
                 }
                 testID="vocabulary.empty"
               />
-            }
-            renderItem={({ item }) => (
-              <VocabularyCard item={item} onPress={model.open} />
-            )}
-          />
-        )}
+            ) : null
+          }
+          renderItem={({ item }) => (
+            <VocabularyCard item={item} onPress={model.open} />
+          )}
+        />
       </ScreenWrapper>
     </>
   );

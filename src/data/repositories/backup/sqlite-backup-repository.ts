@@ -12,6 +12,56 @@ import type {
 } from '@/domain/entities/backup/backup';
 
 const tableColumns = {
+  catalog_deck_links: [
+    'owner_id',
+    'language_profile_id',
+    'catalog_deck_id',
+    'deck_id',
+  ],
+  learning_levels: [
+    'owner_id',
+    'language_profile_id',
+    'level',
+    'source',
+    'attempt_id',
+    'updated_at',
+  ],
+  placement_attempts: [
+    'id',
+    'owner_id',
+    'language_profile_id',
+    'definition',
+    'answers',
+    'started_at',
+    'submitted_at',
+    'invalidated_at',
+    'elapsed_ms',
+    'result',
+  ],
+  catalog_material_links: [
+    'owner_id',
+    'language_profile_id',
+    'lesson_id',
+    'version',
+    'material_id',
+    'snapshot',
+    'completed_at',
+  ],
+  catalog_quiz_attempts: [
+    'id',
+    'owner_id',
+    'language_profile_id',
+    'lesson_id',
+    'version',
+    'material_id',
+    'snapshot',
+    'answers',
+    'score',
+    'submitted_at',
+    'elapsed_ms',
+    'invalidated_at',
+  ],
+
   vocabulary_decks: [
     'id',
     'owner_id',
@@ -378,6 +428,12 @@ const tableColumns = {
 type TableName = keyof typeof tableColumns;
 
 const deleteOrder: TableName[] = [
+  'catalog_deck_links',
+  'learning_levels',
+  'placement_attempts',
+  'catalog_material_links',
+  'catalog_quiz_attempts',
+
   'mistakes',
   'review_study_undo',
   'review_study_events',
@@ -484,6 +540,27 @@ export function createSqliteBackupRepository(
               ai_enabled: 0,
               provider_config_id: null,
             },
+            catalogDeckLinks: await selectTable(
+              tx,
+              'catalog_deck_links',
+              ownerId,
+            ),
+            learningLevels: await selectTable(tx, 'learning_levels', ownerId),
+            placementAttempts: await selectTable(
+              tx,
+              'placement_attempts',
+              ownerId,
+            ),
+            catalogMaterialLinks: await selectTable(
+              tx,
+              'catalog_material_links',
+              ownerId,
+            ),
+            catalogQuizAttempts: await selectTable(
+              tx,
+              'catalog_quiz_attempts',
+              ownerId,
+            ),
             materials: await selectTable(tx, 'materials', ownerId),
             segments: await selectTable(tx, 'segments', ownerId),
             readingProgress: await selectTable(tx, 'reading_progress', ownerId),
@@ -574,12 +651,33 @@ export function createSqliteBackupRepository(
             },
           ]);
           await insertRows(tx, 'materials', data.materials);
+          await insertRows(tx, 'learning_levels', data.learningLevels ?? []);
+          await insertRows(
+            tx,
+            'placement_attempts',
+            data.placementAttempts ?? [],
+          );
+          await insertRows(
+            tx,
+            'catalog_material_links',
+            data.catalogMaterialLinks ?? [],
+          );
+          await insertRows(
+            tx,
+            'catalog_quiz_attempts',
+            data.catalogQuizAttempts ?? [],
+          );
           await insertRows(tx, 'segments', data.segments);
           await insertRows(tx, 'reading_progress', data.readingProgress);
           await insertRows(tx, 'annotations', data.annotations);
           await insertRows(tx, 'vocabulary', data.vocabulary);
           await insertRows(tx, 'vocabulary_senses', data.vocabularySenses);
           await insertRows(tx, 'vocabulary_decks', data.vocabularyDecks ?? []);
+          await insertRows(
+            tx,
+            'catalog_deck_links',
+            data.catalogDeckLinks ?? [],
+          );
           await insertRows(
             tx,
             'vocabulary_deck_items',

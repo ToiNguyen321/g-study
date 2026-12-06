@@ -1,3 +1,6 @@
+import { LibraryScopes } from './components/library-scopes';
+import { useState } from 'react';
+import { CatalogContent } from '@/presentation/screens/catalog';
 import { FlatList, View } from 'react-native';
 
 import type { MaterialSummary } from '@/domain/entities/material/material';
@@ -22,6 +25,7 @@ import { styles } from './styles';
 
 /** Library tab screen for searching, filtering, creating, and opening reading materials. */
 export function LibraryScreen() {
+  const [discover, setDiscover] = useState(false);
   const model = useLibraryViewModel();
   const { result } = model;
   const { showBottomSheet, showPopup } = useOverlays();
@@ -136,65 +140,92 @@ export function LibraryScreen() {
       <ScreenWrapper
         safeAreaEdges={['left', 'right']}
         contentWidth="full"
-        padding="vertical"
+        padding="none"
         testID="library.screen.root"
       >
-        <View style={[screenStyles.column, styles.headerSection]}>
-          <LibraryFilters
-            query={model.query}
-            onQueryChange={model.setQuery}
-            archived={model.archived}
-            onArchivedChange={model.setArchived}
-          />
-          {result === null ? (
-            <View style={styles.statusSection}>
-              <Loading testID="library.loading" />
-            </View>
-          ) : result.kind === 'left' ? (
-            <View style={styles.statusSection}>
-              <ErrorState
-                titleKey={libraryErrorKey(result.error)}
-                onRetry={model.refresh}
-                testID="library.error"
-                retryTestID="library.button.retry"
-              />
-            </View>
-          ) : null}
+        <View style={[screenStyles.column, styles.scopeSection]}>
+          <LibraryScopes discover={discover} onChange={setDiscover} />
         </View>
-        {result?.kind === 'right' && (
+        {discover ? (
+          <CatalogContent />
+        ) : (
           <FlatList
             style={styles.list}
             contentContainerStyle={[screenStyles.column, styles.listContent]}
             automaticallyAdjustsScrollIndicatorInsets={false}
             keyboardShouldPersistTaps="handled"
-            data={result.value}
+            keyboardDismissMode="on-drag"
+            data={model.items ?? []}
             keyExtractor={item => item.id}
+            ListHeaderComponent={
+              <Block gap="md">
+                <LibraryFilters
+                  query={model.query}
+                  onQueryChange={model.setQuery}
+                  archived={model.archived}
+                  onArchivedChange={model.setArchived}
+                  resultCount={model.items?.length ?? null}
+                />
+                {model.loading && model.items !== null && (
+                  <Loading testID="library.refreshing" />
+                )}
+                {result === null && model.items === null ? (
+                  <Loading variant="skeleton" testID="library.loading" />
+                ) : result?.kind === 'left' ? (
+                  <ErrorState
+                    variant={model.items !== null ? 'banner' : 'card'}
+                    descriptionKey={
+                      model.retryExhausted
+                        ? 'state.retryLimit'
+                        : model.items !== null
+                        ? 'state.cachedDescription'
+                        : 'state.loadDescription'
+                    }
+                    retrying={model.loading}
+                    retryDisabled={!model.canRetry}
+                    titleKey={libraryErrorKey(result.error)}
+                    onRetry={model.refresh}
+                    testID="library.error"
+                    retryTestID="library.button.retry"
+                  />
+                ) : null}
+              </Block>
+            }
             ListEmptyComponent={
-              <EmptyState
-                titleKey={
-                  hasSearch
-                    ? 'library.emptySearch'
-                    : model.archived
-                    ? 'library.emptyArchived'
-                    : 'library.emptyActive'
-                }
-                action={
-                  hasSearch
-                    ? {
-                        labelKey: 'library.clearSearch',
-                        onPress: () => model.setQuery(''),
-                        testID: 'library.button.clearSearchEmpty',
-                      }
-                    : !model.archived
-                    ? {
-                        labelKey: 'library.add',
-                        onPress: model.create,
-                        testID: 'library.empty.add',
-                      }
-                    : undefined
-                }
-                testID="library.empty"
-              />
+              model.items !== null ? (
+                <EmptyState
+                  titleKey={
+                    hasSearch
+                      ? 'library.emptySearch'
+                      : model.archived
+                      ? 'library.emptyArchived'
+                      : 'library.emptyActive'
+                  }
+                  descriptionKey={
+                    hasSearch
+                      ? 'library.emptySearchDescription'
+                      : model.archived
+                      ? 'library.emptyArchivedDescription'
+                      : 'library.emptyActiveDescription'
+                  }
+                  action={
+                    hasSearch
+                      ? {
+                          labelKey: 'library.clearSearch',
+                          onPress: () => model.setQuery(''),
+                          testID: 'library.button.clearSearchEmpty',
+                        }
+                      : !model.archived
+                      ? {
+                          labelKey: 'library.add',
+                          onPress: model.create,
+                          testID: 'library.empty.add',
+                        }
+                      : undefined
+                  }
+                  testID="library.empty"
+                />
+              ) : null
             }
             renderItem={({ item }) => (
               <MaterialCard

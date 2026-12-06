@@ -1,3 +1,5 @@
+import { reconcileLegacyOnboarding } from './compatibility/legacy-onboarding';
+import { DatabaseMigrationError } from './migration-error';
 import type { SqliteDatabase } from './database';
 import { localProfileMigration } from './migrations/001-local-profile';
 import { libraryMigration } from './migrations/002-library';
@@ -26,6 +28,8 @@ import { deckScopeGuardsMigration } from './migrations/023-deck-scope-guards';
 import { bootstrapStateMigration } from './migrations/024-bootstrap-state';
 import { onboardingTargetMigration } from './migrations/025-onboarding-target';
 
+import { learningContentMigration } from './migrations/026-learning-content';
+
 const migrations = [
   localProfileMigration,
   libraryMigration,
@@ -52,6 +56,7 @@ const migrations = [
   deckScopeGuardsMigration,
   bootstrapStateMigration,
   onboardingTargetMigration,
+  learningContentMigration,
 ];
 
 /** Enables connection constraints and upgrades to the current schema without dropping data. */
@@ -59,44 +64,62 @@ export async function migrateLocalDatabase(database: SqliteDatabase) {
   await database.execute('PRAGMA foreign_keys = ON');
   await database.execute('PRAGMA journal_mode = WAL');
 
-  await database.transaction(async transaction => {
-    const { rows } = await transaction.execute('PRAGMA user_version');
-    const version = rows[0]?.user_version;
-    if (
-      typeof version !== 'number' ||
-      !Number.isInteger(version) ||
-      version < 0 ||
-      version > migrations.length
-    ) {
-      throw new Error('Unsupported local database schema version.');
-    }
+  let fromVersion: number | null = null;
+  try {
+    await database.transaction(async transaction => {
+      const { rows } = await transaction.execute('PRAGMA user_version');
+      const version = rows[0]?.user_version;
+      if (
+        typeof version !== 'number' ||
+        !Number.isInteger(version) ||
+        version < 0 ||
+        version > migrations.length
+      ) {
+        throw new DatabaseMigrationError(
+          'unsupportedVersion',
+          typeof version === 'number' ? version : null,
+          migrations.length,
+        );
+      }
 
-    for (let index = version; index < migrations.length; index++) {
-      if (index === 22) {
-        // Early worktree versions of migration 20 did not yet persist receipt details.
-        await transaction.execute(
-          'CREATE TABLE IF NOT EXISTS vocabulary_import_receipts (owner_id TEXT NOT NULL, language_profile_id TEXT NOT NULL, action_id TEXT NOT NULL, result_count INTEGER NOT NULL, deck_id TEXT, created_at TEXT NOT NULL, PRIMARY KEY(owner_id, language_profile_id, action_id)) STRICT',
-        );
-        const columns = await transaction.execute(
-          'PRAGMA table_info(vocabulary_import_receipts)',
-        );
-        if (!columns.rows.some(row => row.name === 'result_details')) {
+      fromVersion = version;
+      await reconcileLegacyOnboarding(transaction, version);
+
+      for (let index = version; index < migrations.length; index++) {
+        if (index === 22) {
+          // Early worktree versions of migration 20 did not yet persist receipt details.
           await transaction.execute(
-            `ALTER TABLE vocabulary_import_receipts ADD COLUMN result_details TEXT NOT NULL DEFAULT '{"words":0,"senses":0,"cards":0,"memberships":0,"skipped":0,"missing":0}' CHECK(json_valid(result_details))`,
+            'CREATE TABLE IF NOT EXISTS vocabulary_import_receipts (owner_id TEXT NOT NULL, language_profile_id TEXT NOT NULL, action_id TEXT NOT NULL, result_count INTEGER NOT NULL, deck_id TEXT, created_at TEXT NOT NULL, PRIMARY KEY(owner_id, language_profile_id, action_id)) STRICT',
+          );
+          const columns = await transaction.execute(
+            'PRAGMA table_info(vocabulary_import_receipts)',
+          );
+          if (!columns.rows.some(row => row.name === 'result_details')) {
+            await transaction.execute(
+              `ALTER TABLE vocabulary_import_receipts ADD COLUMN result_details TEXT NOT NULL DEFAULT '{"words":0,"senses":0,"cards":0,"memberships":0,"skipped":0,"missing":0}' CHECK(json_valid(result_details))`,
+            );
+          }
+        }
+        for (const statement of migrations[index]) {
+          await transaction.execute(statement);
+        }
+        if (index === 23) {
+          // Capture the pre-migration schema version, not whether user data happens to be empty.
+          await transaction.execute(
+            'INSERT INTO bootstrap_state (singleton, fresh_install) VALUES (1, ?)',
+            [Number(version === 0)],
           );
         }
+        await transaction.execute(`PRAGMA user_version = ${index + 1}`);
       }
-      for (const statement of migrations[index]) {
-        await transaction.execute(statement);
-      }
-      if (index === 23) {
-        // Capture the pre-migration schema version, not whether user data happens to be empty.
-        await transaction.execute(
-          'INSERT INTO bootstrap_state (singleton, fresh_install) VALUES (1, ?)',
-          [Number(version === 0)],
-        );
-      }
-      await transaction.execute(`PRAGMA user_version = ${index + 1}`);
-    }
-  });
+    });
+  } catch (cause) {
+    if (cause instanceof DatabaseMigrationError) throw cause;
+    throw new DatabaseMigrationError(
+      'migrationFailed',
+      fromVersion,
+      migrations.length,
+      cause,
+    );
+  }
 }
