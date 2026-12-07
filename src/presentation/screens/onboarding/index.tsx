@@ -35,7 +35,7 @@ export function OnboardingScreen() {
           />
           <Button
             t18n="onboarding.skip"
-            variant="ghost"
+            variant="outline"
             onPress={() => {
               void model.finish(false);
             }}

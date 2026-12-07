@@ -100,7 +100,7 @@ export function StudyRemindersScreen() {
                 />
                 <Button
                   t18n="common.cancel"
-                  variant="ghost"
+                  variant="outline"
                   onPress={m.cancelConsent}
                   disabled={m.busy}
                   testID="reminders.consent.cancel"

@@ -5,7 +5,7 @@
   "scripts": {
     "android": "react-native run-android",
     "format:check": "prettier --check .eslintrc.js App.tsx babel.config.js jest.config.js jest.setup.js .github/workflows/ci.yml 'src/**/*.{ts,tsx,json}' '__tests__/**/*.{ts,tsx}' 'test-utils/**/*.{js,ts,tsx}' 'metro.config.js'",
-    "ios": "react-native run-ios",
+    "ios": "LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 react-native run-ios",
     "ios:real": "yarn ios --device KingDarkness --scheme GStudy",
     "prepare:alignment": "node scripts/prepare-audio-alignment.mjs",
     "lint": "eslint .",

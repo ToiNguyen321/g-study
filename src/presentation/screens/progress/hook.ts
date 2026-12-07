@@ -1,39 +1,80 @@
-import { useIsFocused, useNavigation } from '@react-navigation/native';
-import { useEffect, useState } from 'react';
-
+import { useFocusEffect } from '@react-navigation/native';
+import { useCallback, useState } from 'react';
+import { studyActivity } from '@/di/study-activity';
 import type {
-  DashboardResult,
-  ProgressSummary,
-} from '@/domain/entities/dashboard/dashboard';
-import { useDashboard } from '@/presentation/hooks/use-dashboard';
+  AnalyticsRange,
+  AnalyticsSummary,
+} from '@/domain/analytics/analytics';
+import { useAnalytics } from '@/presentation/features/analytics/use-analytics';
+import { useProgressRange } from './range';
 
-export function useProgressViewModel() {
-  const dashboard = useDashboard();
-  const focused = useIsFocused();
-  const navigation = useNavigation();
-  const [result, setResult] = useState<DashboardResult<ProgressSummary> | null>(
-    null,
+type SummaryRequest = {
+  repository: ReturnType<typeof useAnalytics>;
+  range: AnalyticsRange;
+  revision: number;
+  summary: AnalyticsSummary | null;
+  loading: boolean;
+  error: boolean;
+};
+
+/** A tab can refresh its current snapshot, but it can only show data for its selected period and profile. */
+export function useProgressSummary() {
+  const repository = useAnalytics();
+  const { range } = useProgressRange();
+  const [request, setRequest] = useState<SummaryRequest | null>(null);
+  const [revision, retry] = useState(0);
+  const current =
+    request?.repository === repository && request.range === range
+      ? request
+      : null;
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      setRequest(previous => ({
+        repository,
+        range,
+        revision,
+        summary:
+          previous?.repository === repository && previous.range === range
+            ? previous.summary
+            : null,
+        loading: true,
+        error: false,
+      }));
+      // A failed write must not prevent reading statistics that were already saved.
+      studyActivity
+        .flush()
+        .catch(() => undefined)
+        .then(() => (active ? repository.summary(range) : undefined))
+        .then(summary => {
+          if (active && summary) {
+            setRequest({
+              repository,
+              range,
+              revision,
+              summary,
+              loading: false,
+              error: false,
+            });
+          }
+        })
+        .catch(() => {
+          if (active)
+            setRequest(previous =>
+              previous ? { ...previous, loading: false, error: true } : null,
+            );
+        });
+      return () => {
+        active = false;
+      };
+    }, [repository, range, revision]),
   );
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    if (!focused) return;
-    let active = true;
-    dashboard.progress().then(next => {
-      if (active) setResult(next);
-    });
-    return () => {
-      active = false;
-    };
-  }, [focused, dashboard, attempt]);
 
   return {
-    result,
-    summary: result?.kind === 'right' ? result.value : null,
-    error: result?.kind === 'left' ? result.error : null,
-    refresh: () => setAttempt(value => value + 1),
-    openAttempt: (attemptId: string) =>
-      navigation.navigate('PracticeResult', { attemptId }),
-    openMistakes: () => navigation.navigate('Mistakes'),
+    summary: current?.summary ?? null,
+    loading: current?.revision !== revision || current.loading,
+    error: current?.revision === revision && current.error,
+    retry: () => retry(value => value + 1),
   };
 }

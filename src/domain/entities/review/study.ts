@@ -31,6 +31,7 @@ export type StudyConfig = StudyScope & {
 export type StudySession = StudyConfig & {
   id: string;
   contentVersion: number | null;
+  /** Paused is kept for sessions written by older versions. */
   status: 'active' | 'paused' | 'ended';
   currentItemId: string | null;
   shuffleSeed: string | null;
@@ -61,6 +62,10 @@ export type StudyState = {
 };
 export type StudyPreview = {
   eligible: number;
+  /** Cards matching the session options before quota and size limits. */
+  matching: number;
+  /** Due and new cards in the selected source and direction before filtering. */
+  dueOrNew: number;
   words: number;
   senses: number;
   missing: number;
@@ -86,10 +91,9 @@ export interface StudyRepository {
     config: StudyConfig,
     againFrom?: string,
   ): Promise<ReviewResult<StudyState>>;
-  current(): Promise<ReviewResult<StudyState | null>>;
-  resume(id: string): Promise<ReviewResult<StudyState>>;
-  pause(id: string): Promise<ReviewResult<void>>;
-  end(id: string): Promise<ReviewResult<StudyState>>;
+  refresh(id: string): Promise<ReviewResult<StudyState>>;
+  /** Close the active run without loading its queue or result. */
+  finish(id: string): Promise<ReviewResult<void>>;
   rate(
     id: string,
     attemptId: string,

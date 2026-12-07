@@ -29,6 +29,9 @@ export function usePlacement() {
   const pending = useRef(false);
   const generation = useRef(0);
   const [revision, refresh] = useState(0);
+  // A retry invalidates reads from the previous render before focus-effect cleanup runs.
+  const latestRevision = useRef(revision);
+  latestRevision.current = revision;
   const clock = useAssessmentSession(elapsedMs => {
     const active = attemptRef.current;
     if (active && !active.submittedAt) {
@@ -49,22 +52,37 @@ export function usePlacement() {
       placement
         .history()
         .then(past => {
-          if (token !== generation.current) return;
+          if (
+            token !== generation.current ||
+            revision !== latestRevision.current
+          )
+            return;
           setHistory(past);
           setLoaded(true);
         })
         .catch(() => {
-          if (token === generation.current) {
+          if (
+            token === generation.current &&
+            revision === latestRevision.current
+          ) {
             setError(true);
             setLoaded(true);
           }
         });
       bundledPlacement()
         .then(definition => {
-          if (token === generation.current) setAvailable(!!definition);
+          if (
+            token === generation.current &&
+            revision === latestRevision.current
+          )
+            setAvailable(!!definition);
         })
         .catch(() => {
-          if (token === generation.current) setError(true);
+          if (
+            token === generation.current &&
+            revision === latestRevision.current
+          )
+            setError(true);
         });
       return () => {
         generation.current++;

@@ -7,7 +7,6 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		D18000012DF0000100112233 /* dictionary in Resources */ = {isa = PBXBuildFile; fileRef = D18000022DF0000100112233 /* dictionary */; };
 		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
 		6AC4421B9DDEAEA54217C748 /* libPods-GStudy.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 8485CE8C4029BA497ADB0775 /* libPods-GStudy.a */; };
 		761780AF2CA45674006654AA /* GStudyMedia.mm in Sources */ = {isa = PBXBuildFile; fileRef = 761780AE2CA45674006654AA /* GStudyMedia.mm */; };
@@ -31,6 +30,7 @@
 		A1B2010B2DF0000100112233 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B200092DF0000100112233 /* WidgetKit.framework */; };
 		A1B2010C2DF0000100112233 /* ActivityKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2000B2DF0000100112233 /* ActivityKit.framework */; settings = {ATTRIBUTES = (Weak, ); }; };
 		A1B2010D2DF0000100112233 /* GStudyWidgetExtension.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = A1B200082DF0000100112233 /* GStudyWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		D18000012DF0000100112233 /* dictionary in Resources */ = {isa = PBXBuildFile; fileRef = D18000022DF0000100112233 /* dictionary */; };
 		EDD91BB90677AD94D0D7A56D /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
@@ -59,7 +59,6 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		D18000022DF0000100112233 /* dictionary */ = {isa = PBXFileReference; lastKnownFileType = folder; name = dictionary; path = ../resources/dictionary; sourceTree = SOURCE_ROOT; };
 		13B07F961A680F5B00A75B9A /* GStudy.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GStudy.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		13B07F971A680F5B00A75B9A /* GStudy.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = GStudy.entitlements; path = GStudy/GStudy.entitlements; sourceTree = "<group>"; };
 		13B07FB51A68108700A75B9A /* Images.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Images.xcassets; path = GStudy/Images.xcassets; sourceTree = "<group>"; };
@@ -88,6 +87,7 @@
 		A1B2000A2DF0000100112233 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
 		A1B2000B2DF0000100112233 /* ActivityKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ActivityKit.framework; path = System/Library/Frameworks/ActivityKit.framework; sourceTree = SDKROOT; };
 		A1B2000C2DF0000100112233 /* GStudyWidgetExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = GStudyWidgetExtension.entitlements; path = GStudyWidgetExtension/GStudyWidgetExtension.entitlements; sourceTree = "<group>"; };
+		D18000022DF0000100112233 /* dictionary */ = {isa = PBXFileReference; lastKnownFileType = folder; name = dictionary; path = ../resources/dictionary; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */

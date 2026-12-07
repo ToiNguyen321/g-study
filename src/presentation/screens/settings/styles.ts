@@ -11,6 +11,7 @@ export const styles = StyleSheet.create(
       flexWrap: 'wrap',
       gap: spacing.sm,
     },
+    appearanceStack: { flexDirection: 'column', flexWrap: 'nowrap' },
     option: {
       flexGrow: 1,
       flexShrink: 1,
@@ -25,6 +26,13 @@ export const styles = StyleSheet.create(
       paddingHorizontal: spacing.sm,
       paddingVertical: spacing.lg,
       borderRadius: radius.md,
+    },
+    stackedOption: {
+      flexBasis: 'auto',
+      flexGrow: 0,
+      alignSelf: 'stretch',
+      flexDirection: 'row',
+      paddingVertical: spacing.md,
     },
     selected: {
       backgroundColor: colors.action.selected,

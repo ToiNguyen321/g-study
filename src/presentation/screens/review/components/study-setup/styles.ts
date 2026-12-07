@@ -2,22 +2,9 @@ import { StyleSheet } from 'react-native-unistyles';
 
 export const styles = StyleSheet.create(
   ({ colors, dimensions, radius, spacing, borderWidths }) => ({
-    root: {
-      gap: spacing.md,
-    },
-    setupHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      flexWrap: 'wrap',
-      gap: spacing.xs,
-    },
     optionsGrid: {
       flexDirection: 'row',
       flexWrap: 'wrap',
-      gap: spacing.sm,
-    },
-    deckList: {
       gap: spacing.sm,
     },
     deckRow: {
@@ -32,10 +19,6 @@ export const styles = StyleSheet.create(
       alignItems: 'center',
       justifyContent: 'space-between',
       gap: spacing.md,
-    },
-    deckRowSelected: {
-      backgroundColor: colors.action.selected,
-      borderColor: colors.action.primary,
     },
     deckRowPressed: {
       backgroundColor: colors.bg.surfaceMuted,

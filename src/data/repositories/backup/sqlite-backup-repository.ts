@@ -1,3 +1,4 @@
+import { pruneEndedStudyQueue } from '@/data/datasources/local/sqlite/maintenance/review-study-queue';
 import type {
   SqliteDatabase,
   SqliteExecutor,
@@ -12,6 +13,28 @@ import type {
 } from '@/domain/entities/backup/backup';
 
 const tableColumns = {
+  study_preferences: [
+    'owner_id',
+    'language_profile_id',
+    'daily_minutes',
+    'tracking_started_at',
+  ],
+  study_segments: [
+    'id',
+    'owner_id',
+    'language_profile_id',
+    'activity',
+    'material_id',
+    'content_version',
+    'started_at',
+    'ended_at',
+    'active_duration_ms',
+    'revision',
+    'created_at',
+    'updated_at',
+    'last_checkpoint_at',
+    'attempt_id',
+  ],
   catalog_deck_links: [
     'owner_id',
     'language_profile_id',
@@ -428,6 +451,8 @@ const tableColumns = {
 type TableName = keyof typeof tableColumns;
 
 const deleteOrder: TableName[] = [
+  'study_segments',
+  'study_preferences',
   'catalog_deck_links',
   'learning_levels',
   'placement_attempts',
@@ -540,6 +565,12 @@ export function createSqliteBackupRepository(
               ai_enabled: 0,
               provider_config_id: null,
             },
+            studyPreferences: await selectTable(
+              tx,
+              'study_preferences',
+              ownerId,
+            ),
+            studySegments: await selectTable(tx, 'study_segments', ownerId),
             catalogDeckLinks: await selectTable(
               tx,
               'catalog_deck_links',
@@ -650,6 +681,12 @@ export function createSqliteBackupRepository(
               onboarding_material_id: null,
             },
           ]);
+          await insertRows(
+            tx,
+            'study_preferences',
+            data.studyPreferences ?? [],
+          );
+          await insertRows(tx, 'study_segments', data.studySegments ?? []);
           await insertRows(tx, 'materials', data.materials);
           await insertRows(tx, 'learning_levels', data.learningLevels ?? []);
           await insertRows(
@@ -704,6 +741,7 @@ export function createSqliteBackupRepository(
           await insertRows(tx, 'review_study_items', data.reviewStudyItems);
           await insertRows(tx, 'review_study_events', data.reviewStudyEvents);
           await insertRows(tx, 'review_study_undo', data.reviewStudyUndo);
+          await pruneEndedStudyQueue(tx);
           await insertRows(tx, 'mistakes', data.mistakes);
 
           const { rows: fkErrors } = await tx.execute(

@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+import { useStudyInteraction } from '@/presentation/features/analytics/use-study-tracking';
 import type { StaticScreenProps } from '@react-navigation/native';
 import { View } from 'react-native';
 
@@ -29,6 +31,15 @@ function TranslationContent({ params }: { params: TranslationParams }) {
   const model = useTranslationViewModel(params);
   const locked = model.busy !== undefined || model.change !== null;
   const { attempt } = model;
+  const activity = useStudyInteraction(
+    'translation',
+    params.materialId,
+    undefined,
+    attempt?.id,
+  );
+  useEffect(() => {
+    if (locked || attempt?.status !== 'draft') activity.stop();
+  }, [locked, attempt?.status, activity]);
   return (
     <>
       <Header
@@ -41,6 +52,9 @@ function TranslationContent({ params }: { params: TranslationParams }) {
         keyboardAware
         safeAreaEdges={['left', 'right', 'bottom']}
         testID="translation.screen.root"
+        onContentInteraction={() => {
+          if (!locked && attempt?.status === 'draft') activity.touch();
+        }}
         footer={
           model.change ? (
             <Card>
@@ -54,7 +68,7 @@ function TranslationContent({ params }: { params: TranslationParams }) {
                 />
                 <Button
                   t18n="common.continueEditing"
-                  variant="ghost"
+                  variant="outline"
                   onPress={model.stay}
                 />
               </Block>
@@ -157,7 +171,10 @@ function TranslationContent({ params }: { params: TranslationParams }) {
                           value={model.answer}
                           multiline
                           maxLength={translationTextLimit}
-                          onChangeText={model.changeAnswer}
+                          onChangeText={value => {
+                            activity.touch();
+                            model.changeAnswer(value);
+                          }}
                           disabled={locked}
                           testID="translation.answer"
                         />
@@ -213,7 +230,7 @@ function TranslationContent({ params }: { params: TranslationParams }) {
                     text={`${new Date(item.updatedAt).toLocaleString(
                       'vi-VN',
                     )} · ${item.promptPreview}`}
-                    variant="ghost"
+                    variant="outline"
                     onPress={() => model.viewResult(item.id)}
                     disabled={locked || model.dirty}
                     testID="translation.history.item"

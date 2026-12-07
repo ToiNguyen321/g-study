@@ -69,7 +69,7 @@ export function PlacementResult({
       />
       <Button
         t18n="learning.reviewAnswers"
-        variant="ghost"
+        variant="outline"
         onPress={() => setShow(v => !v)}
       />
       {show &&
@@ -85,7 +85,7 @@ export function PlacementResult({
       <Button
         t18n="learning.retake"
         onPress={onRetake}
-        variant="ghost"
+        variant="outline"
         disabled={!available || busy}
       />
     </Block>

@@ -1,7 +1,7 @@
 import type { ResultState } from '@/core/result-state';
 
 export const backupFormatVersion = 1;
-export const currentSchemaVersion = 20;
+export const currentSchemaVersion = 21;
 export const maxBackupArchiveBytes = 100 * 1024 * 1024;
 export const maxBackupEntries = 10_000;
 
@@ -40,6 +40,8 @@ export type BackupAssetRow = {
 };
 
 export type BackupData = {
+  studyPreferences?: Record<string, unknown>[];
+  studySegments?: Record<string, unknown>[];
   catalogDeckLinks?: Record<string, unknown>[];
   learningLevels?: Record<string, unknown>[];
   placementAttempts?: Record<string, unknown>[];

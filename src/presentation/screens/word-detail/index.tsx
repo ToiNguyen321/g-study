@@ -181,7 +181,7 @@ function WordDetail({ id }: { id: string }) {
                         {speech.error.code === 'offlineModelMissing' && (
                           <Button
                             t18n="offlineTts.manageModels"
-                            variant="ghost"
+                            variant="outline"
                             onPress={model.openOfflineModels}
                           />
                         )}
@@ -318,7 +318,7 @@ function WordDetail({ id }: { id: string }) {
                             speech.playback?.key === `example:${sense.id}` &&
                             speech.playback.status === 'preparing'
                           }
-                          variant="ghost"
+                          variant="outline"
                           icon={<Icon name="volume" size="sm" tone="action" />}
                           onPress={() =>
                             speech.play({
@@ -344,7 +344,7 @@ function WordDetail({ id }: { id: string }) {
                       {!word.archived && (
                         <Button
                           t18n="vocabulary.editSense"
-                          variant="ghost"
+                          variant="outline"
                           onPress={() => model.editSense(sense)}
                           disabled={model.saving}
                           testID="vocabulary.detail.editSense"
@@ -387,7 +387,7 @@ function WordDetail({ id }: { id: string }) {
                         {occurrence.currentSource ? (
                           <Button
                             t18n="vocabulary.openSource"
-                            variant="ghost"
+                            variant="outline"
                             onPress={() => model.openSource(occurrence)}
                             testID="vocabulary.detail.source"
                           />

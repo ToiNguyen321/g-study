@@ -28,7 +28,9 @@ export function SettingsLink({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${translate(title)}. ${detail}`}
+      accessibilityLabel={
+        detail ? `${translate(title)}. ${detail}` : translate(title)
+      }
       onPress={onPress}
       testID={testID}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}

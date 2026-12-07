@@ -62,6 +62,10 @@ export function AddSense({
   return (
     <View style={styles.container}>
       <FlatList
+        contentContainerStyle={styles.content}
+        contentInsetAdjustmentBehavior="never"
+        automaticallyAdjustsScrollIndicatorInsets={false}
+        keyboardShouldPersistTaps="handled"
         data={items}
         keyExtractor={item => item.id}
         ListHeaderComponent={

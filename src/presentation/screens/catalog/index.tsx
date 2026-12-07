@@ -84,7 +84,7 @@ export function CatalogContent() {
             action={{ labelKey: 'learning.reset', onPress: m.reset }}
             testID="learning.catalog.empty"
           />
-        ) : null
+        ) : undefined
       }
       renderItem={({ item }) => (
         <CatalogLessonCard

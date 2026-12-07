@@ -1,65 +1,143 @@
-import { LearningPreferencesSummary } from '@/presentation/features/learning/preferences-summary';
-import { Pressable, View } from 'react-native';
-
+import type { ReactNode } from 'react';
+import { Pressable, useWindowDimensions, View } from 'react-native';
+import { isGeminiAvailable } from '@/app/feature-flags';
 import { themeModes } from '@/domain/entities/local-profile/theme-mode';
 import { translate } from '@/locales/i18n';
+import type { TranslationKey } from '@/locales/i18n';
 import { Block } from '@/presentation/components/block';
-import { Button } from '@/presentation/components/button';
 import { Card } from '@/presentation/components/card';
 import { Header } from '@/presentation/components/header';
 import { Icon } from '@/presentation/components/icon';
-import { Input } from '@/presentation/components/input';
 import { ScreenWrapper } from '@/presentation/components/screen-wrapper';
 import { Text } from '@/presentation/components/text';
-
+import { useStudyGoalPreference } from '@/presentation/features/analytics/goal-settings';
+import { useLearningLevelSummary } from '@/presentation/features/learning/preferences-summary';
 import { SettingsLink } from './components/settings-link';
+import { AppInformationLinks } from './components/app-information';
 import { WidgetSettings } from './components/widget-settings';
-import {
-  appearanceLabels,
-  supportedLocales,
-  useSettingsViewModel,
-} from './hook';
+import { appearanceLabels, useSettingsViewModel } from './hook';
 import { styles } from './styles';
 
+function SettingsGroup({
+  title,
+  children,
+  testID,
+}: {
+  title: TranslationKey;
+  children: ReactNode;
+  testID?: string;
+}) {
+  return (
+    <Card testID={testID}>
+      <Block gap="sm">
+        <Text t18n={title} variant="sectionTitle" accessibilityRole="header" />
+        {children}
+      </Block>
+    </Card>
+  );
+}
+
+function StudySettingsLinks({
+  languageProfile,
+  openStudyGoal,
+  openLearningPreferences,
+  openLearningLevel,
+  openReminders,
+}: Pick<
+  ReturnType<typeof useSettingsViewModel>,
+  | 'openStudyGoal'
+  | 'openLearningPreferences'
+  | 'openLearningLevel'
+  | 'openReminders'
+> & {
+  languageProfile: NonNullable<
+    ReturnType<typeof useSettingsViewModel>['languageProfile']
+  >;
+}) {
+  const goal = useStudyGoalPreference();
+  const level = useLearningLevelSummary();
+  const minuteDescription = goal.failed
+    ? translate('settings.summary.unavailable')
+    : goal.minutes === undefined
+    ? translate('settings.summary.loading')
+    : goal.minutes === null
+    ? translate('settings.minutes.off')
+    : `${goal.minutes} ${translate('settings.minutes.perDay')}`;
+
+  return (
+    <SettingsGroup title="settings.learning.title">
+      <SettingsLink
+        title="analytics.dailyMinutes"
+        descriptionText={minuteDescription}
+        icon="progress"
+        onPress={openStudyGoal}
+        testID="settings.minutes.open"
+      />
+      <View style={styles.divider} />
+      <SettingsLink
+        title="settings.learning.preferences"
+        descriptionText={`${languageProfile.dailyReviewGoal} ${translate(
+          'settings.learning.cardsPerDay',
+        )} · ${languageProfile.locale}`}
+        icon="flashcard"
+        onPress={openLearningPreferences}
+        testID="settings.study.open"
+      />
+      <View style={styles.divider} />
+      <SettingsLink
+        title="learning.currentLevel"
+        descriptionText={level}
+        icon="bookOpen"
+        onPress={openLearningLevel}
+        testID="settings.learning.level"
+      />
+      <View style={styles.divider} />
+      <SettingsLink
+        title="reminders.title"
+        description="reminders.settingsDescription"
+        icon="repeat"
+        onPress={openReminders}
+        testID="settings.reminders"
+      />
+    </SettingsGroup>
+  );
+}
+
+/** The root tab summarizes settings and links to focused editing screens. */
 export function SettingsScreen() {
   const model = useSettingsViewModel();
   const { preference, systemAppearanceKey } = model;
+  const { width, fontScale } = useWindowDimensions();
+  const stackAppearance = width < 360 || fontScale >= 1.4;
 
   return (
     <>
-      <Header
-        titleKey="settings.title"
-        onBack={model.canGoBack ? model.goBack : undefined}
-        testID="settings.header"
-      />
+      <Header titleKey="settings.title" testID="settings.header" />
       <ScreenWrapper
         scroll
-        safeAreaEdges={['left', 'right', 'bottom']}
+        safeAreaEdges={['left', 'right']}
         testID="settings.screen.root"
       >
         <Block gap="lg">
-          {model.hasWorkspace && (
-            <Card testID="settings.tools">
-              <Block gap="sm">
-                <Text
-                  t18n="settings.tools.title"
-                  variant="sectionTitle"
-                  accessibilityRole="header"
-                />
+          {model.languageProfile && (
+            <>
+              <StudySettingsLinks
+                languageProfile={model.languageProfile}
+                openStudyGoal={model.openStudyGoal}
+                openLearningPreferences={model.openLearningPreferences}
+                openLearningLevel={model.openLearningLevel}
+                openReminders={model.openReminders}
+              />
+              <SettingsGroup
+                title="settings.offline.title"
+                testID="settings.tools"
+              >
                 <SettingsLink
-                  title="offlineTts.settings"
+                  title="settings.offline.audioTitle"
                   description="settings.offline.audioDescription"
                   icon="volume"
                   onPress={model.openOfflineAudio}
                   testID="settings.audio.offline"
-                />
-                <View style={styles.divider} />
-                <SettingsLink
-                  title="settings.gemini.title"
-                  descriptionText={model.geminiDescription}
-                  icon="sparkles"
-                  onPress={model.openGemini}
-                  testID="settings.gemini.open"
                 />
                 <View style={styles.divider} />
                 <SettingsLink
@@ -69,8 +147,26 @@ export function SettingsScreen() {
                   onPress={model.openOfflineDictionary}
                   testID="settings.dictionary.offline"
                 />
-              </Block>
-            </Card>
+                <View style={styles.divider} />
+                <SettingsLink
+                  title="learning.offlineContent"
+                  icon="bookOpen"
+                  onPress={model.openLearningContent}
+                  testID="settings.learning.content"
+                />
+              </SettingsGroup>
+              {isGeminiAvailable() && (
+                <SettingsGroup title="settings.ai.title" testID="settings.ai">
+                  <SettingsLink
+                    title="settings.gemini.title"
+                    descriptionText={model.geminiDescription}
+                    icon="sparkles"
+                    onPress={model.openGemini}
+                    testID="settings.gemini.open"
+                  />
+                </SettingsGroup>
+              )}
+            </>
           )}
           <Card>
             <Block gap="md">
@@ -87,7 +183,12 @@ export function SettingsScreen() {
                 />
               ) : null}
               {preference && (
-                <View style={styles.appearanceOptions}>
+                <View
+                  style={[
+                    styles.appearanceOptions,
+                    stackAppearance && styles.appearanceStack,
+                  ]}
+                >
                   {themeModes.map(mode => {
                     const checked = preference.mode === mode;
                     const label = appearanceLabels[mode];
@@ -105,6 +206,7 @@ export function SettingsScreen() {
                         testID={`settings.appearance.option.${mode}`}
                         style={({ pressed }) => [
                           styles.option,
+                          stackAppearance && styles.stackedOption,
                           checked && styles.selected,
                           pressed && !checked && styles.pressed,
                         ]}
@@ -146,159 +248,30 @@ export function SettingsScreen() {
             </Block>
           </Card>
 
-          {model.hasWorkspace && (
-            <>
-              <Card>
-                <Block gap="md">
-                  <Text
-                    t18n="settings.learning.title"
-                    variant="sectionTitle"
-                    accessibilityRole="header"
-                  />
-                  <Text t18n="settings.learning.profile" tone="secondary" />
-                  <LearningPreferencesSummary />
-                  <SettingsLink
-                    title="reminders.title"
-                    description="reminders.settingsDescription"
-                    icon="repeat"
-                    onPress={model.openReminders}
-                    testID="settings.reminders"
-                  />
-                  <Button
-                    t18n="learning.offlineContent"
-                    variant="outline"
-                    onPress={model.openLearningContent}
-                    testID="settings.learning.content"
-                  />
-                  <Input
-                    labelKey="settings.learning.dailyGoal"
-                    value={model.goalInput}
-                    onChangeText={model.setGoalInput}
-                    keyboardType="number-pad"
-                    errorKey={
-                      model.goalError
-                        ? 'settings.learning.goalError'
-                        : undefined
-                    }
-                    disabled={model.savingLearning}
-                    testID="settings.learning.goal"
-                  />
-                  <Text t18n="settings.learning.locale" variant="label" />
-                  <View style={styles.chips}>
-                    {supportedLocales.map(locale => (
-                      <Button
-                        key={locale}
-                        text={locale}
-                        selected={model.locale === locale}
-                        variant={
-                          model.locale === locale ? 'secondary' : 'outline'
-                        }
-                        disabled={model.savingLearning}
-                        onPress={() => model.setLocale(locale)}
-                        testID={`settings.learning.locale.${locale}`}
-                      />
-                    ))}
-                  </View>
-                  <Button
-                    t18n="settings.learning.save"
-                    loading={model.savingLearning}
-                    disabled={model.savingAutoSave}
-                    onPress={model.saveLearning}
-                    testID="settings.learning.save"
-                  />
-                  {model.learningSaved && (
-                    <Text
-                      t18n="settings.learning.saved"
-                      accessibilityLiveRegion="polite"
-                      testID="settings.learning.saved"
-                    />
-                  )}
-                  {model.learningSaveError && (
-                    <Text
-                      t18n="settings.learning.saveError"
-                      tone="error"
-                      accessibilityRole="alert"
-                    />
-                  )}
-                  <Text
-                    t18n="settings.learning.autoSaveHighlights"
-                    variant="label"
-                  />
-                  <Text
-                    t18n="settings.learning.autoSaveHighlightsDescription"
-                    tone="secondary"
-                    variant="bodySmall"
-                  />
-                  <View style={styles.chips}>
-                    {([true, false] as const).map(enabled => {
-                      const selected =
-                        model.autoSaveHighlightedVocabulary === enabled;
-                      return (
-                        <Button
-                          key={String(enabled)}
-                          t18n={
-                            enabled
-                              ? 'settings.learning.autoSaveOn'
-                              : 'settings.learning.autoSaveOff'
-                          }
-                          selected={selected}
-                          variant={selected ? 'secondary' : 'outline'}
-                          disabled={
-                            model.savingAutoSave || model.savingLearning
-                          }
-                          onPress={() =>
-                            model.selectAutoSaveHighlightedVocabulary(enabled)
-                          }
-                          testID={`settings.learning.autoSaveHighlights.${
-                            enabled ? 'on' : 'off'
-                          }`}
-                        />
-                      );
-                    })}
-                  </View>
-                  {model.autoSaveError && (
-                    <Text
-                      t18n="settings.learning.autoSaveError"
-                      tone="error"
-                      accessibilityRole="alert"
-                    />
-                  )}
-                </Block>
-              </Card>
-
-              {model.widgetPrivacy && (
-                <WidgetSettings
-                  privacy={model.widgetPrivacy}
-                  saving={model.savingWidget}
-                  error={model.widgetError}
-                  onSelectLiveActivity={model.selectLiveActivity}
-                  onSelectLockContent={enabled =>
-                    model.selectLockContent(enabled, false)
-                  }
-                  onConfirmLockContent={() =>
-                    model.selectLockContent(true, true)
-                  }
-                />
-              )}
-
-              <Card>
-                <Block gap="md">
-                  <Text
-                    t18n="settings.data.title"
-                    variant="sectionTitle"
-                    accessibilityRole="header"
-                  />
-                  <SettingsLink
-                    title="settings.data.backup"
-                    description="settings.data.description"
-                    icon="backup"
-                    onPress={model.openBackup}
-                    testID="settings.data.backup"
-                  />
-                </Block>
-              </Card>
-            </>
+          {model.widgetPrivacy && (
+            <WidgetSettings
+              privacy={model.widgetPrivacy}
+              saving={model.savingWidget}
+              error={model.widgetError}
+              onSelectLiveActivity={model.selectLiveActivity}
+              onSelectLockContent={enabled =>
+                model.selectLockContent(enabled, false)
+              }
+              onConfirmLockContent={() => model.selectLockContent(true, true)}
+            />
           )}
+          {model.hasWorkspace && (
+            <SettingsGroup title="settings.data.title">
+              <SettingsLink
+                title="settings.data.backup"
+                description="settings.data.description"
+                icon="backup"
+                onPress={model.openBackup}
+                testID="settings.data.backup"
+              />
+            </SettingsGroup>
+          )}
+          <AppInformationLinks />
         </Block>
       </ScreenWrapper>
     </>

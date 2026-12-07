@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+import { useStudyInteraction } from '@/presentation/features/analytics/use-study-tracking';
 import type { StaticScreenProps } from '@react-navigation/native';
 import { View } from 'react-native';
 
@@ -26,6 +28,15 @@ export function ListeningScreen({ route }: StaticScreenProps<ListeningParams>) {
 
 function ListeningContent({ params }: { params: ListeningParams }) {
   const model = useListeningViewModel(params);
+  const activity = useStudyInteraction(
+    model.mode === 'dictation' ? 'dictation' : 'listening',
+    params.materialId,
+    undefined,
+    model.mode === 'dictation' ? model.attempt?.id : undefined,
+  );
+  useEffect(() => {
+    if (model.busy || model.attempt?.status === 'submitted') activity.stop();
+  }, [model.busy, model.attempt?.status, activity]);
   const locked = model.busy !== null || model.confirmMove !== null;
   const { attempt, source } = model;
 
@@ -41,6 +52,14 @@ function ListeningContent({ params }: { params: ListeningParams }) {
         keyboardAware
         safeAreaEdges={['left', 'right', 'bottom']}
         testID="listening.screen.root"
+        onContentInteraction={() => {
+          if (
+            model.mode === 'dictation' &&
+            !model.busy &&
+            model.attempt?.status === 'draft'
+          )
+            activity.touch();
+        }}
         footer={
           model.confirmMove ? (
             <Card>
@@ -54,7 +73,7 @@ function ListeningContent({ params }: { params: ListeningParams }) {
                 />
                 <Button
                   t18n="common.continueEditing"
-                  variant="ghost"
+                  variant="outline"
                   onPress={model.stay}
                   testID="listening.stay"
                 />
@@ -124,11 +143,15 @@ function ListeningContent({ params }: { params: ListeningParams }) {
                   testID="listening.mode.dictation"
                 />
               </View>
-              <SampleAudioPlayer key={source.segmentId} source={source} />
+              <SampleAudioPlayer
+                onPlaybackChange={activity.playback}
+                key={source.segmentId}
+                source={source}
+              />
               {model.mode === 'listen' && (
                 <Button
                   t18n="offlineTts.lesson"
-                  variant="ghost"
+                  variant="outline"
                   disabled={locked}
                   onPress={model.openOfflineAudio}
                   testID="listening.audio.offline"
@@ -187,7 +210,10 @@ function ListeningContent({ params }: { params: ListeningParams }) {
                       <Input
                         labelKey="listening.answer"
                         value={model.answer}
-                        onChangeText={model.changeAnswer}
+                        onChangeText={value => {
+                          activity.touch();
+                          model.changeAnswer(value);
+                        }}
                         multiline
                         maxLength={dictationTextLimit}
                         autoCorrect={false}
@@ -255,7 +281,7 @@ function ListeningContent({ params }: { params: ListeningParams }) {
                 {model.history.value.items.map(item => (
                   <Button
                     key={item.id}
-                    variant="ghost"
+                    variant="outline"
                     disabled={locked || model.dirty}
                     text={`${translate('reader.sentence')} ${
                       item.sentence

@@ -77,7 +77,7 @@ export function ConnectionSettings({
               t18n={
                 showKey ? 'settings.gemini.hideKey' : 'settings.gemini.showKey'
               }
-              variant="ghost"
+              variant="outline"
               icon={<Icon name="eye" size="sm" tone="action" />}
               onPress={toggleShowKey}
               disabled={busy}

@@ -31,6 +31,8 @@ beforeEach(() => {
   }));
 });
 
+jest.mock('@/app/feature-flags', () => ({ isGeminiAvailable: () => true }));
+
 jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
 jest.mock('@/app/local-workspace-provider', () => ({
   useLocalWorkspace: () => ({

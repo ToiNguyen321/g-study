@@ -34,16 +34,14 @@ test('loaded list remains usable during read errors, retry recovers and saved ro
     ownerId: initialized.value.profile.id,
     languageProfileId: initialized.value.languageProfile.id,
   };
-  const saved = await localApp
-    .library(scope)
-    .save(
-      {
-        title: 'Cached QA reading',
-        sourceText: 'Keep this reading.',
-        tags: [],
-      },
-      null,
-    );
+  const saved = await localApp.library(scope).save(
+    {
+      title: 'Cached QA reading',
+      sourceText: 'Keep this reading.',
+      tags: [],
+    },
+    null,
+  );
   if (saved.kind === 'left') throw saved.error;
   const tab = (key: 'library.title' | 'home.title') =>
     findByRole(root, 'tab').find(

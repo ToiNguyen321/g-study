@@ -4,7 +4,7 @@
 ```json
 {
   "featureId": "T21",
-  "specVersion": "0.1.5",
+  "specVersion": "0.1.7",
   "ownerTasks": ["T21"],
   "dependsOn": ["F01_LIBRARY.md", "F02_READER.md", "F03_VOCABULARY.md", "F08_SETTINGS_BACKUP.md", "T19_ONBOARDING.md"],
   "ui": true,
@@ -126,6 +126,8 @@ Settings > Học tập: dòng Level hiện tại + nguồn tự chọn/test và 
 
 Home CTA mở catalog/detail; filter persist trong session, có reset; back giữ scroll/list selection. Bắt đầu bài show loading ngắn trong lúc transaction; chống double tap và route đúng materialId. Placement chọn đáp án, Trước/Tiếp theo trong bài giữ lựa chọn; rời màn hình bài vô hiệu lượt; chưa trả lời có thể skip với xác nhận cuối, nộp hiện kết quả ngay offline. Xác nhận level chuyển Home/catalog phù hợp; Back/skip không đổi level. Deck import preview count thật, chọn/confirm, commit rồi CTA học. Lịch sử quiz/placement chỉ mở dữ liệu đã lưu, không show câu trả lời người khác. Nguồn/license mở screen/sheet local, link external optional. Không yêu cầu network trong Starter hoặc placement test. Catalog hiện đầy đủ 30 bài và 10 Deck có sẵn offline; Settings mở kho học liệu, không có CTA tải/gỡ Full text.
 
+Reader của bài Catalog có nút **Từ gợi ý** kèm số mục cạnh tiến độ. Sheet cho xem nghĩa và mở từng mục để xem IPA, từ loại, câu gốc, ví dụ và mở editor F03. **Chọn nhiều** cho phép chọn từng mục hoặc chọn tất cả rồi bỏ chọn tùy ý. Nút **Thêm** ở chân sheet xác nhận các nghĩa gợi ý đang hiển thị. Cả hai đường lưu từ sheet chỉ thêm vào Từ vựng và tạo thẻ theo F03, không tạo occurrence, highlight hay ghi chú trong bài. Câu gốc chỉ dùng để tham khảo trong sheet và editor. Chọn chữ trực tiếp trong Reader vẫn dùng luồng đánh dấu và ghi chú F02/F03. Lưu nhóm dùng một transaction F03, bỏ qua và báo số mục trùng nghĩa hoặc đang lưu trữ. Lỗi lưu rollback toàn bộ lượt và giữ lựa chọn để thử lại. Đóng sheet giữ vị trí đọc. Thanh tiến độ có khoảng đệm phía dưới. Bản dịch mẫu và bài đọc hiểu vẫn ở cuối bài.
+
 ### Trạng thái
 
 Catalog loading/ready/empty theo bộ lọc/asset invalid; cả hai JSON đã bundled. Asset lỗi báo retry và vẫn giữ Library cá nhân cùng snapshot đã học. Không hiển thị tải/cài/gỡ Full text. Không có level: gợi ý starter; không có bài mới: đề xuất ôn hoặc đổi filter. Placement not started/in progress/confirm submit/result/abandoned/save error; lỗi lưu giữ draft và retry cùng action ID. Bài not started/in progress/completed/archived/deleted; không tự restore. Deck preview/duplicates/saving/success/error; commit lỗi giữ dữ liệu cũ. AI không cấu hình/offline: không show paywall hoặc lỗi cho các luồng local; chỉ nhánh AI tùy chọn báo unavailable và gợi ý tự kiểm. Audio chưa có: nêu rõ lựa chọn tải/giọng khả dụng, không khóa đọc.
@@ -179,3 +181,7 @@ Build/validate catalog một lần ngoài app: kiểm tra IDs/version, schema, l
 T21 mới thay vị trí T21 entitlement trước đây (chuyển T22, không tạo hai owner). Scope hiện tại là catalog bundled đầy đủ 30 bài + 10 bộ và placement 25 câu từ resources, gợi ý offline đơn giản; các giới hạn QA/phát hành được ghi riêng trong status. Không làm course engine, CMS, multi-language, AI model offline, backend hoặc thu phí. Gemini là option cho người hiểu API key, không bắt buộc ở bất kỳ luồng P0 nào. T22 identity độc lập; T23 reminder P1 không chặn phát hành. Đọc source thật, tự quyết chi tiết kỹ thuật nhỏ, dùng Rules Lite, không dừng để audit/báo cáo giữa subtask. Rollback disable catalog/quiz entry nếu cần, không xóa material, Deck, level hoặc lịch sử đã lưu. Không hứa audio/AI/level chính thức ngoài capability đã kiểm chứng. Artifact nguồn hiện đã có tại resources theo BR-01a/01b; app integration/native/release QA là gate riêng trong status. Không tự publish/commit/push hoặc tự ghi release approval.
 
 **Delta v0.1.5 (chủ dự án xác nhận 06/12/2026):** giữ bộ nguồn chỉ đọc, cho chỉnh bản cá nhân bằng editor và Deck hiện có; Khám phá ưu tiên mở bản cá nhân thay vì reimport. Nêu rõ phạm vi sense dùng chung và bảo toàn membership removal/SRS. Chỉnh vùng cuộn Import/Khám phá theo UI_UX, không đổi parser hoặc nghiệp vụ nhập.
+
+**Delta v0.1.6 (yêu cầu chủ dự án 07/12/2026):** chuyển phần từ gợi ý của Reader vào sheet và thêm thao tác chọn nhiều/chọn tất cả để lưu một lần. Giữ phạm vi nguồn, identity, lịch ôn và schema F03 hiện có.
+
+**Delta v0.1.7 (yêu cầu chủ dự án 07/12/2026):** lưu từ sheet **Từ gợi ý** chỉ thêm vào sổ Từ vựng. Đánh dấu trong bài là thao tác riêng khi người dùng chọn chữ trong Reader. Giữ nguyên ghi chú và occurrence đã tồn tại.

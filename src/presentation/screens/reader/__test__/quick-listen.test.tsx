@@ -24,6 +24,8 @@ const mockStop = jest.fn(async (_session: string) => {});
 let mockNextFile = 1;
 let mockPlayer: PlayerSnapshot;
 
+jest.mock('@/app/feature-flags', () => ({ isGeminiAvailable: () => true }));
+
 jest.mock('@/infrastructure/storage/open-local-database', () => ({
   openLocalDatabase: async () => mockConnection.database,
 }));

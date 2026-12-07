@@ -6,10 +6,9 @@ import { englishLanguageProcessor } from '@/domain/services/english-language-pro
 import { Block } from '@/presentation/components/block';
 import { Button } from '@/presentation/components/button';
 import { Card } from '@/presentation/components/card';
-import { Input } from '@/presentation/components/input';
 import { Text } from '@/presentation/components/text';
 
-/** Controlled preview editor; identity, consent, and persistence remain owned by the import VM. */
+/** A compact row; editing and persistence are owned by the import screen. */
 export function ImportRow({
   item,
   index,
@@ -20,6 +19,8 @@ export function ImportRow({
   suggestions,
   onToggle,
   onEdit,
+  onRemove,
+  onUseSuggestion,
 }: {
   item: ImportItem;
   index: number;
@@ -29,10 +30,12 @@ export function ImportRow({
   disabled: boolean;
   suggestions?: DictionarySense[];
   onToggle: () => void;
-  onEdit: (patch: Partial<ImportItem>) => void;
+  onEdit: () => void;
+  onRemove: () => void;
+  onUseSuggestion: (sense: DictionarySense) => void;
 }) {
   return (
-    <Card>
+    <Card testID={`import.row.${index}`}>
       <Block gap="sm">
         {!isValidImportItem(item) && (
           <Text t18n="import.invalidRow" tone="error" />
@@ -55,89 +58,46 @@ export function ImportRow({
         {!item.meaning.trim() && (
           <Text t18n="import.noMeaning" tone="secondary" />
         )}
-        <Button
-          text={`${selected ? '✓' : '○'} ${item.term}`}
-          disabled={disabled}
-          selected={selected}
-          testID={`import.row.${index}.select`}
-          variant={selected ? 'secondary' : 'outline'}
-          onPress={() => onToggle()}
-        />
-        <Input
-          disabled={disabled}
-          testID={`import.row.${index}.term`}
-          labelKey="import.term"
-          value={item.term}
-          onChangeText={term => onEdit({ term, sourceAttribution: undefined })}
-        />
-        {item.type !== undefined && (
-          <Input
-            disabled={disabled}
-            labelKey="import.type"
-            value={item.type}
-            onChangeText={type => onEdit({ type })}
-          />
-        )}
-        {item.phonetic !== undefined && (
-          <Input
-            disabled={disabled}
-            labelKey="vocabulary.phonetic"
-            value={item.phonetic}
-            onChangeText={phonetic => onEdit({ phonetic })}
-          />
-        )}
-        {item.partOfSpeech !== undefined && (
-          <Input
-            disabled={disabled}
-            labelKey="vocabulary.partOfSpeech"
-            value={item.partOfSpeech}
-            onChangeText={partOfSpeech => onEdit({ partOfSpeech })}
-          />
-        )}
-        {suggestions !== undefined &&
-          !item.meaning.trim() &&
+        <Text variant="cardTitle" testID={`import.row.${index}.termText`}>
+          {item.term || '—'}
+        </Text>
+        <Text tone="secondary" testID={`import.row.${index}.meaningText`}>
+          {item.meaning || '—'}
+        </Text>
+        {!item.meaning.trim() &&
           suggestions?.map(sense => (
             <Button
               key={sense.id}
               text={sense.meaning}
               variant="outline"
               disabled={disabled}
-              onPress={() => {
-                onEdit({
-                  meaning: sense.meaning,
-                  phonetic: item.phonetic || sense.phonetic,
-                  partOfSpeech: item.partOfSpeech || sense.partOfSpeech,
-                  example: item.example || sense.example,
-                  sourceAttribution: sense.source,
-                });
-              }}
+              onPress={() => onUseSuggestion(sense)}
             />
           ))}
-        <Input
-          disabled={disabled}
-          testID={`import.row.${index}.meaning`}
-          labelKey="import.meaning"
-          value={item.meaning}
-          onChangeText={meaning =>
-            onEdit({ meaning, sourceAttribution: undefined })
-          }
-        />
-        {item.example !== undefined && (
-          <Input
+        <Block gap="xs">
+          <Button
+            t18n={selected ? 'import.deselect' : 'import.select'}
             disabled={disabled}
-            labelKey="vocabulary.example"
-            value={item.example}
-            onChangeText={example => onEdit({ example })}
+            selected={selected}
+            testID={`import.row.${index}.select`}
+            variant={selected ? 'secondary' : 'outline'}
+            onPress={onToggle}
           />
-        )}
-        {item.exampleTranslation !== undefined && (
-          <Input
+          <Button
+            t18n="import.editItem"
+            variant="outline"
             disabled={disabled}
-            labelKey="vocabulary.exampleTranslation"
-            value={item.exampleTranslation}
-            onChangeText={exampleTranslation => onEdit({ exampleTranslation })}
+            testID={`import.row.${index}.edit`}
+            onPress={onEdit}
           />
-        )}
+          <Button
+            t18n="import.removeItem"
+            variant="destructive"
+            disabled={disabled}
+            testID={`import.row.${index}.remove`}
+            onPress={onRemove}
+          />
+        </Block>
       </Block>
     </Card>
   );

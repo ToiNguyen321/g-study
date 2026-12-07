@@ -16,6 +16,8 @@ Màn Gemini có nội dung cuộn và footer lưu cố định: có key mới th
 
 Trong **Học tập**, tùy chọn **Tự lưu từ được tô màu** mặc định bật và lưu ngay khi thay đổi. Lựa chọn áp dụng cho lần tô màu từ hoặc cụm từ tiếp theo trong Reader.
 
+Delta theo yêu cầu chủ dự án 07/12/2026: S17 để thanh tab xử lý vùng an toàn phía dưới và thêm nhóm **Thông tin ứng dụng**. **Giới thiệu GStudy** hiển thị phiên bản/build của gói cài iOS, bản quyền, nguồn dữ liệu và liên hệ của GStudy. **Chính sách quyền riêng tư** và **Điều khoản sử dụng** mở hai màn đọc được ngoại tuyến. Link công khai chỉ hiển thị sau khi có URL thật. Bản HTML tiếng Việt/Anh dùng để đưa lên trang công khai nằm trong [Chính sách quyền riêng tư](../store/privacy.html) và [Điều khoản sử dụng](../store/terms.html).
+
 Backup: người dùng chủ động export archive di động gồm manifest.json (formatVersion, schemaVersion, exportedAt, ownerId, checksums), JSON có cấu trúc và file media theo đường dẫn tương đối. Loại credential, file tạm, AI cache có thể xóa; bao gồm segment lịch sử, note, attempt, assessment, review log và media được tham chiếu. Snapshot DB và manifest nhất quán; tạm dừng ghi khi snapshot hoặc dùng transaction hiện có. Nếu bản ghi được tham chiếu bị thiếu, báo export không đầy đủ và yêu cầu xác nhận; audio mẫu thiếu có thể tạo lại. Dùng native picker/share an toàn nếu nền tảng hỗ trợ. Cảnh báo backup có text/audio riêng tư trước export.
 
 Restore MVP: thay thế tập dữ liệu học local, không merge. Validate manifest/version, checksum, đường dẫn an toàn (từ chối traversal/tuyệt đối/trùng), giới hạn kích thước và khóa ngoại trước khi sửa. Stage file/dữ liệu, tạo backup phục hồi, xác nhận thay thế có tính phá hủy, commit với rollback/recovery journal phù hợp; lỗi thì bản gốc vẫn dùng được. Không ghi đè credential; reset cấu hình gateway không hợp lệ nếu dự án bổ sung gateway. Không restore dở âm thầm. Format không hỗ trợ thì lỗi không mutation. Không thực thi nội dung archive. Chọn thư viện archive sau audit.
@@ -61,6 +63,8 @@ F  5 tabs
 - Empty: “Thêm tài liệu đầu tiên” mở S03, số liệu 0. Recent row mở S12 theo attemptId; không hiện row giả. Refresh khi focus sau mutation.
 
 ### S16 — Tiến độ (Progress)
+
+Theo delta T20, Progress chuyển thành stack detail từ Home, có range 7/30/90/Tất cả và bốn tab nội bộ. Wireframe cũ bên dưới là tham chiếu nội dung đã có; navigation và analytics mới theo T20_LEARNING_ANALYTICS.
 Task T12 · [F08](F08_SETTINGS_BACKUP.md).
 ```
 H  Tiến độ                       [Cài đặt]
@@ -75,6 +79,8 @@ F  5 tabs
 - Grid 2 cột responsive, số liệu theo F08, ngày local riêng biệt; không chart giả hoặc time/streak chưa đo. Lịch sử mở S12. Rỗng 0 + CTA học, không placeholder số giả. Lọc/pagination nếu dataset lớn theo base; không yêu cầu chart mới trong MVP.
 
 ### S17 — Cài đặt (Settings)
+
+Theo delta T20, Settings là tab root thứ năm, không có Back giả. Mục tiêu phút 5–180 hoặc tắt được lưu riêng theo owner/profile, giữ dailyReviewGoal 1–100 hiện có.
 Phần Giao diện thuộc lượt theme đã duyệt. Các phần Học tập, AI và Dữ liệu thuộc T12 · [F08](F08_SETTINGS_BACKUP.md).
 ```
 H  < Cài đặt
@@ -110,3 +116,5 @@ F  [Phục hồi dữ liệu] (chỉ khi validate xong)
 
 ## Theo dõi triển khai
 Xem [IMPLEMENTATION_STATUS](../IMPLEMENTATION_STATUS.md) cho trạng thái và bằng chứng thực tế; không ghi trùng status trong đặc tả.
+
+T20 bổ sung migration 27 (`study_preferences`, `study_segments`) và backup schema 21. Backup giữ mục tiêu phút, mốc bắt đầu tracking và các checkpoint thời gian đã xác minh; backup trước schema 21 phục hồi không có đoạn thời gian, mục tiêu mặc định 20 khi mở profile. Flush và fence tracker trước restore, không suy ra thời lượng từ thời điểm khởi động lại.

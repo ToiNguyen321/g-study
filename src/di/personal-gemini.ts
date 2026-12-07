@@ -1,3 +1,4 @@
+import { isGeminiAvailable } from '@/app/feature-flags';
 import { aiFailure } from '@/domain/entities/ai/ai';
 import type { AiLimits, AiMetadata, AiResult } from '@/domain/entities/ai/ai';
 import {
@@ -6,7 +7,15 @@ import {
   sampleAudioPrompt,
 } from '@/domain/entities/audio/sample-audio';
 import { recordingMaxBytes } from '@/domain/entities/recording/recording';
-import { parseProviderEnvelope } from '@/domain/use-cases/ai/validation';
+import {
+  parseProviderEnvelope,
+  utf8Bytes,
+} from '@/domain/use-cases/ai/validation';
+import { parseStudyReport } from '@/domain/analytics/study-report';
+import type {
+  StudyReport,
+  StudyReportInput,
+} from '@/domain/analytics/study-report';
 import {
   createGeminiProvider,
   requestGemini,
@@ -63,7 +72,7 @@ export function createPersonalGemini(native: Spec | null) {
   let reading: Promise<AiResult<string | null>> | undefined;
 
   function configuration(): Promise<AiResult<string | null>> {
-    if (!native) {
+    if (!isGeminiAvailable() || !native) {
       return Promise.resolve(aiFailure('unavailable'));
     }
     reading ??= native
@@ -87,7 +96,7 @@ export function createPersonalGemini(native: Spec | null) {
   return {
     configuration,
     async save(key: string, signal: AbortSignal): Promise<AiResult<void>> {
-      if (!native) {
+      if (!isGeminiAvailable() || !native) {
         return aiFailure('unavailable');
       }
       const candidate = sanitizeGeminiApiKey(key);
@@ -167,6 +176,42 @@ export function createPersonalGemini(native: Spec | null) {
       native
         ? native.digest(input)
         : Promise.reject(new Error('Native digest unavailable.')),
+    /** Sends only the approved aggregate after the caller collects explicit consent. */
+    async studyReport(
+      input: StudyReportInput,
+      signal: AbortSignal,
+    ): Promise<AiResult<{ report: StudyReport; metadata: AiMetadata }>> {
+      if (!native) return aiFailure('unavailable');
+      if (signal.aborted) return aiFailure('cancelled');
+      if (utf8Bytes(JSON.stringify(input)) > 16 * 1024)
+        return aiFailure('payloadTooLarge');
+
+      const stored = await configuration();
+      if (stored.kind === 'left') return stored;
+      if (!stored.value) return aiFailure('notConfigured');
+
+      const reportMetadata = {
+        ...metadata,
+        model: activeModel,
+        promptVersion: 'study-insights-1',
+      };
+      const reply = await requestGemini(
+        native,
+        { task: 'studyInsights', input, metadata: reportMetadata },
+        signal,
+        stored.value,
+      );
+      if (reply.kind === 'left') return reply;
+      if (utf8Bytes(JSON.stringify(reply.value)) > limits.maxResponseBytes)
+        return aiFailure('invalidResponse');
+      const report = parseStudyReport(
+        (reply.value as { output?: unknown }).output,
+        input,
+      );
+      return report
+        ? { kind: 'right', value: { report, metadata: reportMetadata } }
+        : aiFailure('invalidResponse');
+    },
     async service(
       ownerId: string,
       mode: 'text' | 'speech' | 'speaking' = 'text',

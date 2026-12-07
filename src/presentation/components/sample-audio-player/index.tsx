@@ -1,7 +1,9 @@
+import { useNavigation } from '@react-navigation/native';
 import { useEffect, useState } from 'react';
 
 import { Pressable, View } from 'react-native';
 
+import { isGeminiAvailable } from '@/app/feature-flags';
 import { formatPlaybackSpeed } from '@/domain/entities/audio/sample-audio';
 import type {
   SampleAudioProvider,
@@ -36,19 +38,24 @@ export function SampleAudioPlayer({
   source,
   cacheOnly = false,
   onActivityChange,
+  onPlaybackChange,
   onClose,
-  provider,
+  provider: requestedProvider,
   onSetupOffline,
   autoPlay = false,
 }: {
   source: SampleAudioSource;
   cacheOnly?: boolean;
   onActivityChange?: (active: boolean) => void;
+  onPlaybackChange?: (playing: boolean) => void;
   onClose?: () => void;
   provider?: SampleAudioProvider;
   onSetupOffline?: () => void;
   autoPlay?: boolean;
 }) {
+  const geminiAvailable = isGeminiAvailable();
+  const provider = geminiAvailable ? requestedProvider : 'kitten';
+  const navigation = useNavigation();
   const {
     asset,
     offlineConfig,
@@ -71,6 +78,11 @@ export function SampleAudioPlayer({
     onActivityChange?.(generating || state?.playing === true);
     return () => onActivityChange?.(false);
   }, [generating, state?.playing, onActivityChange]);
+  // A fresh native position sample can re-establish foreground playback after returning to the app.
+  useEffect(() => {
+    onPlaybackChange?.(state?.playing === true);
+  }, [state?.playing, state?.positionMs, onPlaybackChange]);
+  useEffect(() => () => onPlaybackChange?.(false), [onPlaybackChange]);
   const position = state?.positionMs ?? 0;
   const duration = state?.durationMs ?? asset?.durationMs;
   const progress = duration
@@ -80,7 +92,10 @@ export function SampleAudioPlayer({
   const looping = state?.looping === true;
   const setupOffline =
     provider === 'kitten' && error?.code === 'offlineModelMissing'
-      ? onSetupOffline
+      ? onSetupOffline ??
+        (geminiAvailable
+          ? undefined
+          : () => navigation.navigate('OfflineVoice'))
       : undefined;
 
   function openSpeedPicker() {
@@ -116,7 +131,7 @@ export function SampleAudioPlayer({
                   ? 'sampleAudio.voice.gemini'
                   : 'sampleAudio.voice',
               )} · ${voice}`}
-              variant="ghost"
+              variant="outline"
               selected={showVoices}
               onPress={() => setShowVoices(value => !value)}
               testID="sampleAudio.voice.options"

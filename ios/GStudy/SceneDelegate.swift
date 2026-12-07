@@ -29,9 +29,14 @@ class SceneDelegate: RCTDefaultReactNativeFactoryDelegate, UIWindowSceneDelegate
     reactNativeFactory?.devMenuConfiguration = devMenuConfiguration
     #endif
     
+    var buildInfo: [String: String] = [:]
+    buildInfo["version"] = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+    buildInfo["build"] = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
+
     reactNativeFactory?.startReactNative(
       withModuleName: "GStudy",
       in: window,
+      initialProperties: ["buildInfo": buildInfo],
       connectionOptions: connectionOptions
     )
 

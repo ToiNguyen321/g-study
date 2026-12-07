@@ -2,6 +2,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { StaticScreenProps } from '@react-navigation/native';
 import { View } from 'react-native';
 
+import { isGeminiAvailable } from '@/app/feature-flags';
 import type { TranslationAssessment } from '@/domain/entities/translation/translation';
 import type { TranslationKey } from '@/locales/i18n';
 import { Block } from '@/presentation/components/block';
@@ -197,33 +198,40 @@ function PracticeResultContent({ attemptId }: { attemptId: string }) {
                 />
               </Block>
             </Card>
-            <Text t18n="translation.assessmentTitle" variant="sectionTitle" />
-            {model.result.value.assessments.length === 0 && (
-              <Text t18n="translation.ungraded" tone="secondary" />
+            {(isGeminiAvailable() ||
+              model.result.value.assessments.length > 0) && (
+              <Text t18n="translation.assessmentTitle" variant="sectionTitle" />
             )}
-            <Text
-              t18n="studyAi.sendAttempt"
-              tone="secondary"
-              variant="bodySmall"
-            />
-            <Button
-              t18n={
-                model.result.value.assessments.length
-                  ? 'translation.regrade'
-                  : model.error
-                  ? 'translation.retryGrade'
-                  : 'translation.grade'
-              }
-              onPress={model.grade}
-              loading={model.grading}
-              testID="translation.grade"
-            />
-            {model.error && (
-              <Text
-                t18n={translationErrorKey(model.error)}
-                tone="error"
-                accessibilityRole="alert"
-              />
+            {isGeminiAvailable() && (
+              <>
+                {model.result.value.assessments.length === 0 && (
+                  <Text t18n="translation.ungraded" tone="secondary" />
+                )}
+                <Text
+                  t18n="studyAi.sendAttempt"
+                  tone="secondary"
+                  variant="bodySmall"
+                />
+                <Button
+                  t18n={
+                    model.result.value.assessments.length
+                      ? 'translation.regrade'
+                      : model.error
+                      ? 'translation.retryGrade'
+                      : 'translation.grade'
+                  }
+                  onPress={model.grade}
+                  loading={model.grading}
+                  testID="translation.grade"
+                />
+                {model.error && (
+                  <Text
+                    t18n={translationErrorKey(model.error)}
+                    tone="error"
+                    accessibilityRole="alert"
+                  />
+                )}
+              </>
             )}
             {mistakes.saveError && (
               <Text
@@ -242,7 +250,7 @@ function PracticeResultContent({ attemptId }: { attemptId: string }) {
             {hasErrors && (
               <Button
                 t18n="mistakes.open"
-                variant="ghost"
+                variant="outline"
                 onPress={() => navigation.navigate('Mistakes')}
                 testID="practice.mistakes.open"
               />

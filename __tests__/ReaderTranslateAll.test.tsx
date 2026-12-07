@@ -16,6 +16,8 @@ const mockConnection = openTestDatabase();
 const mockRequest = jest.fn<Promise<string>, Parameters<Spec['request']>>();
 let mockKeyId: string | null = null;
 
+jest.mock('@/app/feature-flags', () => ({ isGeminiAvailable: () => true }));
+
 jest.mock('@/infrastructure/storage/open-local-database', () => ({
   openLocalDatabase: async () => mockConnection.database,
 }));
@@ -82,7 +84,12 @@ test('dịch cả bài AI theo lô, lưu từng câu vào SQLite và hỗ trợ 
   await enter(root, 'settings.gemini.key', 'AIzaSyFixtureKey_1234567890abcdef');
   await press(findNative(root, 'settings.gemini.save')[0]);
   await press(findNative(root, 'settings.gemini.header.back')[0]);
-  await press(findNative(root, 'settings.header.back')[0]);
+  expect(findNative(root, 'settings.header.back')).toHaveLength(0);
+  await press(
+    findByRole(root, 'tab').find(
+      tab => tab.props.accessibilityLabel === translate('home.title'),
+    )!,
+  );
 
   mockRequest.mockReset();
   mockRequest.mockImplementation(async (_id, _model, body) => {

@@ -25,7 +25,7 @@ import { useVocabulary } from '@/presentation/hooks/use-vocabulary';
 import { useDictionaryLookup } from '@/presentation/hooks/use-dictionary-lookup';
 import type { DictionarySense } from '@/domain/services/offline-dictionary';
 
-type NoteDraft = { note: string; color: HighlightColor };
+type NoteDraft = { note: string; color: HighlightColor; saveWordNote: boolean };
 
 export type AnnotationSheetProps = {
   location: ReaderLocation;
@@ -86,7 +86,6 @@ export function useAnnotationSheet({
     selection = { start, end, text: segment.text.slice(start, end) };
   }
   const [drafts, setDrafts] = useState<Map<string, NoteDraft>>(() => new Map());
-  const [saveWordNote, setSaveWordNote] = useState(true);
   const selectionKey = selection && `${selection.start}:${selection.end}`;
   const canLookupDictionary = !wholeSentence && selection !== null;
   const dictionary = useDictionaryLookup(
@@ -94,22 +93,25 @@ export function useAnnotationSheet({
     languageProfile.id,
     `${location.materialId}:${location.contentVersion}:${segment.id}:${selectionKey}`,
   );
-  const annotation =
-    original ??
-    (selection &&
-      sentenceAnnotations.find(
+  const matchingAnnotations = selection
+    ? sentenceAnnotations.filter(
         entry =>
-          entry.kind === 'note' &&
           entry.start === selection.start &&
           entry.end === selection.end &&
           entry.text === selection.text,
-      )) ??
-    undefined;
+      )
+    : [];
+  // Prefer a note if older data has both a note and a highlight at the same range.
+  const annotation =
+    original ??
+    matchingAnnotations.find(entry => entry.kind === 'note') ??
+    matchingAnnotations[0];
   const savedNote = annotation?.note ?? '';
   const savedColor = annotation?.color ?? defaultHighlightColor;
   const draft = selectionKey === null ? undefined : drafts.get(selectionKey);
   const note = draft?.note ?? savedNote;
   const color = draft?.color ?? savedColor;
+  const saveWordNote = draft?.saveWordNote ?? true;
   const dirty = drafts.size > 0;
   const [keywordMeaning, setKeywordMeaning] = useState<
     AiOutputs['explainVocabulary'] | null
@@ -149,11 +151,24 @@ export function useAnnotationSheet({
   }, [dirty, dismiss, registerClose]);
 
   // Drafts stay with their exact range when the user tries another occurrence.
-  function updateDraft(next: NoteDraft) {
+  function updateDraft(change: Partial<NoteDraft>) {
     if (selectionKey === null || pending.current) return;
+    setError(null);
     setDrafts(previous => {
+      const next = {
+        ...(previous.get(selectionKey) ?? {
+          note: savedNote,
+          color: savedColor,
+          saveWordNote: true,
+        }),
+        ...change,
+      };
       const updated = new Map(previous);
-      if (next.note === savedNote && next.color === savedColor) {
+      if (
+        next.note === savedNote &&
+        next.color === savedColor &&
+        next.saveWordNote
+      ) {
         updated.delete(selectionKey);
       } else {
         updated.set(selectionKey, next);
@@ -253,6 +268,14 @@ export function useAnnotationSheet({
     if (!selection || pending.current) {
       return;
     }
+    if (action === 'note' && !note.trim()) {
+      setError({ code: 'noteRequired' });
+      return;
+    }
+    if (action === 'highlight' && (annotation?.kind === 'note' || note.trim()))
+      return;
+    if (action === 'delete' && !annotation) return;
+
     pending.current = true;
     setSaving(true);
     setError(null);
@@ -316,7 +339,7 @@ export function useAnnotationSheet({
     words,
     annotation,
     note,
-    setNote: (value: string) => updateDraft({ note: value, color }),
+    setNote: (value: string) => updateDraft({ note: value }),
     dictionary,
     canLookupDictionary,
     applyDictionarySense(sense: DictionarySense) {
@@ -329,16 +352,15 @@ export function useAnnotationSheet({
       if (!alreadyIncluded) {
         updateDraft({
           note: note.trim() ? `${note}\n${sense.meaning}` : sense.meaning,
-          color,
         });
       }
       dictionary.clear();
     },
     canSaveWordNote,
     saveWordNote,
-    setSaveWordNote,
+    toggleSaveWordNote: () => updateDraft({ saveWordNote: !saveWordNote }),
     color,
-    setColor: (value: HighlightColor) => updateDraft({ note, color: value }),
+    setColor: (value: HighlightColor) => updateDraft({ color: value }),
     wholeSentence,
     toggleWholeSentence,
     hasSelectionGap,

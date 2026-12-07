@@ -14,6 +14,10 @@ Gemini là provider của T05. Chủ dự án duyệt dùng key cá nhân, do ng
 - Mặc định dùng `gemini-3.5-flash-lite` cho giải nghĩa từ, dịch và đánh giá bản dịch. Giao diện màn hình học tích hợp ở các task tương ứng. App giữ thao tác đồng ý gửi dữ liệu trước các yêu cầu mạng từ nội dung học. [Model Gemini](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite) · [Hợp đồng generateContent](https://ai.google.dev/api/generate-content).
 - Dùng key theo điều khoản Gemini áp dụng cho mục đích, độ tuổi và khu vực. Google tính hạn mức theo dự án. Key có thể bị trích xuất nếu thiết bị đang chạy bị kiểm soát. [Điều khoản sử dụng](https://ai.google.dev/gemini-api/terms) · [Bảo mật key](https://ai.google.dev/gemini-api/docs/api-key#security).
 
+## Tạm ẩn Gemini theo bản build (07/12/2026)
+
+Theo yêu cầu chủ dự án, `hideGemini` mặc định là `true`. Cài đặt Gemini, báo cáo học tập, điều khiển gửi dữ liệu để dịch, gợi ý, tạo âm thanh và chấm bài không xuất hiện. Không dùng cache giọng Gemini làm nguồn dự phòng. Adapter chặn request trước khi gọi module native, kể cả xác minh khóa và gọi từ cấu hình cũ. Khóa và dữ liệu đã lưu được giữ lại. Ghi âm, lưu bài, dịch thủ công, từ điển, audio ngoại tuyến và nội dung học trên thiết bị tiếp tục dùng được. Khi kiểm thử nhánh Gemini, dùng cấu hình test bật tính năng và provider giả.
+
 ## Hợp đồng tác vụ (request/response logic)
 
 | Tác vụ            | Đầu vào                                                   | Đầu ra cần validate                                                                |

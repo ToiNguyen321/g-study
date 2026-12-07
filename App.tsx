@@ -1,3 +1,7 @@
+import { AppBuildInfoContext } from '@/app/app-build-info';
+import type { AppBuildInfo } from '@/app/app-build-info';
+import { studyActivity } from '@/di/study-activity';
+import { useStudyTrackingLifecycle } from '@/presentation/features/analytics/use-study-tracking';
 import { useNavigationContainerRef } from '@react-navigation/native';
 import { applyThemeMode } from '@/styles/unistyles';
 
@@ -35,6 +39,7 @@ function ThemedStatusBar() {
 }
 
 function ThemedNavigation() {
+  useStudyTrackingLifecycle();
   const { rt } = useUnistyles();
   const { settings } = useLocalWorkspace();
   const navigationRef = useNavigationContainerRef();
@@ -99,7 +104,7 @@ function ReadyApp() {
   return (
     <ThemePreferenceProvider preference={preference}>
       <ThemedStatusBar />
-      <OverlayProvider>
+      <OverlayProvider onBlockingChange={studyActivity.block}>
         {languageProfile.targetLanguage !== 'en' ||
         languageProfile.explanationLanguage !== 'vi' ? (
           <UnsupportedProfileScreen />
@@ -113,7 +118,7 @@ function ReadyApp() {
   );
 }
 
-function App() {
+function App({ buildInfo }: { buildInfo?: AppBuildInfo }) {
   return (
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <LocalWorkspaceProvider
@@ -123,7 +128,9 @@ function App() {
           <StartupAppearance>{content}</StartupAppearance>
         )}
       >
-        <ReadyApp />
+        <AppBuildInfoContext.Provider value={buildInfo}>
+          <ReadyApp />
+        </AppBuildInfoContext.Provider>
       </LocalWorkspaceProvider>
     </SafeAreaProvider>
   );

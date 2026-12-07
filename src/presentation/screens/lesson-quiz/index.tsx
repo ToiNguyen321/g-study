@@ -30,6 +30,7 @@ export function LessonQuizScreen({
         }
       />
       <ScreenWrapper
+        key={m.score === null ? 'attempt' : 'result'}
         scroll
         safeAreaEdges={['left', 'right', 'bottom']}
         testID="learning.quiz"
@@ -67,13 +68,18 @@ export function LessonQuizScreen({
               />
             </Block>
           )}
-          {m.score !== null && (
+          {m.lesson && m.score !== null && (
             <Block gap="sm">
-              <Text t18n="learning.quizResult" variant="sectionTitle" />
+              <Text
+                t18n="learning.quizResult"
+                variant="sectionTitle"
+                accessibilityRole="header"
+              />
               <Text
                 variant="display"
+                accessibilityLiveRegion="polite"
                 testID="learning.quiz.score"
-              >{`${m.score}/3`}</Text>
+              >{`${m.score}/${m.lesson.quiz.length}`}</Text>
             </Block>
           )}
           {m.error && (

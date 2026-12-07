@@ -758,10 +758,10 @@ export function useReaderViewModel(materialId: string, source?: ReaderSource) {
     setHeaderHeight: (height: number) => {
       headerHeight.current = height;
     },
+    getHeaderHeight: () => headerHeight.current,
     editVocabularyNote,
     setReadingPreference,
     editMaterial,
     readerMarks,
-    refreshVocabulary: () => setVocabularyRevision(value => value + 1),
   };
 }

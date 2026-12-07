@@ -7,6 +7,7 @@ import { createSqliteMaterialRepository } from '@/data/repositories/material/sql
 import type { MaterialScope } from '@/domain/entities/material/material';
 import type {
   Answers,
+  CatalogWordSaveSummary,
   LessonDefinition,
   LessonProgress,
 } from '@/domain/learning/content';
@@ -15,6 +16,7 @@ import { validateCatalog } from '@/domain/learning/validator';
 import { englishLanguageProcessor } from '@/domain/services/english-language-processor';
 import { createLibrary } from '@/domain/use-cases/material/library';
 import { assertLearningScope } from './placement';
+import { catalogWordSource, saveCatalogReaderWords } from './reader-words';
 
 function decodeLesson(value: unknown): LessonDefinition {
   if (typeof value !== 'string') throw new Error('invalidSnapshot');
@@ -136,43 +138,45 @@ export function createLessonRepository(
       return materialId;
     },
     async wordSource(materialId: string, wordIndex: number) {
-      const lesson = await linked(db, materialId);
-      const word = lesson.words[wordIndex];
-      if (!word) throw new Error('notFound');
-      const translation = lesson.translations.find(
-        t => t.id === word.sourceSegmentId,
+      return catalogWordSource(
+        db,
+        scope,
+        materialId,
+        await linked(db, materialId),
+        wordIndex,
       );
-      if (!translation) throw new Error('notFound');
-      const offset = translation.source
-        .toLocaleLowerCase('en')
-        .indexOf(word.term.toLocaleLowerCase('en'));
-      if (offset < 0) throw new Error('notFound');
-      const start = translation.start + offset;
-      const end = start + word.term.length;
-      const { rows } = await db.execute(
-        'SELECT id,text,start_offset FROM segments WHERE owner_id=? AND material_id=? AND content_version=1 AND deleted_at IS NULL AND start_offset<=? AND end_offset>=?',
-        [scope.ownerId, materialId, start, end],
-      );
-      const row = rows[0];
-      if (
-        !row ||
-        typeof row.id !== 'string' ||
-        typeof row.text !== 'string' ||
-        typeof row.start_offset !== 'number'
-      )
-        throw new Error('notFound');
-      return {
-        source: {
-          materialId,
-          contentVersion: 1,
-          segmentId: row.id,
-          start: start - row.start_offset,
-          end: end - row.start_offset,
-          text: lesson.sourceText.slice(start, end),
-        },
-        context: row.text,
-        suggestion: word,
+    },
+    async saveWords(materialId: string, indexes: readonly number[]) {
+      const summary: CatalogWordSaveSummary = {
+        added: 0,
+        alreadySaved: 0,
+        archived: 0,
       };
+      await db.transaction(async tx => {
+        await assertLearningScope(tx, scope);
+        const lesson = await linked(tx, materialId);
+        if (
+          !indexes.length ||
+          indexes.length > lesson.words.length ||
+          indexes.some(
+            index =>
+              !Number.isInteger(index) ||
+              index < 0 ||
+              index >= lesson.words.length,
+          )
+        ) {
+          throw new Error('invalidSelection');
+        }
+        await saveCatalogReaderWords(
+          tx,
+          scope,
+          lesson,
+          new Set(indexes),
+          now,
+          summary,
+        );
+      });
+      return summary;
     },
     snapshot: (materialId: string) => linked(db, materialId),
     async forReader(materialId: string): Promise<LessonDefinition | null> {

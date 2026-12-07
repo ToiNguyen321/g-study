@@ -140,6 +140,8 @@ async function setup(
   };
 }
 
+jest.mock('@/app/feature-flags', () => ({ isGeminiAvailable: () => true }));
+
 test('nộp bài nguyên tử, nộp lặp cùng ID; ghi lại giữ bản cũ và lịch sử sau mở DB, sửa nguồn', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'gstudy-speaking-'));
   const path = join(dir, 'app.sqlite');

@@ -24,6 +24,9 @@ export function useCatalog() {
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [revision, refresh] = useState(0);
+  // A retry invalidates reads from the previous render before focus-effect cleanup runs.
+  const latestRevision = useRef(revision);
+  latestRevision.current = revision;
   const retry = useCallback(() => refresh(v => v + 1), []);
   useFocusEffect(
     useCallback(() => {
@@ -38,7 +41,7 @@ export function useCatalog() {
         localApp.catalogDeckCopies(scope),
       ])
         .then(([c, p, preference, copies]) => {
-          if (active) {
+          if (active && revision === latestRevision.current) {
             setCatalog(c);
             setDeckCopies(copies);
             setProgress(p);
@@ -49,10 +52,10 @@ export function useCatalog() {
           }
         })
         .catch(() => {
-          if (active) setError(true);
+          if (active && revision === latestRevision.current) setError(true);
         })
         .finally(() => {
-          if (active) setLoading(false);
+          if (active && revision === latestRevision.current) setLoading(false);
         });
       return () => {
         active = false;

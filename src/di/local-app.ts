@@ -1,3 +1,4 @@
+import { createSqliteAnalyticsRepository } from '@/data/repositories/analytics/sqlite-analytics-repository';
 import { createEntitlementService } from '@/domain/use-cases/access/access';
 import { createSqliteIdentityRepository } from '@/data/repositories/identity/sqlite-identity-repository';
 import type { LocalIdentityEvidence } from '@/domain/entities/access/local-identity';
@@ -26,6 +27,7 @@ import { createSpeaking } from '@/domain/use-cases/speaking/speaking';
 import type { ReadSpeakingAudio } from '@/domain/entities/speaking/speaking';
 import type { ResultState } from '@/core/result-state';
 import type { SqliteDatabase } from '@/data/datasources/local/sqlite/database';
+import { pruneEndedStudyQueue } from '@/data/datasources/local/sqlite/maintenance/review-study-queue';
 import { migrateLocalDatabase } from '@/data/datasources/local/sqlite/migrate';
 import { createSqliteRecording } from '@/data/repositories/recording/sqlite-recording';
 import type { RecordingDevice } from '@/domain/services/recording-ports';
@@ -87,6 +89,7 @@ export function createLocalApp(
   let dictionaryManager:
     | Promise<ReturnType<typeof createDictionaryManager>>
     | undefined;
+  let prunedStudyQueue = false;
   let recoveredAssessments = false;
   let recoveredTts = false;
   let widgetGenerationId = '00000000-0000-4000-8000-000000000001';
@@ -147,6 +150,11 @@ export function createLocalApp(
     try {
       database ??= await openDatabase();
       await migrateLocalDatabase(database);
+      if (!prunedStudyQueue) {
+        // Apply the same retention rule to completed runs written by earlier releases.
+        await pruneEndedStudyQueue(database);
+        prunedStudyQueue = true;
+      }
       if (!recoveredAssessments) {
         // A killed process cannot prove uninterrupted foreground presence. Never resume it for scoring.
         await database.execute(
@@ -476,6 +484,11 @@ export function createLocalApp(
       return createMistakes(
         createSqliteMistakeRepository(database, scope, now),
       );
+    },
+    analytics(scope: MaterialScope) {
+      if (!database)
+        throw new Error('The local database has not been initialized.');
+      return createSqliteAnalyticsRepository(database, scope, now);
     },
     dashboard(
       scope: MaterialScope,

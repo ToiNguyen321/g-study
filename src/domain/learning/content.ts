@@ -31,6 +31,11 @@ export type LessonWord = ImportItem & {
   sourceSegmentId?: string;
   phoneticLocale?: string;
 };
+export type CatalogWordSaveSummary = {
+  added: number;
+  alreadySaved: number;
+  archived: number;
+};
 export type LessonDefinition = {
   id: string;
   version: string;

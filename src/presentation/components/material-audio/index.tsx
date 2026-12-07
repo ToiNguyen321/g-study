@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { isGeminiAvailable } from '@/app/feature-flags';
 import { formatPlaybackSpeed } from '@/domain/entities/audio/sample-audio';
 import type { OfflineConfig } from '@/domain/entities/audio/offline-tts';
 import { translate } from '@/locales/i18n';
@@ -21,20 +22,10 @@ import { PlaybackTimeline } from './playback-timeline';
 import { SentencePicker } from './sentence-picker';
 import { styles } from './styles';
 
-/** Displays the current sentence or Gemini section and exposes exact sentence entry points. */
-export function MaterialAudio({
-  document,
-  onClose,
-  offlineConfig,
-  selectedSegmentId,
-  onPlaybackSegment,
-  onPrepareOffline,
-  embedded = false,
-  headerActions,
-  cacheOnly = false,
-}: {
+type MaterialAudioProps = {
   document: MaterialAudioDocument;
   onClose?: () => void;
+  onPlaybackChange?: (playing: boolean) => void;
   offlineConfig?: OfflineConfig;
   selectedSegmentId?: string | null;
   onPlaybackSegment?: (segmentId: string) => void;
@@ -43,8 +34,31 @@ export function MaterialAudio({
   headerActions?: ReactNode;
   /** Saved-provider fallback may play cache but cannot authorize Gemini synthesis. */
   cacheOnly?: boolean;
-}) {
+};
+
+/** Keeps the online player unmounted when only on-device speech is available. */
+export function MaterialAudio(props: MaterialAudioProps) {
+  if (!props.offlineConfig && !isGeminiAvailable()) return null;
+  return <MaterialAudioPanel {...props} />;
+}
+
+function MaterialAudioPanel({
+  document,
+  onClose,
+  onPlaybackChange,
+  offlineConfig,
+  selectedSegmentId,
+  onPlaybackSegment,
+  onPrepareOffline,
+  embedded = false,
+  headerActions,
+  cacheOnly = false,
+}: MaterialAudioProps) {
   const model = useMaterialAudio(document, offlineConfig);
+  useEffect(() => {
+    onPlaybackChange?.(model.confirmedPlaying);
+  }, [model.confirmedPlaying, model.timeline?.elapsedMs, onPlaybackChange]);
+  useEffect(() => () => onPlaybackChange?.(false), [onPlaybackChange]);
   const { showPopup } = useOverlays();
   const lastReported = useRef<string | null>(null);
   const { progress, busy, complete, error, timeline, startSegmentId } = model;
@@ -409,7 +423,7 @@ export function MaterialAudio({
                 </Text>
                 <Button
                   t18n="reader.audio.material.clearStart"
-                  variant="ghost"
+                  variant="outline"
                   onPress={model.clearStart}
                 />
               </View>
@@ -473,7 +487,7 @@ export function MaterialAudio({
                 {model.trialAvailable && (
                   <Button
                     t18n="reader.audio.material.trial"
-                    variant="ghost"
+                    variant="outline"
                     onPress={model.runTrial}
                     testID="reader.audio.material.trial"
                   />

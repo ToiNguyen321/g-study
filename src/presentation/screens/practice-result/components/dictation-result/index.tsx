@@ -131,7 +131,7 @@ export function DictationResultContent({ attemptId }: { attemptId: string }) {
                 })}
                 <Button
                   t18n="mistakes.open"
-                  variant="ghost"
+                  variant="outline"
                   onPress={() => navigation.navigate('Mistakes')}
                   testID="practice.mistakes.open"
                 />

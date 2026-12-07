@@ -108,7 +108,7 @@ Delta được chủ dự án yêu cầu 03/12/2026: ghi chú nghĩa một từ 
 - Bỏ annotation tô màu không mặc nhiên xóa Vocabulary hoặc VocabularyOccurrence đã lưu độc lập. Chỉ thao tác rõ ràng “Bỏ từ khỏi bài này” mới được gỡ occurrence theo quy ước soft delete của repository; nếu chưa có thao tác đó thì giữ nguyên hành vi cũ. Không xóa lịch chung. Archive Vocabulary tạm ngưng card; restore giữ nguyên lịch.
 - Archive/xóa mềm Material không xóa lịch ôn toàn cục hoặc ngữ cảnh lịch sử; Reader đang hoạt động chỉ lấy occurrence đúng `materialId` + `contentVersion` hiện hành. Không tự remap offset hoặc đưa occurrence cũ vào Reader mới. Lịch sử vẫn xem được theo F01/F03/F07.
 - Chỉnh IPA, ví dụ hoặc typo không tự reset lịch. Nếu đổi nghĩa thực sự, tạo sense mới hoặc dùng thao tác reset có xác nhận; giữ log cũ, không âm thầm trộn lịch giữa nghĩa khác.
-- Với phiên đang mở, source membership và content revision được kiểm tra khi resume và trước commit; card/link không còn hợp lệ được loại khỏi lượt còn lại, hiện lý do, không tạo review log giả.
+- Với phiên đang mở, source membership và content revision được kiểm tra khi làm mới trong lượt đang học và trước commit; card/link không còn hợp lệ được loại khỏi lượt còn lại, hiện lý do, không tạo review log giả.
 
 ### BR-T15-003 — Deck nguồn tự động
 
@@ -155,11 +155,11 @@ Flashcards dashboard --> Daily review / By Reader / Custom deck --> Study setup
 
 **Scheduled vs Practice:** scheduled chỉ chọn thẻ đã đến hạn hoặc chưa từng học. Không đưa thẻ chưa đến hạn vào SRS chỉ vì người dùng chọn All. Trong scheduled, UI dùng filter “Due & new”, “Due”, “New”, “Difficult due” (khó và đến hạn), không có “All saved words” theo nghĩa ôn sớm. Muốn học toàn bộ Reader gồm thẻ chưa đến hạn, chuyển Free Practice. Free Practice cho phép mọi filter và mọi thẻ hợp lệ, không ghi đè dueAt, scheduler state hay số lượt review SRS.
 
-### 4.2 Luồng vào nhanh và resume
+### 4.2 Bắt đầu, học và thoát
 
 - Reader S04: một CTA Study this reader mở sheet với source cố định, mặc định All saved words / Free Practice / EN→VI / Quick. Không yêu cầu tự tạo deck, đổi mode hoặc nhập cài đặt mỗi lần; một lần nhấn Start để bắt đầu.
 - Daily Review: mở cấu hình rút gọn hoặc bắt đầu theo mặc định đã lưu, không ép chọn Reader; hiện rõ “Tất cả từ đến hạn”.
-- Nếu có phiên đang dở, hiện Continue session với source, tiến độ và mode. Chỉ một session active/paused có thể ghi rating tại một thời điểm trong MVP. Người dùng có thể Resume hoặc End session rồi Start new (xác nhận nếu còn thẻ). Kết thúc giữ các lượt đã commit, không đánh dấu thẻ chưa học.
+- Mỗi lần bấm Bắt đầu học tạo lượt học theo nguồn, tùy chọn và lịch hiện tại. Back kết thúc lượt đang học và giữ đánh giá đã lưu. Thẻ chưa chấm giữ nguyên trạng thái.
 - Trước khi rời Reader lưu anchor/scroll position bằng cơ chế hiện có; khi học xong hoặc back trả về đúng route và anchor đó. Không reset Reader progress.
 
 ## 5. UI/UX chung và design system
@@ -218,7 +218,6 @@ Entry từ tab Vocabulary (Từ vựng), nút ôn trên Home/Hôm nay và tab Pr
 │ │ 8/36 thẻ đã xử lý hôm nay    │ │
 │ │ [ Bắt đầu ôn tập ]           │ │
 │ └──────────────────────────────┘ │
-│ [ Tiếp tục phiên đang dở ]       │  chỉ khi có
 │ [Theo Reader] [Deck] [Tất cả]   │
 │ [ Tìm tên bài...             ]  │
 │ Daily Habits                    │
@@ -233,7 +232,7 @@ Entry từ tab Vocabulary (Từ vựng), nút ôn trên Home/Hôm nay và tab Pr
 
 - Daily Review đếm card của các card type bật cho daily, dedupe ID. Due không gồm new, suspended, thiếu dữ liệu; New đếm riêng; label “thẻ” khác “từ”. Nếu một từ có 2 card type, 24 từ có thể có 48 card.
 - Reader rows đếm số Vocabulary ID duy nhất đã đánh dấu; số nghĩa và số thẻ hiển thị riêng khi khác; due/new counts theo direction được hiển thị (mặc định EN→VI, label phụ nêu rõ). Search chỉ lọc danh sách Reader/Deck, không thay đổi Daily Review.
-- “Học ngay” mở S09 với đúng sourceId. “Xem từ” mở S04. Continue mở đúng session. Progress có thể truy cập từ đây.
+- “Học ngay” mở S09 với đúng sourceId. “Xem từ” mở S04. Progress có thể truy cập từ đây.
 - Empty chưa lưu từ: icon + “Đánh dấu từ khi đọc để bắt đầu học”, CTA mở Reader/Vocabulary hiện có. Không có due: “Đã ôn hết thẻ đến hạn”, CTA học thẻ mới nếu có hoặc học tự do. Không giả số 0 nếu DB chưa load.
 - Loading skeleton; lỗi DB: message + Retry; offline bình thường, không có banner mất mạng khi không cần mạng. Pull-to-refresh chỉ đọc lại local nếu pattern hiện tại có.
 
@@ -355,7 +354,7 @@ Cấu trúc: header cố định, tiến độ, card stack chiếm phần linh h
 
 | Component | Hành vi |
 |---|---|
-| StudyHeader | Back/close, source title (truncate có a11y label), mode badge, menu: tạm dừng/kết thúc/cài đặt. Không đổi source giữa phiên. |
+| StudyHeader | Back kết thúc lượt học. Tiêu đề nguồn giữ nhãn a11y đầy đủ khi rút gọn. Không đổi source trong lượt học. |
 | StudyProgress | Hiện số thẻ duy nhất đã xử lý / số thẻ đã nhận vào phiên, số lượt ôn còn sẵn sàng; nếu SRS có lượt chờ, hiện riêng. Không đánh đồng số lượt với số từ. |
 | FlashcardStack | Thẻ chính, tối đa 2 lớp nền decorative; nếu thẻ cuối không vẽ stack giả. Không render cả deck. |
 | FlashcardFront / Back | Hiển thị đúng card type, phần thiếu bỏ qua; tap vùng card lật. Controls bên trong không bubble event lật. Text dài wrap/scroll. |
@@ -452,9 +451,9 @@ Ngữ cảnh        Chưa có câu       >
 Nguồn: Daily Habits, Travel English
 ```
 
-- “Học từ này” mở session practice một sense (chọn type) hoặc scheduled nếu eligible. “Tạm ngưng ôn” theo card type có xác nhận nếu ảnh hưởng Daily; resume giữ state trước đó. Không gọi reset chỉ vì mở detail.
+- “Học từ này” mở session practice một sense (chọn type) hoặc scheduled nếu eligible. “Tạm ngưng ôn” theo card type có xác nhận nếu ảnh hưởng Daily; bật lại ôn giữ lịch trước đó. Không gọi reset chỉ vì mở detail.
 - Nếu user cần reset lịch (optional P1), xác nhận rõ loại card và hậu quả, lưu event riêng; không xóa log lịch sử vô điều kiện. P0 không cần reset UI nếu chưa có yêu cầu.
-- Link nguồn về Reader đúng occurrence; trong active study nếu mở context, pause session hoặc dùng sheet, không làm lộ answer trước khi user chủ động mở; quay lại giữ thẻ đang học.
+- Link nguồn về Reader đúng occurrence; trong lượt đang học mở context bằng sheet nếu có, giữ thẻ hiện tại và đáp án ẩn cho đến khi người dùng chủ động mở.
 
 ### T15-S06 — Session Result
 
@@ -477,7 +476,7 @@ Nguồn: Daily Habits, Travel English
 - Scheduled: hiện số thẻ đã review, tổng lượt đánh giá, số đến hạn tiếp theo/thẻ đang chờ theo lịch thực; không hiển thị lịch minh họa như dữ liệu thật. Practice: ghi rõ lịch ôn không đổi. Nếu kết thúc sớm, title “Đã kết thúc phiên học”, hiện số thẻ chưa xử lý; không confetti như hoàn thành hết.
 - Phân biệt unique cards reviewed và attempts. Rating chart dựa số log hợp lệ đã commit, không tính undone/skip. Nếu một thẻ Again rồi Good, có 2 lượt nhưng chỉ 1 unique card.
 - “Học lại từ quên” mở phiên Free Practice mới với tập thẻ có rating cuối cùng Again trong phiên vừa kết thúc (dedupe, source giữ nguyên), không tự ghi FSRS. SRS learning đến hạn vẫn được ôn theo scheduler, không thay thế bằng practice log.
-- Nếu queue hết thẻ sẵn sàng nhưng còn learning chờ, hiện “Đã xong các thẻ sẵn sàng”, giờ đến hạn sớm nhất, CTA Finish hoặc Resume khi due. Không bắt đợi trước màn hình; không tự tính review sớm.
+- Nếu queue hết thẻ sẵn sàng nhưng còn learning chờ, hiện “Đã xong các thẻ sẵn sàng”, giờ đến hạn sớm nhất, CTA xem kết quả. Nếu còn ở màn học khi thẻ đến hạn, thẻ hiện lại theo lịch. Không bắt đợi trước màn hình; không tự tính review sớm.
 - Reader entry: CTA chính quay về đúng bài và anchor; Dashboard entry: về Flashcards. Celebration chỉ một lần cho session hoàn thành thực sự, không replay mỗi lần mở kết quả.
 
 ### T15-S07 — Learning Progress (P1 mở rộng)
@@ -534,13 +533,13 @@ Scheduler phải hỗ trợ preview bốn kết quả, commit một rating, seri
 2. Lọc ngôn ngữ, sense, direction, trạng thái không suspend/archive, dữ liệu answer hợp lệ, media/context capability theo card type.
 3. Dedupe theo card ID. Nếu daily cho nhiều type, sibling cards của cùng sense có thể cùng được chọn nhưng nên xen kẽ để không hỏi ngay hai chiều của một từ; không bỏ hẳn sibling đang đến hạn. Reader study chọn một type mặc định để count dễ hiểu.
 4. Scheduled: chỉ lấy Learning/Relearning/Review có dueAt <= now, New nếu còn budget. Ưu tiên Learning/Relearning đến hạn, rồi Review quá hạn (dueAt tăng dần), rồi New (createdAt tăng dần). Stable tie-break ID. “Difficult due” lọc theo BR trước đó. Không đưa thẻ ngoài Reader vào lấp đủ limit.
-5. Practice: lấy toàn bộ card hợp lệ theo filter; default theo thứ tự occurrence đầu tiên trong Reader. Có shuffle seeded/persisted; không reshuffle khi resume. Nếu chọn limit, áp sau lọc/order; scheduled shuffle nếu bật chỉ trong cùng nhóm ưu tiên, không trộn thẻ future due.
+5. Practice: lấy toàn bộ card hợp lệ theo filter; default theo thứ tự occurrence đầu tiên trong Reader. Shuffle giữ thứ tự trong lượt đang học. Nếu chọn limit, áp sau lọc/order; scheduled shuffle nếu bật chỉ trong cùng nhóm ưu tiên, không trộn thẻ future due.
 6. Daily budget: dùng `LanguageProfile.dailyReviewGoal` (mặc định 20, 1–100), tính unique card đã có scheduled rating hợp lệ trong ngày local toàn app, kể cả log T11 cũ; không tính practice hoặc sự kiện đã Undo. Card đã tiêu budget hôm nay có thể học lại khi thực sự đến hạn mà không tiêu lần nữa. Card Learning/Relearning đến hạn được ưu tiên trong phần budget còn lại, không tự vượt mục tiêu cho card chưa tính. Due tổng gồm New đến hạn; UI tách nhóm “Chưa học” và “Đến hạn ôn” để không đếm đôi. Eligible count sau cap ghi riêng. Đây là cách áp mục tiêu ngày ở T15; không thêm setting 10/50.
 7. Persist session config, candidate card IDs và queue order; các thẻ mới được bookmark sau khi bắt đầu không tự chen vào phiên. Nếu count thay đổi trước Start, cập nhật theo DB thật; nếu khác nhiều thì thông báo nhẹ. Queue không rỗng mới mở study.
 
 ### BR-T15-007 — Requeue và kết thúc phiên
 
-**Scheduled:** sau commit, nếu scheduler trả thẻ Learning/Relearning có dueAt trong tương lai, giữ item waitingUntil. Không nhét ngay thẻ Again lên đầu queue trước thời hạn. Khi dueAt <= now, đưa lại vào queue ưu tiên. Không học trước lịch (learn-ahead mặc định 0). Review đã lên lịch ngày khác rời phiên. Nếu queue hiện không có item ready nhưng còn waiting, có thể Finish (lịch vẫn lưu toàn cục) hoặc Pause và Resume khi đến hạn. Không tạo timer background bắt buộc, kiểm tra lại khi focus/resume, cập nhật trong foreground. Cùng một card có thể có nhiều attempt hợp lệ; không tính thành nhiều unique card. Nếu scheduler trả kết quả due ngắn bất thường, không lặp vô hạn do bug; validate state và expose lỗi.
+**Scheduled:** sau commit, nếu scheduler trả thẻ Learning/Relearning có dueAt trong tương lai, giữ item waitingUntil. Không nhét ngay thẻ Again lên đầu queue trước thời hạn. Khi dueAt <= now, đưa lại vào queue ưu tiên. Không học trước lịch (learn-ahead mặc định 0). Review đã lên lịch ngày khác rời phiên. Nếu queue hiện không có item ready nhưng còn waiting, có thể Finish (lịch vẫn lưu toàn cục) hoặc chờ nếu muốn tiếp tục ngay trên màn học. Không tạo timer background bắt buộc, kiểm tra lại khi màn học về foreground, cập nhật trong foreground. Cùng một card có thể có nhiều attempt hợp lệ; không tính thành nhiều unique card. Nếu scheduler trả kết quả due ngắn bất thường, không lặp vô hạn do bug; validate state và expose lỗi.
 
 **Practice:** một lượt cho mỗi card duy nhất trong phiên; Again lưu kết quả quên nhưng không tự lặp vô hạn, không dùng FSRS. Kết thúc có CTA học lại nhóm quên (rating cuối cùng Again). Có thể học bao nhiêu lần tùy nhu cầu bằng phiên mới. Không tiêu daily budget và không thay đổi next due.
 
@@ -567,29 +566,29 @@ User presses explicit rating (cardId + attemptId)
 
 - `attemptId` stable unique cho một lần xuất hiện, khác cardId. Unique constraint `sessionId + attemptId` trên log giúp retry/double tap không ghi hai lần. Request cũ sau khi card chuyển không thể ghi rating mới. Preview không mutate state/log. Dùng một timestamp/config snapshot cho preview; tại commit nếu clock/state thay đổi, tính theo thời điểm thật và cùng config, không giả due preview cũ.
 - Rating chỉ ghi một lần sau khi người dùng chủ động chọn. Trong COMMITTING/TRANSITIONING disable bốn nút và Undo; giữ layout (không làm nút nhảy), busy feedback nếu lưu lâu. Không lock chỉ dựa timeout animation.
-- Nếu DB transaction fail: giữ card, mặt trước/sau, input, hint, progress và queue cũ; báo “Chưa lưu được đánh giá. Thử lại”, unlock. Không chạy animation thành công, không tự bỏ card. Nếu commit thành công nhưng app bị kill trước animation, resume lấy cursor/log đã commit, không ghi lần hai.
+- Nếu DB transaction fail: giữ card, mặt trước/sau, input, hint, progress và queue cũ; báo “Chưa lưu được đánh giá. Thử lại”, unlock. Không chạy animation thành công, không tự bỏ card. Nếu commit thành công nhưng app bị kill trước animation, lượt học mới tính lại danh sách từ lịch đã commit, không ghi lần hai.
 - Animation callback canceled, app background hoặc Reduce Motion bật giữa transition không được làm mất lượt đã lưu. Render state committed, reset transforms, unlock khi màn hình ổn định. Không cần animation để domain hoàn thành.
 
 ### BR-T15-009 — Undo
 
-- Cho phép hoàn tác đúng lượt đánh giá hợp lệ mới nhất trong phiên (kể cả đang xem thẻ tiếp theo). MVP chỉ Undo trong phiên còn active/paused/waiting, trước khi kết thúc; màn kết quả không có Undo. Thẻ cuối cùng hiển thị trạng thái đã đánh giá cùng nút Undo và CTA Xem kết quả để người dùng có cơ hội sửa trước khi chốt.
+- Cho phép hoàn tác đúng lượt đánh giá hợp lệ mới nhất trong phiên (kể cả đang xem thẻ tiếp theo). MVP chỉ Undo trong phiên còn active hoặc đang chờ thẻ đến hạn, trước khi kết thúc; màn kết quả không có Undo. Thẻ cuối cùng hiển thị trạng thái đã đánh giá cùng nút Undo và CTA Xem kết quả để người dùng có cơ hội sửa trước khi chốt.
 - Scheduled undo khôi phục snapshot nghiệp vụ trước review (dueAt, memory state, learning step, reps, lapses; revision vẫn tăng đơn điệu, không quay ngược), ghi sự kiện Undo bất biến tham chiếu log gốc (không update/xóa ReviewLog), khôi phục queue/attempt cursor và daily budget; Practice undo chỉ hoàn tác practice event, không đụng scheduler.
 - Validate log là newest eligible event và card state revision khớp; không ghi đè review mới từ phiên khác. Nếu conflict, thông báo không thể undo, giữ dữ liệu. Transaction nguyên tử. Không dùng rating ngược để giả undo.
 - Khôi phục thẻ trước với front, input rỗng, không autoplay bất ngờ; giữ source context và lượt chưa học. Nếu lượt trước đã reveal, có thể khôi phục `hasRevealed` để Verified không bắt user nhớ lại trạng thái, nhưng front mặc định. Sau undo, lần rate tiếp theo dùng queue item ID và actionId mới; không tái dùng key đã undone.
 - Progress/statistics loại log undone; không tăng số lượt khi lật hoặc undo. Undo animation chỉ sau DB success.
 
-### BR-T15-010 — Pause, Resume, interruption và back
+### BR-T15-010 — Kết thúc, gián đoạn và quay lại
 
 | Tình huống | Hành vi |
 |---|---|
-| Back / Close khi đang học | Sheet: Tiếp tục học / Tạm dừng và thoát / Kết thúc phiên. Không mất lượt đã commit. |
-| Background / app kill | Persist session snapshot sau từng action; resume nhận last committed cursor. Không tự tạo log cho card chưa rate. |
-| App mở lại | Continue session ở dashboard hoặc entry Reader tương ứng; kiểm tra source và DB revision. |
-| Card bị sửa/gỡ trong lúc pause | Revalidate, skip/refresh card chưa đánh giá, không tự rating. Context cũ không còn thì dùng context hợp lệ hoặc loại Cloze. |
+| Back / Close khi đang học | Kết thúc lượt và quay về màn trước. Giữ các lượt đã commit. |
+| Background / app kill | Dừng đo hoạt động khi app ở nền. Nếu tiến trình đã dừng, lần bấm Bắt đầu tiếp theo tính lại danh sách theo lịch hiện tại. Thẻ chưa chấm không có log. |
+| App mở lại | Hiện cấu hình lượt học mới. Khi bắt đầu, chốt lượt còn mở từ tiến trình trước hoặc bản cũ mà không tải lại hàng đợi của lượt đó. |
+| Card bị sửa/gỡ | Kiểm tra lại nguồn và phiên bản trước khi ghi đánh giá và khi làm mới thẻ đang học. Bỏ qua thẻ mất liên kết hoặc không còn hợp lệ. |
 | Đổi giờ / timezone | Timestamps UTC ISO; giữ quy tắc ngày lịch local hiện hành của T12 (truy vấn khoảng UTC tương ứng với ngày local hiện tại, không dùng dayKey cố định để thay đổi kết quả cũ). Nếu clock lùi trước last review, chặn scheduled rating và hướng dẫn kiểm tra giờ; practice vẫn hoạt động. |
 | Audio/TTS đang chạy | Stop player khi rời study; callback muộn không auto-play. Không mất cache hợp lệ T14. |
 
-Một session `active` duy nhất; lưu config và queue, số card đã xử lý từ logs, waiting items. Nếu đang commit không thể End làm race; chờ transaction hoàn tất rồi dùng committed state. Nếu DB khôi phục lỗi thì cho Retry, không xoá lịch. Session paused không tiếp tục ngầm trong background.
+Mỗi hồ sơ có tối đa một lượt mở. Hàng đợi phục vụ lượt đang học và hoàn tác. Không đọc hàng đợi khi mở cấu hình hoặc thoát bình thường. Khi đang ghi đánh giá, chặn thao tác thoát tới khi ghi xong. Lịch và log đã lưu tiếp tục dùng cho thống kê và backup. Trạng thái paused chỉ còn để đọc dữ liệu cũ.
 
 ### 7.1 State machine
 
@@ -605,13 +604,13 @@ SETUP -> LOADING_QUEUE -> FRONT <-> BACK
                                |
                  FRONT(next) / WAITING / REVIEW_FINISH -> RESULT
                                |
-                  PAUSED -> RESUME -> revalidate
+                       BACK/CLOSE -> ENDED
 
 Undo: READY/WAITING/REVIEW_FINISH (before finalization) -> UNDO_COMMIT -> FRONT(previous)
 Skip (audio/source invalid): explicit, no rating -> next eligible item
 ```
 
-`FRONT`/`BACK` là presentation state. Domain session state độc lập: active/paused/waiting/completed/ended. Reduce Motion chỉ làm transition nhanh hoặc tức thì, không thay đổi domain.
+`FRONT`/`BACK` là presentation state. Lượt học có thể đang chạy hoặc đã kết thúc. Chờ thẻ đến hạn là trạng thái hiển thị trong lượt đang chạy. Reduce Motion chỉ làm transition nhanh hoặc tức thì, không thay đổi domain.
 
 ## 8. Motion Design & Micro-interactions (bắt buộc với UI chính)
 
@@ -665,7 +664,7 @@ Thông số là baseline đề xuất, chưa benchmark. Dùng token chung, khôn
 
 ### 8.5 Audio micro-interaction
 
-Icon speaker idle → spinner khi generation → playing (wave bars nhẹ) → idle. Failed hiện Retry hoặc tooltip ngắn. Chuyển card, undo, pause hoặc exit stop playback intent; visualizer dừng ngay. Waveform chỉ là biểu tượng animated, không tuyên bố phản ánh phổ âm thực. Không chạy animation khi offscreen.
+Icon speaker idle → spinner khi generation → playing (wave bars nhẹ) → idle. Failed hiện Retry hoặc tooltip ngắn. Chuyển card, undo hoặc thoát stop playback intent; visualizer dừng ngay. Waveform chỉ là biểu tượng animated, không tuyên bố phản ánh phổ âm thực. Không chạy animation khi offscreen.
 
 ### 8.6 Accessibility, hiệu năng và lifecycle
 
@@ -693,7 +692,7 @@ Tái sử dụng các entity/tables đã có. Tên domain theo 03, mapper SQLite
 
 `ReviewCard.senseId` bắt buộc, không có sense thì không tạo thẻ. Unique active card theo owner + sense + direction (EN→VI, VI→EN); với Listening/Cloze P1 mở rộng identity có kind, context occurrence/version bắt buộc cho Cloze; kiểm tra unique index thực tế trước migration. Giữ tên giá trị direction cũ trên dữ liệu. Không tạo đồng loạt Production card làm phình due; tạo khi người dùng bật chiều tương ứng hoặc chọn học chiều này, idempotent. Recognition cũ giữ nguyên ID.
 
-### 9.2. Dữ liệu mới tối thiểu cần cho session/resume/undo
+### 9.2. Dữ liệu mới tối thiểu cần cho lượt học, kết quả và undo
 
 Các cấu trúc sau là hợp đồng logic, không ép tên bảng vật lý. Có thể mở rộng `PracticeSession` nếu không phá hợp đồng type hiện tại; nếu không phù hợp dùng bảng review session chuyên biệt, không tạo thêm hệ thống card/log. Tất cả cùng owner scope, khóa ngoại và UTC ISO. Dùng revision cho row thay đổi được.
 
@@ -725,7 +724,7 @@ interface ReviewSessionConfig {
 interface ReviewSession {
   id: string; ownerId: string; languageProfileId: string;
   config: ReviewSessionConfig;
-  status: 'active' | 'paused' | 'waiting' | 'completed' | 'ended';
+  status: 'active' | 'paused' | 'ended'; // paused chỉ dùng tương thích dữ liệu cũ
   currentItemId: string | null;
   startedAt: IsoUtc; endedAt: IsoUtc | null;
   activeDurationMs: number;
@@ -748,6 +747,8 @@ interface ReviewUndoEvent {
 Practice log riêng chứa sessionId/itemId/cardId/rating/hasRevealed/createdAt/source và actionId; không ghi vào `review_logs` SRS. Undo practice dùng sự kiện bù cùng cơ chế, khóa ngoại đúng loại log. Không sửa log gốc. Effective logs là log chưa bị sự kiện Undo tham chiếu, dùng ở dashboard, lịch sử, budget và thống kê. Lịch sử audit có thể hiện nhãn Đã hoàn tác. Snapshot trước review đủ phục hồi toàn bộ field nghiệp vụ và queue/counter; revision luôn tăng, log mới giữ previousRevision/nextRevision để chống xung đột. Undo trả card về lượt mới có item ID/action ID mới.
 
 Unique `(ownerId, actionId)` của T11 tiếp tục là khóa idempotency; log mới thêm unique theo session + queue item cho mỗi lượt, không tái sử dụng lượt đã Undo. Index owner/profile/due, occurrence material/version, session/order/state, log card/reviewedAt, undo target. Kiểm tra transaction và FK owner. Một phiên chưa kết thúc mỗi hồ sơ hoạt động, chặn concurrent mutation. Không lưu route object hoặc đường dẫn audio tuyệt đối; Reader restore qua materialId/segmentId và anchor theo cơ chế hiện tại.
+
+Hàng đợi của lượt đang học phục vụ chọn thẻ và hoàn tác. Khi kết thúc hoặc thay lượt cũ bằng lượt mới, chỉ giữ mục còn được sự kiện đánh giá hoặc lượt ôn lại tham chiếu, kể cả sự kiện đã hoàn tác. Màn kết quả dùng số đếm của lượt đang học trước khi dọn hàng đợi. Dữ liệu cũ được dọn một lần mỗi lần khởi tạo ứng dụng và sau khi phục hồi backup, giữ nguyên con trỏ có tham chiếu, lịch ôn và log đã lưu. Không đổi schema hoặc định dạng backup.
 
 ### 9.3. Nâng cấp SRS T11 sang FSRS và backup — bắt buộc trước kích hoạt
 
@@ -791,7 +792,7 @@ Nâng cấp `src/domain/use-cases/review/`, `src/data/repositories/review/`, `sr
 | AUDIO_NOT_AVAILABLE | Thẻ chữ vẫn học; Listening Retry/Skip/đổi mode |
 | AUDIO_GENERATION_FAILED | Giữ đúng thẻ, không tự Again; không phát audio muộn |
 | CLOCK_INVALID | Chặn scheduled commit nếu thời gian trước last review; không thay due |
-| SESSION_INTERRUPTED | Continue từ committed snapshot; không review thừa |
+| SESSION_INTERRUPTED | Bắt đầu lượt mới theo lịch đã lưu; không ghi lại lượt trước |
 | REDUCE_MOTION | Render instant/fade; không thay nghiệp vụ |
 | LONG_WORD / LARGE_FONT | Wrap/scroll, rating area không bị che |
 | NO_STATS | Chưa có dữ liệu, không 0% giả |
@@ -804,7 +805,7 @@ Nâng cấp `src/domain/use-cases/review/`, `src/data/repositories/review/`, `sr
 | T15.02 | Data model, migrations, repositories | P0 | Preserve data, unique constraints, rollback tests |
 | T15.03 | Source service + auto card generation | P0 | Reader link, dedupe, missing meaning, sense identity |
 | T15.04 | Scheduler adapter + queue service | P0 | Due/new, cap, priority, preview, requeue |
-| T15.05 | Review transaction, undo, session resume | P0 | Idempotency, practice isolation, interruption |
+| T15.05 | Review transaction, undo, kết thúc lượt học | P0 | Idempotency, practice isolation, interruption |
 | T15.06 | Dashboard + Reader virtual deck list | P0 | Entry points, count đúng, empty/error |
 | T15.07 | Reader Detail/toolbar + setup sheet | P0 | Source fixed, filter, mode, restore anchor |
 | T15.08 | Shared Flashcard Study screen | P0 | EN→VI, VI→EN, quick/verified, rating front/back |
@@ -830,7 +831,7 @@ P0 là điều kiện hoàn thành MVP. P1 triển khai sau P0, báo rõ hạng 
 - [ ] AC05: Gỡ link A không xóa card còn link B; xóa deck không xóa Vocabulary; archived/suspended không vào queue.
 - [ ] AC06: Thiếu nghĩa không tạo card answer giả; người dùng có thể bổ sung từ Vocabulary editor và học sau khi hợp lệ.
 - [ ] AC07: Reader S04 vào được học riêng (preview nếu đã có), thoát về đúng vị trí đọc.
-- [ ] AC08: SourceId không đổi khi chọn direction, scope, limit hoặc resume; không lấy từ ngoài source để bù số lượng.
+- [ ] AC08: SourceId không đổi khi đổi direction hoặc limit của nguồn đã chọn; không lấy từ ngoài source để bù số lượng.
 
 ### B. FSRS và hàng đợi
 
@@ -853,7 +854,7 @@ P0 là điều kiện hoàn thành MVP. P1 triển khai sau P0, báo rõ hạng 
 - [ ] AC22: Thẻ mới luôn front, có enter animation từ stack, không flash đáp án cũ; rating bar giữ vị trí.
 - [ ] AC23: Double tap hoặc hai nút nhấn liên tiếp trong commit/transition chỉ tạo một rating cho attempt; UI không bỏ qua thẻ.
 - [ ] AC24: DB fail giữ nguyên thẻ và progress, không success animation; retry không duplicate log.
-- [ ] AC25: Kill sau commit nhưng trước animation resume đúng card tiếp theo, không ghi lại lượt cũ.
+- [ ] AC25: Đóng app sau commit nhưng trước animation giữ lịch đã lưu. Lượt mới lấy danh sách hiện hành và không ghi lại lượt cũ.
 - [ ] AC26: Undo khôi phục state/queue/log/budget nguyên tử, có animation; practice undo không mutate FSRS.
 - [ ] AC27: Reduce Motion/off animation vẫn đủ nghiệp vụ; canceled transition không kẹt UI.
 - [ ] AC28: Font lớn, long phrase, screen reader, safe area, dark/light: đọc được nội dung, nút chạm đủ lớn, hidden answer không bị đọc.
@@ -862,8 +863,8 @@ P0 là điều kiện hoàn thành MVP. P1 triển khai sau P0, báo rõ hạng 
 
 ### D. Persistence, audio và kết quả
 
-- [ ] AC31: Pause/restart/resume giữ source, queue order, mode, cursor; thẻ chưa rate không có log.
-- [ ] AC32: Gỡ bookmark/chỉnh dữ liệu khi pause được revalidate; không review card ngoài source hoặc ghi đè state mới.
+- [ ] AC31: Sau khi mở app hoặc phục hồi backup, bắt đầu lượt học mới theo nguồn đã chọn và lịch hiện tại. Thẻ chưa chấm không có log.
+- [ ] AC32: Gỡ bookmark/chỉnh dữ liệu được kiểm tra lại trước khi chấm và khi làm mới thẻ đang học; không review card ngoài source hoặc ghi đè state mới.
 - [ ] AC33: End sớm lưu lượt đã commit, không đánh dấu học hết; back về đúng nơi.
 - [ ] AC34: P1 Listening không hiện từ/IPA trước đáp án; Quick rating sau khi audio phát được; lỗi audio Skip không tạo Again.
 - [ ] AC35: T14 cache dùng chung, đổi playback speed không gen file mới; callback audio cũ không phát sau khi chuyển thẻ.
@@ -882,7 +883,7 @@ P0 là điều kiện hoàn thành MVP. P1 triển khai sau P0, báo rõ hạng 
 | Review limits | A có 8 due, 10 new, 6 future; budget còn 11 | Scheduled Due & New | 11 card nếu không có learning due khác; không lấy future |
 | Failure | DB commit throws | Nhấn Easy | Thẻ cũ, input và cursor không đổi, retry được |
 | Double tap | Same attempt | Nhấn Good hai lần nhanh | 1 log, 1 queue advance |
-| Interrupt | Commit xong, animation chưa xong | Kill/relaunch | Resume next committed attempt, không duplicate |
+| Interrupt | Commit xong, animation chưa xong | Kill/relaunch | Mở lượt mới theo lịch đã commit, không trùng lượt chấm |
 | Learning retry | Again trả due sau 1 phút | Queue còn thẻ rồi hết | Không lặp trước due; waiting/finish đúng |
 | Audio race | TTS word A đang gen | Rate A sang B, callback A về | Không autoplay A, B không bị thay đổi |
 | Undo | SRS review đã commit | Undo | Khôi phục snapshot nghiệp vụ (revision tăng), append Undo event, budget/cursor đúng |
@@ -890,7 +891,7 @@ P0 là điều kiện hoàn thành MVP. P1 triển khai sau P0, báo rõ hạng 
 
 ### 13.2 Benchmark native
 
-Đo trên thiết bị Android/iOS có thể kiểm thử (ghi model máy, OS, RN build mode, số card), gồm: cold/open dashboard với 1.000 và 10.000 card; query source/due; latency commit/rating; thời gian flip/next transition, frame drops/FPS; RAM trong phiên 200 lượt; resume sau kill; T14 audio generation/playback race. Mục tiêu UI responsive, không ANR/crash, không chặn luồng học vì animation. Không đặt báo cáo pass hoặc số FPS giả trước khi đo. Nếu chỉ test emulator hoặc một nền tảng, ghi rõ chưa test thiết bị/nền tảng còn lại.
+Đo trên thiết bị Android/iOS có thể kiểm thử (ghi model máy, OS, RN build mode, số card), gồm: cold/open dashboard với 1.000 và 10.000 card; query source/due; latency commit/rating; thời gian flip/next transition, frame drops/FPS; RAM trong phiên 200 lượt; bắt đầu lượt mới sau khi mở lại app; T14 audio generation/playback race. Mục tiêu UI responsive, không ANR/crash, không chặn luồng học vì animation. Không đặt báo cáo pass hoặc số FPS giả trước khi đo. Nếu chỉ test emulator hoặc một nền tảng, ghi rõ chưa test thiết bị/nền tảng còn lại.
 
 ### Acceptance bổ sung sau đối chiếu (P0)
 - [ ] AC39: fixture schema trước T15 có ReviewCard/ReviewLog T11, cả card đã archive; giữ ID, due, lịch sử, vocabulary.status; không tạo Recognition trùng, lịch cũ chỉ đổi sau review mới.
@@ -925,10 +926,10 @@ Xem [IMPLEMENTATION_STATUS](../IMPLEMENTATION_STATUS.md) cho trạng thái và b
 |---|---|---|---|
 | Quick/Verified | Reveal bắt buộc theo F07 | UI, rating guard và regression đạt | Quy tắc BR-T15-004; không ép FSRS đã có |
 | Reader scope/free practice | Hàng ôn F07 hiện có | Kiểm tra occurrence/version, dedupe và practice không mutate lịch | BR-T15-001–003/006–007 |
-| Persisted session/Undo | Hàng cố định baseline | Transaction, resume, effective log queries, backup/restore đạt | BR-T15-008–010; chưa đủ gate thì không expose Undo/persist mới |
+| Persisted session/Undo | Hàng cố định baseline | Transaction, bắt đầu lượt mới, truy vấn log và backup/restore đạt | BR-T15-008–010; chưa đủ gate thì không expose Undo/persist mới |
 | FSRS | Legacy SRS | Spike native, migration/replay, config/version và restore đạt | §9.3; card thiếu history giữ legacy có nhãn, không reset |
 | Listening recall P1 | Thẻ chữ | T14 hoặc capability audio đã xác minh, playback/cleanup đạt | T15-S03 |
 
 Không suy diễn capability từ status task cha; không dùng hai chính sách rating/scheduler cùng lúc cho cùng một lượt. Chốt từng phần bằng AC tương ứng, không gọi toàn bộ FSRS DONE khi chỉ Quick/Reader đã chạy.
 
-Ngày local áp quy tắc BR-T15-010 tại thời điểm commit; revalidate budget/queue khi foreground/resume hoặc qua ngày; clock lùi trước review gần nhất chặn scheduled rating theo quy tắc hiện có. Cần ca test ngày mới, đổi timezone và clock. Undo chỉ nhắm lượt hợp lệ mới nhất theo BR-T15-009; không sửa ReviewLog gốc. Những quyết định chưa đủ rõ (cho Undo nhiều lượt liên tiếp hay không, config phiên khi đổi FSRS settings, sửa typo so với thay sense, có resume phiên phục hồi từ backup hay chỉ giữ lịch sử) phải chốt trong T15.01/thiết kế liên quan trước khi implement phần đó; không tự áp default mới.
+Ngày local áp quy tắc BR-T15-010 tại thời điểm commit; revalidate budget/queue khi màn học về foreground hoặc qua ngày; clock lùi trước review gần nhất chặn scheduled rating theo quy tắc hiện có. Cần ca test ngày mới, đổi timezone và clock. Undo chỉ nhắm lượt hợp lệ mới nhất theo BR-T15-009; không sửa ReviewLog gốc. Những quyết định chưa đủ rõ (cho Undo nhiều lượt liên tiếp hay không, config phiên khi đổi FSRS settings, sửa typo so với thay sense) phải chốt trong T15.01/thiết kế liên quan trước khi implement phần đó; không tự áp default mới.

@@ -4,7 +4,6 @@ import {
   StyleSheet,
   TextInput,
 } from 'react-native';
-import type { ViewStyle } from 'react-native';
 import { act } from 'react-test-renderer';
 
 import { translate } from '@/locales/i18n';
@@ -26,8 +25,8 @@ jest.mock('@/infrastructure/storage/open-local-database', () => ({
 
 afterAll(() => mockConnection.close());
 
-describe('[Review] Total flashcards fallback and inline article decks', () => {
-  it('shows card counts on Vocabulary and offers 1-tap free practice and inline decks when due is 0', async () => {
+describe('[Review] Total flashcards fallback and source selection', () => {
+  it('shows card counts on Vocabulary and offers 1-tap free practice and a source picker when due is 0', async () => {
     jest
       .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
       .mockResolvedValue(true);
@@ -42,7 +41,7 @@ describe('[Review] Total flashcards fallback and inline article decks', () => {
       await act(async () => input?.props.onChangeText(value));
     };
 
-    // Create a material and save a word from Reader so an inline article deck exists.
+    // Create a material and save a word from Reader so an article source exists.
     const libraryTab = findByRole(root, 'tab').find(
       tab => tab.props.accessibilityLabel === translate('library.title'),
     );
@@ -103,9 +102,7 @@ describe('[Review] Total flashcards fallback and inline article decks', () => {
       now: 0,
     });
     const fill = findNative(root, 'review.progress.fill')[0];
-    const fillStyles = fill.props.style as ViewStyle[];
-    expect(StyleSheet.flatten(fillStyles[0])?.width).toBeUndefined();
-    expect(fillStyles[1].width).toBeDefined();
+    expect(StyleSheet.flatten(fill.props.style)?.width).toBeDefined();
     await press(findNative(root, 'review.rating.good')[0]);
     expect(findNative(root, 'review.showResult')).toHaveLength(0);
     expect(findNative(root, 'review.undo')).toHaveLength(1);
@@ -118,27 +115,21 @@ describe('[Review] Total flashcards fallback and inline article decks', () => {
     );
     await press(updatedBar);
 
-    // Total Flashcards shows non-zero total words/senses, inline article deck, and 1-tap Practice Now CTA.
+    expect(findNative(root, 'review.noDueHint')).toHaveLength(1);
+    await press(findNative(root, 'review.deck.open')[0]);
+    await press(findNative(root, 'review.deck.tab.material')[0]);
+    const article = findByRole(root, 'button').find(node =>
+      node.props.testID?.startsWith('review.deck.option.material.'),
+    );
+    await press(article!);
+    expect(
+      findNative(root, 'review.mode.scheduled')[0].props.accessibilityState
+        .selected,
+    ).toBe(true);
     expect(findNative(root, 'review.noDueHint')).toHaveLength(1);
     expect(
-      findByRole(root, 'button').some(
-        node =>
-          typeof node.props.testID === 'string' &&
-          node.props.testID.startsWith('review.deck.inline.'),
-      ),
-    ).toBe(true);
-
-    // Selecting inline article deck switches to practice mode with eligible cards.
-    const inlineDeck = findByRole(root, 'button').find(
-      node =>
-        typeof node.props.testID === 'string' &&
-        node.props.testID.startsWith('review.deck.inline.'),
-    );
-    await press(inlineDeck!);
-    expect(findNative(root, 'review.eligible')[0].props.children).toContain(
-      '1',
-    );
-    await press(findNative(root, 'review.scope.reset')[0]);
+      findNative(root, 'review.deck.open')[0].props.accessibilityLabel,
+    ).toContain('Character Building');
 
     // 1-tap Practice Now starts studying immediately even when scheduled due is 0.
     await press(findNative(root, 'review.startPractice')[0]);

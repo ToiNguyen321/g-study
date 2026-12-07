@@ -6,7 +6,7 @@
 Áp dụng [rules](../rules/ENGINEERING.md), [data](../rules/DATA_SECURITY.md), [theme](../rules/THEME.md), [UI/UX](../rules/UI_UX.md). Tài liệu mô tả baseline; extension được duyệt tự chỉ rõ phần thay thế.
 
 ## Nghiệp vụ và nghiệm thu
-Nhu cầu: lưu từ/cụm có ngữ cảnh và ôn sau. Thêm thủ công hoặc chọn Reader; bắt buộc term, nghĩa/ghi chú tùy chọn, type word/phrase/idiom. Cho lưu khi thiếu nghĩa; chỉ tạo thẻ khi sense có nghĩa không rỗng. Chuẩn hóa tiếng Anh: Unicode NFC, trim, gộp khoảng trắng, case-fold theo locale nhất quán; giữ cách viết gốc; không tự stemming. Từ trùng hiện nghĩa hiện có, thêm nghĩa mới hoặc gắn nghĩa cũ; occurrence tham chiếu range chính xác. AI giải thích khi yêu cầu rõ ràng, trả gợi ý sửa được; chỉ lưu khi xác nhận. Danh sách tìm từ/nghĩa, lọc trạng thái; chi tiết nhiều nghĩa và ngữ cảnh nguồn. Người dùng sửa trạng thái học độc lập với lịch ôn. Cờ lưu trữ giữ nguyên trạng thái học, tạm ngưng thẻ và giữ lịch để dùng lại khi khôi phục. Lưu lại một từ đã lưu trữ cần khôi phục mục cũ.
+Nhu cầu: lưu từ/cụm có ngữ cảnh và ôn sau. Thêm thủ công hoặc chọn Reader; bắt buộc term, type word/phrase/idiom, ghi chú tùy chọn. Form thêm trực tiếp vào Từ vựng yêu cầu nghĩa. Khi đánh dấu một vùng chữ trong Reader, nghĩa có thể bổ sung sau. Chỉ tạo thẻ khi sense có nghĩa không rỗng. Chuẩn hóa tiếng Anh: Unicode NFC, trim, gộp khoảng trắng, case-fold theo locale nhất quán; giữ cách viết gốc; không tự stemming. Từ trùng hiện nghĩa hiện có, thêm nghĩa mới hoặc gắn nghĩa cũ; occurrence tham chiếu range chính xác. AI giải thích khi yêu cầu rõ ràng, trả gợi ý sửa được; chỉ lưu khi xác nhận. Danh sách tìm từ/nghĩa, lọc trạng thái; chi tiết nhiều nghĩa và ngữ cảnh nguồn. Người dùng sửa trạng thái học độc lập với lịch ôn. Cờ lưu trữ giữ nguyên trạng thái học, tạm ngưng thẻ và giữ lịch để dùng lại khi khôi phục. Lưu lại một từ đã lưu trữ cần khôi phục mục cũ.
 
 T04 bổ sung tab Từ vựng, chi tiết và form dùng chung với Reader. Form chỉ thêm nghĩa mới hoặc gắn nghĩa cũ sau khi người dùng chọn. Theo yêu cầu chủ dự án 06/12/2026, Reader chỉ đánh dấu occurrence đã lưu đúng bài/version/segment/khoảng chọn; từ thủ công hoặc chuỗi chữ giống nhau ở vị trí khác không tự được đánh dấu. Chuẩn hóa từ tiếp tục dùng để tránh trùng mục từ khi lưu, không tạo highlight. T06 bổ sung gợi ý AI. T11 dùng thẻ đã tạo để chạy phiên ôn.
 
@@ -84,7 +84,8 @@ B  Từ / cụm từ * [habit]
    [Các nghĩa đã có nếu trùng]
 F  [Lưu]
 ```
-- Trùng term normalized: hiện entity hiện có, chọn gắn nghĩa cũ hoặc thêm nghĩa mới, không tạo duplicate. Term bắt buộc, nghĩa tùy chọn; chỉ tạo thẻ nếu nghĩa hợp lệ. AI loading inline, preview editable, xác nhận áp dụng riêng; lưu chính thức mới ghi DB. Offline thêm thủ công; hủy không tạo occurrence/card.
+- Trùng term normalized: hiện entity hiện có, chọn gắn nghĩa cũ hoặc thêm nghĩa mới, không tạo duplicate. Tạo mục trực tiếp trong sổ Từ vựng yêu cầu từ/cụm từ và nghĩa có nội dung, hoặc chọn một nghĩa hợp lệ đã lưu. Khi lưu từ một vùng chữ đã chọn trong Reader, nghĩa có thể bổ sung sau. Chỉ tạo thẻ với nghĩa hợp lệ. AI loading inline, preview editable, xác nhận áp dụng riêng; lưu chính thức mới ghi DB. Offline thêm thủ công; hủy không tạo occurrence/card.
+- Với gợi ý đã điền sẵn từ Catalog, form dùng tiêu đề **Lưu vào Từ vựng**, đặt từ và nghĩa ở đầu, IPA/từ loại và câu gốc để tham khảo. **Chỉnh chi tiết** mở các trường còn lại và công cụ tra nghĩa. Nếu nghĩa đã có, thông báo và cho đóng; nếu mục từ trùng nhưng nghĩa khác, nút **Thêm nghĩa này** xác nhận bổ sung nghĩa. Footer cố định và bảo toàn bản nháp khi thu gọn.
 
 
 ## Theo dõi triển khai

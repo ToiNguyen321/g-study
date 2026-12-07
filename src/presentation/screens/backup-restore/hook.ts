@@ -1,3 +1,4 @@
+import { studyActivity } from '@/di/study-activity';
 import { useNavigation } from '@react-navigation/native';
 import { useRef, useState } from 'react';
 
@@ -39,6 +40,12 @@ export function useBackupRestoreViewModel() {
     setStatusMessageKey(null);
     setPendingIncompleteExport(false);
     try {
+      try {
+        await studyActivity.flush();
+      } catch {
+        setError({ code: 'storage' });
+        return;
+      }
       const result = await backup.exportArchive(allowIncomplete);
       if (result.kind === 'left') {
         if (result.error.code === 'incompleteExport' && !allowIncomplete) {
@@ -87,9 +94,11 @@ export function useBackupRestoreViewModel() {
     setError(null);
     setStatusMessageKey(null);
     setConfirmRestore(false);
+    let restoredScope = false;
     try {
       // Device-local reminders must remain off after restore, even when restored owner IDs match.
       try {
+        await studyActivity.suspend();
         await studyReminders.disableForRestore();
       } catch {
         setError({ code: 'storage' });
@@ -108,12 +117,24 @@ export function useBackupRestoreViewModel() {
         setError(result.error);
         return;
       }
-      await reloadWorkspace();
+      const reloaded = await reloadWorkspace();
+      if (reloaded.kind === 'right') {
+        studyActivity.setScope({
+          ownerId: reloaded.value.profile.id,
+          languageProfileId: reloaded.value.languageProfile.id,
+        });
+        restoredScope = true;
+      }
       await widgetService?.handleRestore('success').catch(() => {});
       await widgetService?.publishSnapshot().catch(() => {});
       setPickedPackage(null);
       setStatusMessageKey('backup.restoreSuccess');
     } finally {
+      if (!restoredScope)
+        studyActivity.setScope({
+          ownerId: profile.id,
+          languageProfileId: languageProfile.id,
+        });
       inFlight.current = false;
       setBusy(null);
     }

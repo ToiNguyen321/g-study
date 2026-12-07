@@ -112,6 +112,7 @@ export function useMaterialAudio(
   const loopRef = useRef(false);
   const pausedRef = useRef(false);
   const [paused, setPaused] = useState(false);
+  const [confirmedPlaying, setConfirmedPlaying] = useState(false);
   const [durationList, setDurationList] = useState<number[] | null>(null);
   const [queueTimeline, setQueueTimeline] = useState<{
     elapsedMs: number;
@@ -492,6 +493,7 @@ export function useMaterialAudio(
 
       const applyQueueSnapshot = (snap: MaterialQueueSnapshot) => {
         if (!mounted.current || signal.aborted) return;
+        setConfirmedPlaying(snap.state === 'playing');
         job.queueItemIndex = snap.itemIndex;
         setQueueTimeline({
           elapsedMs: snap.timelinePositionMs,
@@ -769,6 +771,8 @@ export function useMaterialAudio(
     speed,
     loop,
     busy,
+    confirmedPlaying:
+      busy && !paused && progress?.preparing === false && confirmedPlaying,
     playingTrial,
     trialAvailable,
     runTrial() {

@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+import { useStudyInteraction } from '@/presentation/features/analytics/use-study-tracking';
 import type { StaticScreenProps } from '@react-navigation/native';
 import { View } from 'react-native';
 
@@ -43,6 +45,11 @@ export function RecordingScreen({ route }: StaticScreenProps<RecordingParams>) {
 
 function RecordingContent({ params }: { params: RecordingParams }) {
   const model = useRecordingViewModel(params);
+  const activity = useStudyInteraction('speaking', params.materialId);
+  useEffect(() => {
+    activity.playback(model.capturing || model.playing);
+    return activity.stop;
+  }, [activity, model.capturing, model.playing]);
   const locked = model.busy !== null || model.sampleBusy;
   return (
     <>
@@ -141,6 +148,7 @@ function RecordingContent({ params }: { params: RecordingParams }) {
               !model.playing &&
               !model.busy && (
                 <SampleAudioPlayer
+                  onPlaybackChange={activity.playback}
                   source={{ ...model.location, text: model.segment.text }}
                   onActivityChange={model.setSampleBusy}
                 />
@@ -262,7 +270,7 @@ function RecordingContent({ params }: { params: RecordingParams }) {
                     text={`${translate(
                       `speaking.mode.${item.mode}`,
                     )} · ${new Date(item.createdAt).toLocaleString('vi-VN')}`}
-                    variant="ghost"
+                    variant="outline"
                     onPress={() => model.openResult(item.id)}
                     disabled={locked || model.capturing}
                     testID="speaking.history.item"

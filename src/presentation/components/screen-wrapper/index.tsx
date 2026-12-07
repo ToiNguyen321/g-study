@@ -21,6 +21,7 @@ export function ScreenWrapper({
   contentWidth = 'default',
   testID,
   footer,
+  onContentInteraction,
 }: {
   children: ReactNode;
   scroll?: boolean;
@@ -31,6 +32,8 @@ export function ScreenWrapper({
   contentWidth?: 'default' | 'reader' | 'full';
   testID?: string;
   footer?: ReactNode;
+  /** User interaction in content, excluding fixed header/footer controls. */
+  onContentInteraction?: () => void;
 }) {
   const widthStyle = {
     default: styles.defaultWidth,
@@ -41,6 +44,8 @@ export function ScreenWrapper({
   const content = scroll ? (
     <ScrollView
       style={styles.fill}
+      onTouchStart={onContentInteraction}
+      onScrollBeginDrag={onContentInteraction}
       contentContainerStyle={[
         styles.content,
         widthStyle,
@@ -54,7 +59,10 @@ export function ScreenWrapper({
       {children}
     </ScrollView>
   ) : (
-    <View style={[styles.content, widthStyle, styles.fill, paddingStyle]}>
+    <View
+      onTouchStart={onContentInteraction}
+      style={[styles.content, widthStyle, styles.fill, paddingStyle]}
+    >
       {children}
     </View>
   );

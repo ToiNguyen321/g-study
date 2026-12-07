@@ -1,3 +1,4 @@
+import { isGeminiAvailable } from '@/app/feature-flags';
 import type { MaterialScope } from '@/domain/entities/material/material';
 import {
   audioFailure,
@@ -21,6 +22,7 @@ export function loadGeminiVoicePreview(
   voice: SampleAudioVoice,
   signal: AbortSignal,
 ) {
+  if (!isGeminiAvailable()) return Promise.resolve(audioFailure('unavailable'));
   return localApp
     .offlineTts(scope)
     .generateGeminiPreview(voice, signal, async () => {
@@ -61,6 +63,8 @@ export function composeSampleAudio(
       signal: AbortSignal,
       cacheOnly: boolean,
     ) {
+      if (!isGeminiAvailable())
+        return Promise.resolve(audioFailure('unavailable'));
       return offline.prepareGeminiArticleTrial(sources, {
         locale,
         voice,
@@ -85,9 +89,10 @@ export function composeSampleAudio(
       config: OfflineConfig | null,
       historical?: boolean,
     ) {
-      return config
-        ? offline.readSentence(source, config, historical)
-        : legacy.read(source, historical);
+      if (config) return offline.readSentence(source, config, historical);
+      return isGeminiAvailable()
+        ? legacy.read(source, historical)
+        : Promise.resolve(audioFailure('offlineModelMissing'));
     },
     generateSelected(
       source: SampleAudioSource,
@@ -96,9 +101,10 @@ export function composeSampleAudio(
     ) {
       // Use the source shown in the player. A settings change must never turn a local
       // generation action into consent to send the sentence to Gemini.
-      return config
-        ? offline.generateSentence(source, config, signal)
-        : legacy.generate(source, signal, true);
+      if (config) return offline.generateSentence(source, config, signal);
+      return isGeminiAvailable()
+        ? legacy.generate(source, signal, true)
+        : Promise.resolve(audioFailure('offlineModelMissing'));
     },
   };
 }

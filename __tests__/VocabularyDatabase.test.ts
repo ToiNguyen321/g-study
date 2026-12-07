@@ -488,7 +488,7 @@ test('migration 5 giữ dữ liệu Reader và rollback nếu schema bị xung �
     await database.execute('DROP TABLE review_cards');
     await migrateLocalDatabase(database);
     expect((await database.execute('PRAGMA user_version')).rows).toEqual([
-      { user_version: 25 },
+      { user_version: 30 },
     ]);
     expect(value(await reader.read(material.id)).annotations).toMatchObject([
       {

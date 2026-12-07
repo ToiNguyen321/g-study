@@ -1,196 +1,96 @@
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import { useNavigation } from '@react-navigation/native';
+import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-
+import { useLocalWorkspace } from '@/app/local-workspace-provider';
+import type { AnalyticsRange } from '@/domain/analytics/analytics';
 import { translate } from '@/locales/i18n';
-import type { TranslationKey } from '@/locales/i18n';
-import { Block } from '@/presentation/components/block';
-import { Button } from '@/presentation/components/button';
-import { Card } from '@/presentation/components/card';
-import { ErrorState } from '@/presentation/components/error-state';
-import { Icon } from '@/presentation/components/icon';
-import type { IconName } from '@/presentation/components/icon';
-import { Loading } from '@/presentation/components/loading';
+import { Header } from '@/presentation/components/header';
 import { ScreenWrapper } from '@/presentation/components/screen-wrapper';
 import { Text } from '@/presentation/components/text';
-import { dashboardErrorKey } from '@/presentation/utils/dashboard-error';
-
-import { useProgressViewModel } from './hook';
+import { ProgressRangeContext } from './range';
+import { ProgressOverviewScreen } from './overview';
+import { ProgressVocabularyScreen } from './vocabulary';
+import { ProgressSkillsScreen } from './skills';
+import { ProgressHistoryScreen } from './history';
 import { styles } from './styles';
 
-const practiceTypeKeys = {
-  translation: 'mistakes.source.translation',
-  dictation: 'mistakes.source.dictation',
-  speaking: 'mistakes.source.speaking',
-} as const satisfies Record<string, TranslationKey>;
+const tabs = ['overview', 'vocabulary', 'skills', 'history'] as const;
 
-const practiceTypeIcons = {
-  translation: 'translate',
-  dictation: 'listening',
-  speaking: 'microphone',
-} as const satisfies Record<string, IconName>;
+function ProgressControls({ state, navigation }: BottomTabBarProps) {
+  return (
+    <View style={styles.tabBar}>
+      <View style={styles.tabRow}>
+        {tabs.map(tab => {
+          const selected = state.routes[state.index]?.name === tab;
+          const label = translate(`analytics.tab.${tab}`);
+          return (
+            <Pressable
+              key={tab}
+              accessibilityRole="tab"
+              accessibilityLabel={label}
+              accessibilityState={{ selected }}
+              onPress={() =>
+                navigation.navigate(tab, undefined, { merge: true })
+              }
+              style={[styles.tab, selected && styles.activeTab]}
+              testID={`analytics.tab.${tab}`}
+            >
+              <Text
+                align="center"
+                variant="caption"
+                tone={selected ? 'action' : 'secondary'}
+              >
+                {label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
 
+function renderProgressControls(props: BottomTabBarProps) {
+  return <ProgressControls {...props} />;
+}
+
+const ProgressTabs = createBottomTabNavigator({
+  backBehavior: 'none',
+  tabBar: renderProgressControls,
+  screenOptions: { headerShown: false, tabBarPosition: 'top' },
+  screens: {
+    overview: ProgressOverviewScreen,
+    vocabulary: ProgressVocabularyScreen,
+    skills: ProgressSkillsScreen,
+    history: ProgressHistoryScreen,
+  },
+}).getComponent();
+
+/** The stack entry owns the shared period. Each tab owns its content and scrolling. */
 export function ProgressScreen() {
-  const model = useProgressViewModel();
-  const { summary, error } = model;
+  const navigation = useNavigation();
+  const { profile, languageProfile } = useLocalWorkspace();
+  const [range, setRange] = useState<AnalyticsRange>(7);
 
   return (
-    <ScreenWrapper
-      scroll
-      safeAreaEdges={['left', 'right']}
-      testID="progress.screen.root"
-    >
-      {model.result === null ? (
-        <Loading testID="progress.loading" />
-      ) : error ? (
-        <ErrorState
-          titleKey={dashboardErrorKey(error)}
-          onRetry={model.refresh}
-          testID="progress.error"
-        />
-      ) : (
-        summary && (
-          <Block gap="xl">
-            <Text t18n="progress.language" variant="sectionTitle" />
-            <View style={styles.grid}>
-              <View style={styles.stat}>
-                <Card>
-                  <Block gap="xs">
-                    <View style={styles.statTop}>
-                      <Text
-                        t18n="progress.activeWords"
-                        variant="label"
-                        tone="secondary"
-                      />
-                      <View style={styles.iconBadge}>
-                        <Icon name="vocabulary" size="xs" tone="onSelected" />
-                      </View>
-                    </View>
-                    <Text variant="display" testID="progress.value.words">
-                      {String(summary.activeVocabularyCount)}
-                    </Text>
-                  </Block>
-                </Card>
-              </View>
-              <View style={styles.stat}>
-                <Card>
-                  <Block gap="xs">
-                    <View style={styles.statTop}>
-                      <Text
-                        t18n="progress.reviewLogs"
-                        variant="label"
-                        tone="secondary"
-                      />
-                      <View style={styles.iconBadge}>
-                        <Icon name="flashcard" size="xs" tone="onSelected" />
-                      </View>
-                    </View>
-                    <Text variant="display" testID="progress.value.reviews">
-                      {String(summary.reviewLogsCount)}
-                    </Text>
-                  </Block>
-                </Card>
-              </View>
-              <View style={styles.stat}>
-                <Card>
-                  <Block gap="xs">
-                    <View style={styles.statTop}>
-                      <Text
-                        t18n="progress.submittedAttempts"
-                        variant="label"
-                        tone="secondary"
-                      />
-                      <View style={styles.iconBadge}>
-                        <Icon name="check" size="xs" tone="onSelected" />
-                      </View>
-                    </View>
-                    <Text variant="display" testID="progress.value.attempts">
-                      {String(summary.submittedAttemptsCount)}
-                    </Text>
-                  </Block>
-                </Card>
-              </View>
-              <View style={styles.stat}>
-                <Card>
-                  <Block gap="xs">
-                    <View style={styles.statTop}>
-                      <Text
-                        t18n="progress.activeDays"
-                        variant="label"
-                        tone="secondary"
-                      />
-                      <View style={styles.iconBadge}>
-                        <Icon name="progress" size="xs" tone="onSelected" />
-                      </View>
-                    </View>
-                    <Text variant="display" testID="progress.value.days">
-                      {String(summary.activeLocalDaysCount)}
-                    </Text>
-                  </Block>
-                </Card>
-              </View>
-            </View>
-
-            <Button
-              t18n="mistakes.open"
-              variant="outline"
-              icon={<Icon name="mistakes" size="sm" tone="action" />}
-              onPress={model.openMistakes}
-              testID="progress.mistakes"
-            />
-
-            <Block gap="sm">
-              <Text
-                t18n="progress.history"
-                variant="sectionTitle"
-                accessibilityRole="header"
-              />
-              {summary.recentAttempts.length === 0 ? (
-                <Text t18n="progress.emptyHistory" tone="secondary" />
-              ) : (
-                summary.recentAttempts.map(item => {
-                  const label = `${translate(practiceTypeKeys[item.type])} · ${
-                    item.materialTitle
-                  } · ${new Date(item.updatedAt).toLocaleDateString('vi-VN')}`;
-                  return (
-                    <Pressable
-                      key={item.id}
-                      accessibilityRole="button"
-                      accessibilityLabel={label}
-                      onPress={() => model.openAttempt(item.id)}
-                      style={styles.historyRow}
-                      testID={`progress.history.${item.id}`}
-                    >
-                      <View style={styles.iconBadge}>
-                        <Icon
-                          name={practiceTypeIcons[item.type] ?? 'bookOpen'}
-                          size="xs"
-                          tone="onSelected"
-                        />
-                      </View>
-                      <View style={styles.historyMeta}>
-                        <Text variant="cardTitle" numberOfLines={1}>
-                          {item.materialTitle}
-                        </Text>
-                        <Text
-                          variant="caption"
-                          tone="secondary"
-                          numberOfLines={1}
-                        >
-                          {`${translate(
-                            practiceTypeKeys[item.type],
-                          )} · ${new Date(item.updatedAt).toLocaleDateString(
-                            'vi-VN',
-                          )}`}
-                        </Text>
-                      </View>
-                      <Icon name="chevronRight" size="xs" tone="muted" />
-                    </Pressable>
-                  );
-                })
-              )}
-            </Block>
-          </Block>
-        )
-      )}
-    </ScreenWrapper>
+    <>
+      <Header
+        testID="progress.header"
+        titleKey="progress.title"
+        onBack={navigation.goBack}
+      />
+      <ScreenWrapper
+        padding="none"
+        contentWidth="full"
+        testID="progress.screen.root"
+        safeAreaEdges={['left', 'right', 'bottom']}
+      >
+        <ProgressRangeContext.Provider value={{ range, setRange }}>
+          <ProgressTabs key={`${profile.id}:${languageProfile.id}`} />
+        </ProgressRangeContext.Provider>
+      </ScreenWrapper>
+    </>
   );
 }

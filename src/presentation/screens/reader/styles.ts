@@ -22,9 +22,17 @@ export const styles = StyleSheet.create(
     },
     readingProgress: {
       gap: spacing.xs,
+      paddingBottom: spacing.sm,
+    },
+    progressHeading: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.sm,
     },
     readingProgressWithAudio: {
-      paddingBottom: spacing.sm,
+      paddingBottom: spacing.md,
     },
     progressTrack: {
       height: spacing.xs,
@@ -78,10 +86,17 @@ export const styles = StyleSheet.create(
     rubyLine: {
       flexDirection: 'row',
       flexWrap: 'wrap',
-      alignItems: 'flex-end',
+      alignItems: 'flex-start',
     },
     rubyWord: { maxWidth: '100%', minWidth: 0, flexShrink: 0 },
     rubyNote: { ...typography.caption, color: colors.text.secondary },
+    rubyOverlay: (left: number, top: number, width: number) => ({
+      position: 'absolute',
+      paddingEnd: spacing.xs,
+      left,
+      top,
+      width,
+    }),
     highlightColor: (color: HighlightColor) => ({
       backgroundColor: colors.highlight[color].background,
       color: colors.highlight[color].foreground,

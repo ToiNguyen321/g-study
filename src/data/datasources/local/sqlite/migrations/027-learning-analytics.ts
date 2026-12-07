@@ -1,0 +1,7 @@
+/** Additive local analytics. Existing history has no invented duration or tracking start. */
+export const learningAnalyticsMigration = [
+  `CREATE TABLE study_preferences (owner_id TEXT NOT NULL, language_profile_id TEXT NOT NULL, daily_minutes INTEGER DEFAULT 20 CHECK(daily_minutes IS NULL OR daily_minutes BETWEEN 5 AND 180), tracking_started_at TEXT NOT NULL, PRIMARY KEY(owner_id,language_profile_id), FOREIGN KEY(owner_id,language_profile_id) REFERENCES language_profiles(owner_id,id)) STRICT`,
+  `CREATE TABLE study_segments (id TEXT NOT NULL PRIMARY KEY, owner_id TEXT NOT NULL, language_profile_id TEXT NOT NULL, activity TEXT NOT NULL CHECK(activity IN ('reading','listening','speaking','translation','dictation','review')), material_id TEXT, content_version INTEGER CHECK(content_version IS NULL OR content_version>0), started_at TEXT NOT NULL, ended_at TEXT NOT NULL, active_duration_ms INTEGER NOT NULL CHECK(active_duration_ms>0), revision INTEGER NOT NULL CHECK(revision>0), created_at TEXT NOT NULL, updated_at TEXT NOT NULL, last_checkpoint_at TEXT NOT NULL, FOREIGN KEY(owner_id,language_profile_id) REFERENCES language_profiles(owner_id,id), CHECK(ended_at>=started_at)) STRICT`,
+  `CREATE INDEX study_segments_period ON study_segments(owner_id,language_profile_id,started_at)`,
+  `CREATE INDEX study_segments_recent ON study_segments(owner_id,language_profile_id,ended_at)`,
+] as const;

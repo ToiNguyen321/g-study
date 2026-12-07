@@ -1,3 +1,4 @@
+import { isGeminiAvailable } from '@/app/feature-flags';
 import { FormLayout } from '@/presentation/components/form-layout';
 import { translationTextLimit } from '@/domain/entities/translation/translation';
 import { Block } from '@/presentation/components/block';
@@ -36,7 +37,7 @@ export function TranslationEditor({
                 testID="translation.editor.discard"
               />
               <Button
-                variant="ghost"
+                variant="outline"
                 t18n="common.continueEditing"
                 onPress={() => model.setDiscard(false)}
               />
@@ -80,7 +81,7 @@ export function TranslationEditor({
           disabled={locked}
           errorKey={model.error ? translationErrorKey(model.error) : undefined}
         />
-        {!model.discard && (
+        {isGeminiAvailable() && !model.discard && (
           <>
             <Text
               t18n="studyAi.sendSentence"
@@ -119,7 +120,7 @@ export function TranslationEditor({
                   />
                   <Button
                     t18n="common.dismiss"
-                    variant="ghost"
+                    variant="outline"
                     onPress={model.dismissSuggestion}
                   />
                 </Block>

@@ -131,6 +131,8 @@ async function start(
   return { app, scope, response, compose };
 }
 
+jest.mock('@/app/feature-flags', () => ({ isGeminiAvailable: () => true }));
+
 test('audio Gemini đúng câu, còn dùng khi dựng lại service offline và tái tạo file thiếu', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'gstudy-reference-audio-'));
   const path = join(directory, 'app.sqlite');
@@ -228,16 +230,14 @@ test('Gemini nghe cả bài gộp nhiều câu, cache riêng với audio từng 
     const { files } = fileStore();
     const runtime = await start(database, files);
     const lesson = value(
-      await runtime.app
-        .library(runtime.scope)
-        .save(
-          {
-            title: 'Article',
-            sourceText: 'Good morning. Come in. Have a seat.',
-            tags: [],
-          },
-          null,
-        ),
+      await runtime.app.library(runtime.scope).save(
+        {
+          title: 'Article',
+          sourceText: 'Good morning. Come in. Have a seat.',
+          tags: [],
+        },
+        null,
+      ),
     );
     const document = value(
       await runtime.app.reader(runtime.scope).read(lesson.id),

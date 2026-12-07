@@ -133,6 +133,64 @@ test('all 30 lessons open through F01 with exact bilingual source and suggested-
     (await connection.database.execute('PRAGMA foreign_key_check')).rows,
   ).toEqual([]);
 });
+test('saving selected catalog words rolls back together and retries without creating Reader marks', async () => {
+  const db = connection.database;
+  const lessons = createLessonRepository(db, scope, now);
+  const materialId = await lessons.open(content.catalog.lessons[0]);
+  let inserts = 0;
+  const interrupted = createLessonRepository(
+    {
+      execute: (sql, params) => db.execute(sql, params),
+      transaction: work =>
+        db.transaction(tx =>
+          work({
+            execute: async (sql, params) => {
+              if (
+                sql.includes('INSERT INTO vocabulary_senses') &&
+                ++inserts === 2
+              ) {
+                throw new Error('Injected write failure');
+              }
+              return tx.execute(sql, params);
+            },
+          }),
+        ),
+    },
+    scope,
+    now,
+  );
+  await expect(interrupted.saveWords(materialId, [0, 1])).rejects.toBeDefined();
+  expect(inserts).toBe(2);
+  for (const table of [
+    'vocabulary',
+    'vocabulary_occurrences',
+    'review_cards',
+  ]) {
+    expect(
+      (await db.execute(`SELECT count(*) AS n FROM ${table}`)).rows,
+    ).toEqual([{ n: 0 }]);
+  }
+
+  expect(await lessons.saveWords(materialId, [0, 1])).toEqual({
+    added: 2,
+    alreadySaved: 0,
+    archived: 0,
+  });
+  expect(await lessons.saveWords(materialId, [0, 1])).toEqual({
+    added: 0,
+    alreadySaved: 2,
+    archived: 0,
+  });
+  for (const table of ['vocabulary', 'vocabulary_senses', 'review_cards']) {
+    expect(
+      (await db.execute(`SELECT count(*) AS n FROM ${table}`)).rows,
+    ).toEqual([{ n: 2 }]);
+  }
+  expect(
+    (await db.execute('SELECT id FROM vocabulary_occurrences')).rows,
+  ).toEqual([]);
+  expect((await db.execute('SELECT id FROM annotations')).rows).toEqual([]);
+});
 test('archive/delete do not restore themselves; edited sources reject the original quiz', async () => {
   const r = createLessonRepository(connection.database, scope, now);
   const l = content.catalog.lessons[0];

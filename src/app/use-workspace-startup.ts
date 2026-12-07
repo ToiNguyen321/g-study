@@ -52,14 +52,14 @@ export function useWorkspaceStartup(
   }, [initialize]);
   useEffect(() => {
     mounted.current = true;
-    generation.current++;
+    const token = ++generation.current;
     pending.current = null;
     retryCount.current = 0;
     setRetries(0);
     void run();
     return () => {
       mounted.current = false;
-      generation.current++;
+      generation.current = token + 1;
     };
   }, [run]);
   const issue = error !== null ? classifyStartupError(error) : null;

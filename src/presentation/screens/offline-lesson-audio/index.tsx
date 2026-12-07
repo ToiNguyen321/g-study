@@ -198,7 +198,7 @@ export function OfflineLessonAudioScreen({ route }: Route) {
                         : 'offlineTts.preview'
                     }
                     loading={preview.playback?.status === 'preparing'}
-                    variant="ghost"
+                    variant="outline"
                     onPress={() =>
                       preview.play(
                         {
@@ -243,7 +243,7 @@ export function OfflineLessonAudioScreen({ route }: Route) {
                     />
                     <Button
                       t18n="offlineTts.cancel"
-                      variant="ghost"
+                      variant="outline"
                       disabled={!!model.stopping}
                       onPress={() => model.stop('cancelled')}
                     />
@@ -267,7 +267,7 @@ export function OfflineLessonAudioScreen({ route }: Route) {
                         job?.state === 'interrupted') && (
                         <Button
                           t18n="offlineTts.cancel"
-                          variant="ghost"
+                          variant="outline"
                           onPress={() => model.stop('cancelled')}
                         />
                       )}

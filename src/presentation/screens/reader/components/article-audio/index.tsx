@@ -4,6 +4,7 @@ import type { ComponentProps } from 'react';
 
 import { View } from 'react-native';
 
+import { isGeminiAvailable } from '@/app/feature-flags';
 import { useLocalWorkspace } from '@/app/local-workspace-provider';
 import { composeSampleAudio } from '@/di/sample-audio';
 import { sampleAudioDefaultVoice } from '@/domain/entities/audio/sample-audio';
@@ -30,7 +31,7 @@ type Props = Omit<ComponentProps<typeof MaterialAudio>, 'offlineConfig'> & {
 
 /** Resolves the current offline configuration so both providers can play inside Reader. */
 export function ReaderArticleAudio({ provider, ...props }: Props) {
-  return provider === 'kitten' ? (
+  return !isGeminiAvailable() || provider === 'kitten' ? (
     <KittenArticleAudio {...props} />
   ) : (
     <MaterialAudio {...props} embedded />
@@ -60,27 +61,28 @@ function KittenArticleAudio(props: Omit<Props, 'provider'>) {
     async function resolveAudio() {
       const result = await tts.settingsFor({ materialId: id, contentVersion });
       const config = result.kind === 'right' ? result.value : null;
-      const offline = config
-        ? await Promise.all(
-            segments.map(segment =>
-              tts.readSentence(
-                {
-                  materialId: id,
-                  contentVersion,
-                  segmentId: segment.id,
-                  text: segment.text,
-                },
-                config,
+      const offline =
+        isGeminiAvailable() && config
+          ? await Promise.all(
+              segments.map(segment =>
+                tts.readSentence(
+                  {
+                    materialId: id,
+                    contentVersion,
+                    segmentId: segment.id,
+                    text: segment.text,
+                  },
+                  config,
+                ),
               ),
-            ),
-          )
-        : [];
+            )
+          : [];
       // Prefer a complete offline article; a saved Gemini article remains playable
       // without installing a model or granting consent to synthesize it again.
       let cachedGemini = false;
       if (
-        !config ||
-        offline.some(clip => clip.kind === 'left' || !clip.value)
+        isGeminiAvailable() &&
+        (!config || offline.some(clip => clip.kind === 'left' || !clip.value))
       ) {
         const { audio } = composeSampleAudio(
           { ownerId: profile.id, languageProfileId: languageProfile.id },

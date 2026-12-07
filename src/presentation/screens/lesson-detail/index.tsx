@@ -1,4 +1,3 @@
-import notices from '@/data/repositories/learning/content-notices.json';
 import type { StaticScreenProps } from '@react-navigation/native';
 import { Block } from '@/presentation/components/block';
 import { Button } from '@/presentation/components/button';
@@ -7,7 +6,7 @@ import { ScreenWrapper } from '@/presentation/components/screen-wrapper';
 import { Text } from '@/presentation/components/text';
 import { useLessonDetail } from './hook';
 
-/** Local provenance and lesson summary. Reading never requires an audio/model download. */
+/** Shows the lesson summary and learner-facing source information. */
 export function LessonDetailScreen({
   route,
 }: StaticScreenProps<{ lessonId: string }>) {
@@ -39,13 +38,14 @@ export function LessonDetailScreen({
               <Text>{l.descriptionVi}</Text>
               <Text t18n="learning.lessonContents" />
               <Text t18n="learning.audioOptional" tone="secondary" />
-              <Text variant="sectionTitle" t18n="learning.source" />
-              <Text>{l.provenance.author}</Text>
-              <Text>{l.provenance.sourceUrl}</Text>
-              <Text>{l.provenance.license ?? l.provenance.attribution}</Text>
-              <Text>{l.provenance.attribution}</Text>
-              <Text>{notices.attribution}</Text>
-              <Text>{notices.cmudictLicense}</Text>
+              <Block gap="xs">
+                <Text
+                  variant="sectionTitle"
+                  t18n="learning.source"
+                  accessibilityRole="header"
+                />
+                <Text t18n="learning.sourceDescription" tone="secondary" />
+              </Block>
               {m.progress?.unavailable && (
                 <Text t18n="learning.unavailable" tone="warning" />
               )}

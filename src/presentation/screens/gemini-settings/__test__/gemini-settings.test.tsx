@@ -11,6 +11,8 @@ import { findNative, press, render } from '../../../../../test-utils/render';
 
 const mockConnection = openTestDatabase();
 
+jest.mock('@/app/feature-flags', () => ({ isGeminiAvailable: () => true }));
+
 jest.mock('@/infrastructure/storage/open-local-database', () => ({
   openLocalDatabase: async () => mockConnection.database,
 }));
@@ -77,7 +79,9 @@ test('chủ động kiểm tra và lưu key, dịch câu mẫu bằng key đã l
   await press(findNative(root, 'home.settings')[0]);
   expect(findNative(root, 'settings.gemini.key')).toHaveLength(0);
   const [tools] = findNative(root, 'settings.tools');
-  expect(findNative(tools, 'settings.gemini.open')).toHaveLength(1);
+  const [ai] = findNative(root, 'settings.ai');
+  expect(findNative(ai, 'settings.gemini.open')).toHaveLength(1);
+  expect(findNative(tools, 'settings.learning.content')).toHaveLength(1);
   expect(findNative(tools, 'settings.audio.offline')).toHaveLength(1);
   expect(findNative(tools, 'settings.dictionary.offline')).toHaveLength(1);
   await press(findNative(root, 'settings.gemini.open')[0]);

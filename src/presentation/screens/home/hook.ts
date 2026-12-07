@@ -13,6 +13,7 @@ import { useMaterialEditorOverlay } from '@/presentation/components/material-edi
 import { useDashboard } from '@/presentation/hooks/use-dashboard';
 import { useLibrary } from '@/presentation/hooks/use-library';
 
+/** Loads the current dashboard and owns navigation and sample creation for Home. */
 export function useHomeViewModel() {
   const dashboard = useDashboard();
   const library = useLibrary();
@@ -118,9 +119,10 @@ export function useHomeViewModel() {
       : null;
   const error: DashboardError | null =
     currentResult?.kind === 'left' ? currentResult.error : null;
+  const openPractice = () =>
+    navigation.navigate('Tabs', { screen: 'Practice' });
 
   return {
-    result: currentResult,
     loading,
     canRetry: !loading && retryCount.current < 3,
     retryExhausted: !loading && retryCount.current >= 3,
@@ -130,6 +132,7 @@ export function useHomeViewModel() {
     sampleError,
     openSample,
     openImport: () => navigation.navigate('VocabularyImport'),
+    openPractice,
     refresh: () => {
       if (refreshing.current || retryCount.current >= 3) return;
       refreshing.current = true;
@@ -159,7 +162,7 @@ export function useHomeViewModel() {
           direction: 'forward',
         });
       } else {
-        navigation.navigate('Tabs', { screen: 'Practice' });
+        openPractice();
       }
     },
     openListening: () => {
@@ -171,7 +174,7 @@ export function useHomeViewModel() {
           mode: 'listen',
         });
       } else {
-        navigation.navigate('Tabs', { screen: 'Practice' });
+        openPractice();
       }
     },
     openSpeaking: () => {
@@ -182,7 +185,7 @@ export function useHomeViewModel() {
           segmentId: target.segmentId,
         });
       } else {
-        navigation.navigate('Tabs', { screen: 'Practice' });
+        openPractice();
       }
     },
     openReview: () => navigation.navigate('Review'),

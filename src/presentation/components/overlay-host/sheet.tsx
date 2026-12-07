@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef } from 'react';
 import type { ComponentProps, ComponentRef } from 'react';
+import { View } from 'react-native';
 import BottomSheet, {
   BottomSheetBackdrop,
   BottomSheetHandle,
@@ -106,10 +107,12 @@ export function Sheet({
         >
           {body}
         </BottomSheetScrollView>
+      ) : options.fillContent ? (
+        // BottomSheetView is absolutely positioned and measures intrinsic content.
+        // Let the sheet bound forms whose own scroll view must leave space for a footer.
+        <View style={styles.root}>{body}</View>
       ) : (
-        <BottomSheetView style={options.fillContent ? styles.root : undefined}>
-          {body}
-        </BottomSheetView>
+        <BottomSheetView>{body}</BottomSheetView>
       )}
     </ThemedBottomSheet>
   );

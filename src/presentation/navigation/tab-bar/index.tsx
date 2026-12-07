@@ -13,7 +13,7 @@ const tabIcons: Record<string, IconName> = {
   Library: 'library',
   Vocabulary: 'vocabulary',
   Practice: 'practice',
-  Progress: 'progress',
+  Settings: 'settings',
 };
 
 /** Renders tab actions with FontAwesome SVG icons while delegating route state to React Navigation. */

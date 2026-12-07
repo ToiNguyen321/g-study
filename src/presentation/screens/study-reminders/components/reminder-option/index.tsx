@@ -135,7 +135,7 @@ export function ReminderOption({
             />
             <Button
               t18n="common.cancel"
-              variant="ghost"
+              variant="outline"
               disabled={busy}
               onPress={() => setEditing(false)}
               testID={`reminders.${kind}.cancelTime`}

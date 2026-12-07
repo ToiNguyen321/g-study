@@ -30,6 +30,11 @@ import { onboardingTargetMigration } from './migrations/025-onboarding-target';
 
 import { learningContentMigration } from './migrations/026-learning-content';
 
+import { learningAnalyticsMigration } from './migrations/027-learning-analytics';
+import { studySegmentContentVersionMigration } from './migrations/028-study-segment-content-version';
+import { studySegmentCheckpointMetadataMigration } from './migrations/029-study-segment-checkpoint-metadata';
+import { studySegmentAttemptMigration } from './migrations/030-study-segment-attempt';
+
 const migrations = [
   localProfileMigration,
   libraryMigration,
@@ -57,6 +62,10 @@ const migrations = [
   bootstrapStateMigration,
   onboardingTargetMigration,
   learningContentMigration,
+  learningAnalyticsMigration,
+  studySegmentContentVersionMigration,
+  studySegmentCheckpointMetadataMigration,
+  studySegmentAttemptMigration,
 ];
 
 /** Enables connection constraints and upgrades to the current schema without dropping data. */
@@ -100,8 +109,13 @@ export async function migrateLocalDatabase(database: SqliteDatabase) {
             );
           }
         }
-        for (const statement of migrations[index]) {
-          await transaction.execute(statement);
+        const migration = migrations[index];
+        if (typeof migration === 'function') {
+          await migration(transaction);
+        } else {
+          for (const statement of migration) {
+            await transaction.execute(statement);
+          }
         }
         if (index === 23) {
           // Capture the pre-migration schema version, not whether user data happens to be empty.

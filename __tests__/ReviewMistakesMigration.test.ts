@@ -103,7 +103,7 @@ test('migration 12 → 13 giữ từ vựng và thẻ ôn hiện có; rollback t
     await database.execute('DROP TABLE review_logs');
     await migrateLocalDatabase(database);
     expect((await database.execute('PRAGMA user_version')).rows).toEqual([
-      { user_version: 17 },
+      { user_version: 30 },
     ]);
     expect(value(await vocabulary.get(wordId)).senses).toHaveLength(1);
     expect(

@@ -107,7 +107,7 @@ export function MaterialEditor(props: MaterialEditorProps) {
                 )}
                 <Button
                   t18n="common.continueEditing"
-                  variant="ghost"
+                  variant="outline"
                   disabled={model.saving}
                   onPress={() => model.setConfirmation(null)}
                   testID="library.editor.continue"

@@ -47,6 +47,7 @@ test('Reader saves checked word notes to Vocabulary, edits existing words, and r
   await click('library.editor.save');
   await click('library.preview.read');
 
+  expect(findNative(root, 'learning.reader.suggestions')).toHaveLength(0);
   expect(findNative(root, 'reader.select')[0].props.accessibilityLabel).toBe(
     translate('reader.annotation.noteWord'),
   );
@@ -115,6 +116,18 @@ test('Reader saves checked word notes to Vocabulary, edits existing words, and r
     false,
   );
   await enter('reader.annotation.note', 'Reader only');
+  await click('reader.annotation.word.10');
+  await click('reader.annotation.word.0');
+  expect(findNative(root, checkbox)[0].props.accessibilityState.checked).toBe(
+    true,
+  );
+  expect(noteValue()).toBe('');
+  await click('reader.annotation.word.0');
+  await click('reader.annotation.word.10');
+  expect(findNative(root, checkbox)[0].props.accessibilityState.checked).toBe(
+    false,
+  );
+  expect(noteValue()).toBe('Reader only');
   await click('reader.annotation.save');
 
   expect((await mockConnection.database.execute(query)).rows).toEqual([
@@ -274,4 +287,73 @@ test('offline dictionary suggestions preserve manual notes and apply only to the
   } finally {
     manager.mockRestore();
   }
+});
+
+test('reselecting a highlight edits the same annotation and discard confirmation preserves the draft', async () => {
+  const root = await render(<App />);
+  const skip = findNative(root, 'onboarding.skip')[0];
+  if (skip) await press(skip);
+  const click = async (id: string) => press(findNative(root, id)[0]);
+  const input = (id: string) =>
+    root.findAllByType(TextInput).find(node => node.props.testID === id)!;
+  const enter = async (id: string, value: string) => {
+    await act(async () => input(id).props.onChangeText(value));
+  };
+
+  await click('navigation.tab.library');
+  await click('library.button.add');
+  await enter('library.editor.input.title', 'Annotation update QA');
+  await enter('library.editor.input.source', 'Bright light shines.');
+  await click('library.editor.save');
+  await click('library.preview.read');
+  await click('reader.select');
+  await click('reader.annotation.word.0');
+  await click('reader.annotation.color.blue');
+  const readMarks = async () =>
+    (
+      await mockConnection.database.execute(
+        `SELECT a.id, a.kind, a.note, a.color FROM annotations a
+       JOIN materials m ON m.id = a.material_id
+       WHERE m.title = ? AND a.deleted_at IS NULL`,
+        ['Annotation update QA'],
+      )
+    ).rows;
+  const save = 'reader.annotation.save';
+  expect(findNative(root, save)[0].props.accessibilityState.disabled).toBe(
+    true,
+  );
+  await click('reader.annotation.highlight');
+  const [highlight] = await readMarks();
+  expect(highlight).toMatchObject({ kind: 'highlight', color: 'blue' });
+
+  await click('reader.select');
+  await click('reader.annotation.word.0');
+  expect(
+    findNative(root, 'reader.annotation.color.blue')[0].props.accessibilityState
+      .checked,
+  ).toBe(true);
+  expect(findNative(root, save)[0].props.accessibilityState.disabled).toBe(
+    true,
+  );
+  await enter('reader.annotation.note', 'Lights and shadows');
+  expect(findNative(root, 'reader.annotation.highlight')).toHaveLength(0);
+
+  await click('reader.annotation.vocabulary');
+  const footer = findNative(root, 'reader.annotation.sheet.footer')[0];
+  expect(findNative(footer, 'reader.annotation.confirm')).toHaveLength(1);
+  expect(await readMarks()).toEqual([highlight]);
+  await click('reader.annotation.continue');
+  expect(input('reader.annotation.note').props.value).toBe(
+    'Lights and shadows',
+  );
+  expect(findNative(footer, save)).toHaveLength(1);
+  await click(save);
+  expect(await readMarks()).toEqual([
+    {
+      id: highlight.id,
+      kind: 'note',
+      note: 'Lights and shadows',
+      color: 'blue',
+    },
+  ]);
 });

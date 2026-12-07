@@ -74,10 +74,77 @@ async function preview(root: ReactTestInstance) {
   expect(findNative(root, 'import.preview.screen')).toHaveLength(1);
 }
 
+test('format options explain the matching input example and column mapping', async () => {
+  const root = await startImport();
+  await press(findNative(root, 'import.options')[0]);
+  await press(findNative(root, 'import.format.line')[0]);
+  expect(findNative(root, 'import.format.help')[0].props.children).toContain(
+    'habit',
+  );
+  expect(findNative(root, 'import.format.help')[0].props.children).toContain(
+    'không có nghĩa',
+  );
+
+  await press(findNative(root, 'import.format.pipe')[0]);
+  expect(findNative(root, 'import.format.help')[0].props.children).toContain(
+    'habit | thói quen',
+  );
+
+  await press(findNative(root, 'import.format.csv')[0]);
+  expect(findNative(root, 'import.format.help')[0].props.children).toContain(
+    'habit,thói quen',
+  );
+  await press(
+    findByRole(root, 'button').find(
+      node => node.props.accessibilityLabel === translate('import.columns'),
+    )!,
+  );
+  expect(findNative(root, 'import.mapping.help')[0].props.children).toContain(
+    'cột 1',
+  );
+  const apply = findByRole(root, 'button').find(
+    node => node.props.accessibilityLabel === translate('import.applyOptions'),
+  );
+  expect(apply).toBeDefined();
+  await press(apply!);
+  expect(findNative(root, 'import.input.example')[0].props.children).toContain(
+    'habit,thói quen',
+  );
+});
+
+test('the built-in CSV example fills the input with words and meanings', async () => {
+  const root = await startImport();
+  await press(findNative(root, 'import.useCsvExample')[0]);
+  expect(
+    root
+      .findAllByType(TextInput)
+      .find(node => node.props.testID === 'import.input')?.props.value,
+  ).toBe('term,meaning\nhabit,thói quen\nskill,kỹ năng\ntake part,tham gia');
+  expect(findNative(root, 'import.input.example')[0].props.children).toContain(
+    'habit,thói quen',
+  );
+  await preview(root);
+  expect(findNative(root, 'import.row.0.termText')[0].props.children).toBe(
+    'habit',
+  );
+  expect(findNative(root, 'import.row.0.meaningText')[0].props.children).toBe(
+    'thói quen',
+  );
+});
+
 test('compact import previews, edits, deselects and commits real data before opening its deck', async () => {
   const root = await startImport();
   await enter(root, 'import.input', 'habit | thói quen\nskill | kỹ năng');
   await preview(root);
+  const [footer] = findNative(root, 'import.preview.screen.footer');
+  expect(
+    footer.findAll(
+      node =>
+        typeof node.type === 'string' &&
+        node.type.toLowerCase() === 'view' &&
+        node.children.some(child => typeof child === 'string'),
+    ),
+  ).toHaveLength(0);
   // Tools are hidden until requested, leaving the list and fixed save action visible.
   expect(
     findByRole(root, 'button').some(
@@ -85,7 +152,9 @@ test('compact import previews, edits, deselects and commits real data before ope
     ),
   ).toBe(false);
   jest.useFakeTimers();
-  await enter(root, 'import.row.0.meaning', 'tập quán');
+  await press(findNative(root, 'import.row.0.edit')[0]);
+  await enter(root, 'import.itemEditor.meaning', 'tập quán');
+  await press(findNative(root, 'import.itemEditor.save')[0]);
   await act(async () => {
     jest.advanceTimersByTime(350);
   });
@@ -118,6 +187,56 @@ test('compact import previews, edits, deselects and commits real data before ope
   ).toBe(true);
 });
 
+test('individual draft items can be added and removed while preserving the original entry', async () => {
+  const root = await startImport();
+  await enter(root, 'import.input', 'habit | thói quen');
+  await preview(root);
+
+  await press(findNative(root, 'import.addItem')[0]);
+  await enter(root, 'import.itemEditor.term', 'skill');
+  await enter(root, 'import.itemEditor.meaning', 'kỹ năng');
+  await press(findNative(root, 'import.itemEditor.save')[0]);
+  expect(findNative(root, 'import.row.1.termText')[0].props.children).toBe(
+    'skill',
+  );
+  expect(findNative(root, 'import.row.0.termText')[0].props.children).toBe(
+    'habit',
+  );
+  expect(findNative(root, 'import.row.0.meaningText')[0].props.children).toBe(
+    'thói quen',
+  );
+
+  const alert = jest.spyOn(Alert, 'alert');
+  await press(findNative(root, 'import.row.1.remove')[0]);
+  expect(alert).toHaveBeenCalledWith(
+    translate('import.removeTitle'),
+    translate('import.removeMessage'),
+    expect.any(Array),
+  );
+  jest.useFakeTimers();
+  await act(async () => alert.mock.calls[0][2]![1].onPress?.());
+  await act(async () => {
+    jest.advanceTimersByTime(350);
+  });
+  jest.useRealTimers();
+  expect(findNative(root, 'import.row.1')).toHaveLength(0);
+  await press(findNative(root, 'import.save')[0]);
+  expect(
+    (
+      await mockConnection.database.execute(
+        'SELECT surface_form FROM vocabulary',
+      )
+    ).rows,
+  ).toEqual([{ surface_form: 'habit' }]);
+  expect(
+    (
+      await mockConnection.database.execute(
+        'SELECT meaning FROM vocabulary_senses',
+      )
+    ).rows,
+  ).toEqual([{ meaning: 'thói quen' }]);
+});
+
 test('save failure keeps the preview editable and retry commits without duplication', async () => {
   const root = await startImport();
   await enter(root, 'import.input', 'habit | thói quen');
@@ -134,11 +253,9 @@ test('save failure keeps the preview editable and retry commits without duplicat
       )
     ).rows[0].count,
   ).toBe(0);
-  expect(
-    root
-      .findAllByType(TextInput)
-      .find(node => node.props.testID === 'import.row.0.meaning')?.props.value,
-  ).toBe('thói quen');
+  expect(findNative(root, 'import.row.0.meaningText')[0].props.children).toBe(
+    'thói quen',
+  );
   await mockConnection.database.execute('DROP TRIGGER fail_ui_import');
   await press(findNative(root, 'import.save')[0]);
   expect(findNative(root, 'import.preview.screen')).toHaveLength(0);
@@ -223,11 +340,9 @@ test('rechecking a stale preview preserves row edits and requests consent for th
     jest.advanceTimersByTime(350);
   });
   jest.useRealTimers();
-  expect(
-    root
-      .findAllByType(TextInput)
-      .find(node => node.props.testID === 'import.row.0.meaning')?.props.value,
-  ).toBe('thói quen');
+  expect(findNative(root, 'import.row.0.meaningText')[0].props.children).toBe(
+    'thói quen',
+  );
   const alert = jest.spyOn(Alert, 'alert');
   await press(findNative(root, 'import.save')[0]);
   expect(alert.mock.calls[0][1]).toContain(
@@ -252,7 +367,7 @@ test('rechecking a stale preview preserves row edits and requests consent for th
   ).toBe(1);
 });
 
-test('opening a newly imported deck does not offer to resume an unfinished session from another custom deck', async () => {
+test('a newly imported deck can start without reopening an interrupted run from another deck', async () => {
   const workspace = await localApp.initialize();
   if (workspace.kind === 'left') throw workspace.error;
   const scope = {
@@ -290,11 +405,14 @@ test('opening a newly imported deck does not offer to resume an unfinished sessi
     )!,
   );
   expect(findNative(root, 'review.resume')).toHaveLength(0);
+  await press(findNative(root, 'review.start')[0]);
+  expect(findNative(root, 'review.card.term')[0].props.children).toBe('new');
   expect(
     (
       await mockConnection.database.execute(
-        "SELECT deck_id FROM review_study_sessions WHERE status = 'active'",
+        'SELECT status, current_item_id FROM review_study_sessions WHERE id = ?',
+        [started.value.session.id],
       )
     ).rows,
-  ).toEqual([{ deck_id: old.value.deckId }]);
+  ).toEqual([{ status: 'ended', current_item_id: null }]);
 });

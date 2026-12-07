@@ -17,6 +17,24 @@ import { findByRole, findNative, press, render } from '../test-utils/render';
 jest.mock('@/di/local-app', () => ({
   localApp: {
     initialize: () => mockInitialize(),
+    // Theme/startup tests isolate analytics storage at the app boundary. T20 has separate real-SQLite flow coverage.
+    analytics: () => ({
+      home: async () => ({
+        preferences: {
+          dailyMinutes: 20,
+          trackingStartedAt: '2026-12-07T00:00:00Z',
+        },
+        week: [],
+        today: { newWords: 0, reviewedCards: 0, submitted: 0 },
+      }),
+      preferences: async () => ({
+        dailyMinutes: 20,
+        trackingStartedAt: '2026-12-07T00:00:00Z',
+      }),
+    }),
+    placement: () => ({ level: async () => null }),
+    lessons: () => ({ progress: async () => [] }),
+    learningCatalog: async () => ({ lessons: [], decks: [] }),
     setThemeMode: (scope: LocalWorkspace['settings'], mode: ThemeMode) =>
       mockSetThemeMode(scope, mode),
     library: () => ({
@@ -96,7 +114,7 @@ beforeEach(() => {
 
 test('opens Home and switches to Settings', async () => {
   const root = await render(<App />);
-  const [homeTab, libraryTab, vocabularyTab, practiceTab, progressTab] =
+  const [homeTab, libraryTab, vocabularyTab, practiceTab, settingsTab] =
     findByRole(root, 'tab');
   expect(libraryTab.props.accessibilityLabel).toBe(translate('library.title'));
   expect(vocabularyTab.props.accessibilityLabel).toBe(
@@ -105,8 +123,8 @@ test('opens Home and switches to Settings', async () => {
   expect(practiceTab.props.accessibilityLabel).toBe(
     translate('practice.title'),
   );
-  expect(progressTab.props.accessibilityLabel).toBe(
-    translate('progress.title'),
+  expect(settingsTab.props.accessibilityLabel).toBe(
+    translate('settings.title'),
   );
   expect(homeTab.props.accessibilityLabel).toBe(translate('home.title'));
   expect(homeTab.props.accessibilityState.selected).toBe(true);
@@ -124,8 +142,8 @@ test('opens Home and switches to Settings', async () => {
     ),
   ).toHaveLength(1);
 
-  await press(findNative(root, 'settings.header.back')[0]);
-  expect(findNative(root, 'settings.screen.root')).toHaveLength(0);
+  expect(findNative(root, 'settings.header.back')).toHaveLength(0);
+  await press(homeTab);
   expect(homeTab.props.accessibilityState.selected).toBe(true);
 });
 

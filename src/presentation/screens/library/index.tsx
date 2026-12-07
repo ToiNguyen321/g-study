@@ -225,7 +225,7 @@ export function LibraryScreen() {
                   }
                   testID="library.empty"
                 />
-              ) : null
+              ) : undefined
             }
             renderItem={({ item }) => (
               <MaterialCard

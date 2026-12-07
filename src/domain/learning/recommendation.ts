@@ -1,3 +1,4 @@
+import { learningLevels } from './content';
 import type {
   LearningLevel,
   LessonDefinition,
@@ -19,14 +20,23 @@ export function nextLesson(
     return p && !p.completed && !p.unavailable && !p.sourceChanged;
   });
   if (active) return active;
+  const remaining = ordered.filter(l => !states.has(l.id));
+  const selectedLevel = level ?? 'A2';
+  // Exhausting a band suggests another available lesson without changing the learner's preference.
   return (
-    ordered
-      .filter(l => l.level === (level ?? 'A2') && !states.has(l.id))
+    remaining
+      .filter(l => l.level === selectedLevel)
       .sort(
         (a, b) =>
           Number(b.topic === topic) - Number(a.topic === topic) ||
           a.order - b.order ||
           a.id.localeCompare(b.id),
-      )[0] ?? null
+      )[0] ??
+    remaining.find(
+      l =>
+        learningLevels.indexOf(l.level) > learningLevels.indexOf(selectedLevel),
+    ) ??
+    remaining[0] ??
+    null
   );
 }

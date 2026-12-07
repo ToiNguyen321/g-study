@@ -65,7 +65,12 @@ export function CatalogFilters({
           />
         ))}
       </ScrollView>
-      <Button t18n="learning.reset" variant="ghost" onPress={onReset} />
+      <Button
+        t18n="learning.reset"
+        variant="outline"
+        onPress={onReset}
+        testID="learning.catalog.filters.reset"
+      />
     </Block>
   );
 }

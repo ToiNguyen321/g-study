@@ -1,8 +1,8 @@
 import { Pressable, View } from 'react-native';
 import type { Question } from '@/domain/learning/content';
 import { Block } from '@/presentation/components/block';
-import { Icon } from '@/presentation/components/icon';
 import { Text } from '@/presentation/components/text';
+import { QuestionReview } from './review';
 import { styles } from './styles';
 /** Radio options expose the selected ID only. Keys/rationales are revealed after durable submission. */
 export function LearningQuestion({
@@ -18,6 +18,10 @@ export function LearningQuestion({
   disabled?: boolean;
   submitted?: boolean;
 }) {
+  if (submitted) {
+    return <QuestionReview question={question} selected={selected} />;
+  }
+
   return (
     <Block gap="lg">
       <Text variant="sectionTitle" accessibilityRole="header">
@@ -31,9 +35,9 @@ export function LearningQuestion({
             accessibilityLabel={option.text}
             accessibilityState={{
               checked: selected === option.id,
-              disabled: disabled || submitted,
+              disabled,
             }}
-            disabled={disabled || submitted}
+            disabled={disabled}
             onPress={() => onSelect(option.id)}
             style={[styles.option, selected === option.id && styles.selected]}
             testID={`learning.option.${option.id}`}
@@ -48,26 +52,19 @@ export function LearningQuestion({
                 {option.text}
               </Text>
             </View>
-            {selected === option.id && (
-              <Icon name="check" tone="action" size="sm" />
-            )}
+            <View
+              style={[
+                styles.radio,
+                selected === option.id && styles.radioSelected,
+              ]}
+              importantForAccessibility="no-hide-descendants"
+              accessibilityElementsHidden
+            >
+              {selected === option.id && <View style={styles.radioDot} />}
+            </View>
           </Pressable>
         ))}
       </Block>
-      {submitted && (
-        <View style={styles.feedback}>
-          <Text t18n="learning.correctAnswer" variant="label" />
-          <Text>
-            {
-              question.options.find(o => o.id === question.correctOptionId)
-                ?.text
-            }
-          </Text>
-          <Text tone="secondary" variant="bodySmall">
-            {question.rationaleVi}
-          </Text>
-        </View>
-      )}
     </Block>
   );
 }

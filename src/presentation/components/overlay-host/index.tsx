@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import type { ReactNode } from 'react';
 import { Modal } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -10,8 +11,18 @@ import { styles } from './styles';
 import { Toast } from './toast';
 
 /** Mounts one active blocking surface and one toast for the whole app. */
-export function OverlayProvider({ children }: { children: ReactNode }) {
+export function OverlayProvider({
+  children,
+  onBlockingChange,
+}: {
+  children: ReactNode;
+  onBlockingChange?: (blocked: boolean) => void;
+}) {
   const { actions, dialog, toast } = useOverlayEntries();
+  useEffect(() => {
+    onBlockingChange?.(dialog !== null);
+    return () => onBlockingChange?.(false);
+  }, [dialog, onBlockingChange]);
   const toastNode = toast && <Toast key={toast.id} entry={toast} />;
 
   return (

@@ -21,6 +21,8 @@ const mockReadRecording = jest.fn(async () =>
   encodeAudioBase64(new Uint8Array(5120)),
 );
 const mockGeminiRequest = jest.fn<Promise<string>, []>();
+jest.mock('@/app/feature-flags', () => ({ isGeminiAvailable: () => true }));
+
 jest.mock('@/specs/NativeGStudyGemini', () => ({
   configurationId: async () => 'speaking-config',
   digest: async () => 'b'.repeat(64),

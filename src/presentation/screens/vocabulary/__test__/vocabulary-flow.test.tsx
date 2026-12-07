@@ -57,15 +57,22 @@ test('thêm từ offline, thêm nghĩa rồi đổi trạng thái, lưu trữ v�
   if (onboardingSkip) await press(onboardingSkip);
   await openTab(root, 'vocabulary.title');
   await tap(root, 'vocabulary.add');
-  await tap(root, 'vocabulary.editor.save');
-  expect(
-    root.findAll(
-      node =>
-        typeof node.type === 'string' &&
-        node.props.children === translate('vocabulary.error.termRequired'),
-    ).length,
-  ).toBeGreaterThan(0);
+  const save = () => findNative(root, 'vocabulary.editor.save')[0];
+  expect(save().props.accessibilityState.disabled).toBe(true);
   await enter(root, 'vocabulary.editor.term', 'learning');
+  expect(save().props.accessibilityState.disabled).toBe(true);
+  await enter(root, 'vocabulary.editor.meaning', '   ');
+  expect(save().props.accessibilityState.disabled).toBe(true);
+  expect(
+    (
+      await mockConnection.database.execute(
+        'SELECT id FROM vocabulary WHERE normalized_form = ?',
+        ['learning'],
+      )
+    ).rows,
+  ).toHaveLength(0);
+  await enter(root, 'vocabulary.editor.meaning', 'việc học');
+  expect(save().props.accessibilityState.disabled).toBe(false);
   await tap(root, 'vocabulary.editor.save');
   await tap(root, 'vocabulary.open');
   expect(findNative(root, 'vocabulary.detail')).toHaveLength(1);

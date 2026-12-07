@@ -1,9 +1,10 @@
 import type { ImportItem } from '@/domain/use-cases/vocabulary/import-parser';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useLocalWorkspace } from '@/app/local-workspace-provider';
 import type { DictionarySense } from '@/domain/services/offline-dictionary';
 import type { AiOutputs } from '@/domain/entities/ai/ai';
+import { englishLanguageProcessor } from '@/domain/services/english-language-processor';
 import { useLearningSuggestion } from '@/presentation/hooks/use-learning-suggestion';
 import { readerWords } from '@/domain/use-cases/reader/selection';
 import type {
@@ -45,11 +46,16 @@ const emptySense = {
 
 type EditorChoice = Exclude<SenseChoice, { kind: 'new' }> | { kind: 'new' };
 
-type Duplicate = {
+type WordLookup = {
   term: string;
   type: WordDraft['type'];
-  word: VocabularyDetail;
+  word: VocabularyDetail | null;
 };
+
+/** Catalog suggestions use the short form when saved without a Reader range. */
+export function isSuggestedVocabulary(mode: VocabularyEditorMode) {
+  return mode.kind === 'create' && !mode.source && !!mode.suggestion;
+}
 
 function initialWord(mode: VocabularyEditorMode): WordDraft {
   if (mode.kind === 'word') {
@@ -57,7 +63,10 @@ function initialWord(mode: VocabularyEditorMode): WordDraft {
       mode.original;
     return { surfaceForm, type, personalNote, lemma, phonetic, partOfSpeech };
   }
-  const surfaceForm = mode.kind === 'create' ? mode.source?.text ?? '' : '';
+  const surfaceForm =
+    mode.kind === 'create'
+      ? mode.source?.text ?? mode.suggestion?.term ?? ''
+      : '';
   return {
     surfaceForm,
     type: readerWords(surfaceForm).length > 1 ? 'phrase' : 'word',
@@ -100,13 +109,15 @@ export function useVocabularyEditor({
   );
   const [word, setWord] = useState(baselineWord);
   const [sense, setSense] = useState<SenseDraft>(baselineSense);
-  const [duplicate, setDuplicate] = useState<Duplicate | null>(null);
+  const [lookupResult, setLookupResult] = useState<WordLookup | null>(null);
   const [choice, setChoice] = useState<EditorChoice | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [error, setError] = useState<VocabularyError | null>(null);
   const [saving, setSaving] = useState(false);
   const pending = useRef(false);
   const { surfaceForm, type } = word;
+  const compact = isSuggestedVocabulary(mode);
+  const requiresMeaning = mode.kind === 'create' && !mode.source;
 
   // Compare against the initial snapshot so no-op inputs, re-selected chips, or cleared text do not prompt.
   const dirty =
@@ -128,35 +139,63 @@ export function useVocabularyEditor({
       return;
     }
     let active = true;
-    const timer = setTimeout(() => {
+    const lookup = () => {
       vocabulary.find(surfaceForm, type).then(result => {
-        if (active && result.kind === 'right' && result.value) {
-          setDuplicate({ term: surfaceForm, type, word: result.value });
+        if (active) {
+          setLookupResult({
+            term: surfaceForm,
+            type,
+            word: result.kind === 'right' ? result.value : null,
+          });
         }
       });
-    }, 200);
+    };
+    if (compact) lookup();
+    const timer = compact ? undefined : setTimeout(lookup, 200);
     return () => {
       active = false;
-      clearTimeout(timer);
+      if (timer !== undefined) clearTimeout(timer);
     };
-  }, [mode.kind, surfaceForm, type, vocabulary]);
+  }, [compact, mode.kind, surfaceForm, type, vocabulary]);
+
+  const currentLookup =
+    lookupResult?.term === surfaceForm && lookupResult.type === type
+      ? lookupResult
+      : null;
+  const match = currentLookup?.word ?? null;
+  const checkingSuggestion = compact && !!surfaceForm.trim() && !currentLookup;
+  const normalizedMeaning = englishLanguageProcessor.normalize(sense.meaning);
+  const suggestionAlreadySaved =
+    compact &&
+    !!normalizedMeaning &&
+    !!match?.senses.some(
+      existing =>
+        englishLanguageProcessor.normalize(existing.meaning) ===
+        normalizedMeaning,
+    );
+  const missingRequiredFields =
+    requiresMeaning &&
+    (!englishLanguageProcessor.normalize(surfaceForm) ||
+      choice?.kind === 'none' ||
+      (!normalizedMeaning && choice?.kind !== 'existing'));
+  const needsDuplicateChoice =
+    mode.kind === 'create' && !!match && !compact && !choice;
+  const saveBlocked =
+    ai.loading ||
+    !!match?.archived ||
+    checkingSuggestion ||
+    suggestionAlreadySaved ||
+    missingRequiredFields;
+
+  const requestClose = useCallback(() => {
+    if (pending.current) return;
+    if (dirty) setConfirmDiscard(true);
+    else dismiss();
+  }, [dirty, dismiss]);
 
   useEffect(() => {
-    registerClose(() => {
-      if (!pending.current) {
-        if (dirty) {
-          setConfirmDiscard(true);
-        } else {
-          dismiss();
-        }
-      }
-    });
-  }, [dirty, dismiss, registerClose]);
-
-  const match =
-    duplicate?.term === surfaceForm && duplicate.type === type
-      ? duplicate.word
-      : null;
+    registerClose(requestClose);
+  }, [registerClose, requestClose]);
 
   function changeWord<T extends keyof WordDraft>(key: T, value: WordDraft[T]) {
     if ((word[key] ?? '') === (value ?? '')) return;
@@ -165,7 +204,7 @@ export function useVocabularyEditor({
       if (key === 'surfaceForm')
         setSense(current => ({ ...current, sourceAttribution: undefined }));
       setChoice(null);
-      setDuplicate(null);
+      setLookupResult(null);
       setSuggestion(null);
       ai.setError(null);
     }
@@ -183,10 +222,10 @@ export function useVocabularyEditor({
   }
 
   async function save() {
-    if (pending.current || confirmDiscard || ai.loading) {
+    if (pending.current || confirmDiscard || saveBlocked) {
       return;
     }
-    if (mode.kind === 'create' && match && !choice) {
+    if (needsDuplicateChoice) {
       setError({ code: 'duplicateWord', existingId: match.id });
       return;
     }
@@ -216,7 +255,7 @@ export function useVocabularyEditor({
         if (result.error.code === 'duplicateWord' && mode.kind === 'create') {
           const checked = await vocabulary.get(result.error.existingId);
           if (checked.kind === 'right') {
-            setDuplicate({ term: surfaceForm, type, word: checked.value });
+            setLookupResult({ term: surfaceForm, type, word: checked.value });
           } else {
             setError(checked.error);
           }
@@ -316,6 +355,11 @@ export function useVocabularyEditor({
     saving,
     confirmDiscard,
     setConfirmDiscard,
+    requestClose,
+    requiresMeaning,
+    saveDisabled: saveBlocked || needsDuplicateChoice,
+    suggestionAlreadySaved,
+    checkingSuggestion,
     changeWord,
     changeSense,
     save,

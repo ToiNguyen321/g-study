@@ -1,4 +1,5 @@
 import { useLocalWorkspace } from '@/app/local-workspace-provider';
+import { localApp } from '@/di/local-app';
 import { studyReminders } from '@/di/study-reminders';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -28,7 +29,8 @@ import { useCardFlip } from './components/card-flip';
 export type ReviewDeckScope =
   | { kind: 'all' }
   | { kind: 'material'; materialId: string }
-  | { kind: 'topic'; tag: string };
+  | { kind: 'topic'; tag: string }
+  | { kind: 'deck'; deckId: string };
 
 export const reviewMotion = {
   exit: 170,
@@ -70,6 +72,7 @@ export function useReviewViewModel(
   vocabularyId?: string,
   senseId?: string,
   deckId?: string,
+  showStatsInitially = false,
 ) {
   const { profile, languageProfile, settings } = useLocalWorkspace();
   const review = useReview();
@@ -83,11 +86,10 @@ export function useReviewViewModel(
   const [decks, setDecks] = useState(emptyDecks);
   const [stats, setStats] = useState<ReviewDeckStats | null>(null);
   const [state, setState] = useState<StudyState | null>(null);
-  const [unfinished, setUnfinished] = useState<StudyState | null>(null);
   const [error, setError] = useState<ReviewError | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [statsVisible, setStatsVisible] = useState(false);
+  const [statsVisible, setStatsVisible] = useState(showStatsInitially);
   const cardFlip = useCardFlip();
   const { revealed, finish: finishFlip, reset: resetFlip } = cardFlip;
   const [hint, setHint] = useState(false);
@@ -175,22 +177,18 @@ export function useReviewViewModel(
   useEffect(() => {
     if (!focused) return;
     let active = true;
-    Promise.all([
-      review.decks(),
-      repository.current(),
-      review.dueQueue({ limit: 1, deckId }),
-    ]).then(([deckResult, sessionResult, statsResult]) => {
-      if (!active) return;
-      if (deckResult.kind === 'right') setDecks(deckResult.value);
-      if (sessionResult.kind === 'right') setUnfinished(sessionResult.value);
-      else setError(sessionResult.error);
-      if (statsResult.kind === 'right') setStats(statsResult.value.stats);
-      setLoading(false);
-    });
+    Promise.all([review.decks(), review.dueQueue({ limit: 1, deckId })]).then(
+      ([deckResult, statsResult]) => {
+        if (!active) return;
+        if (deckResult.kind === 'right') setDecks(deckResult.value);
+        if (statsResult.kind === 'right') setStats(statsResult.value.stats);
+        setLoading(false);
+      },
+    );
     return () => {
       active = false;
     };
-  }, [focused, request, review, repository, deckId]);
+  }, [focused, request, review, deckId]);
 
   useEffect(() => {
     if (!focused) return;
@@ -224,7 +222,7 @@ export function useReviewViewModel(
     const delay = Math.max(0, Date.parse(state.waitingUntil) - Date.now());
     const timer = setTimeout(() => {
       if (pending.current) return;
-      repository.resume(id).then(result => {
+      repository.refresh(id).then(result => {
         if (!mounted.current || pending.current) return;
         if (result.kind === 'right') {
           resetCard();
@@ -267,7 +265,6 @@ export function useReviewViewModel(
   function showState(next: StudyState) {
     resetCard();
     setState(next);
-    setUnfinished(next.session.status === 'ended' ? null : next);
   }
 
   function timing(
@@ -369,17 +366,41 @@ export function useReviewViewModel(
     cardFlip.flip(allowMotion.current);
   }
 
-  const deckScope: ReviewDeckScope = config.materialId
+  const deckScope: ReviewDeckScope = config.deckId
+    ? { kind: 'deck', deckId: config.deckId }
+    : config.materialId
     ? { kind: 'material', materialId: config.materialId }
     : config.tag
     ? { kind: 'topic', tag: config.tag }
     : { kind: 'all' };
   const currentScope = state?.session ?? config;
-  const title = currentScope.deckId
-    ? translate('deck.title')
+  const activeDeckId = currentScope.deckId;
+  const [resolvedDeck, setResolvedDeck] = useState<{
+    id: string;
+    name: string;
+  }>();
+  useEffect(() => {
+    if (!activeDeckId || !focused) return;
+    let active = true;
+    localApp
+      .decks({ ownerId: profile.id, languageProfileId: languageProfile.id })
+      .get(activeDeckId)
+      .then(result => {
+        if (active && result.kind === 'right')
+          setResolvedDeck(result.value ?? undefined);
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeDeckId, focused, profile.id, languageProfile.id]);
+
+  const title = activeDeckId
+    ? (resolvedDeck?.id === activeDeckId && resolvedDeck.name) ||
+      translate('deck.title')
     : currentScope.materialId
     ? decks.materials.find(deck => deck.id === currentScope.materialId)?.title
-    : currentScope.tag;
+    : decks.topics.find(topic => topic.id === currentScope.tag)?.title ??
+      currentScope.tag;
   const currentCard = attempt?.card;
   const curvePoints = useMemo(
     () => ebbinghausCurvePoints(stats?.avgStabilityDays ?? 0),
@@ -395,7 +416,6 @@ export function useReviewViewModel(
     stats,
     curvePoints,
     state,
-    unfinished,
     loading,
     saving,
     error,
@@ -424,13 +444,13 @@ export function useReviewViewModel(
       : '',
     changeConfig,
     selectScope(next: ReviewDeckScope) {
-      if (materialId || vocabularyId || deckId) return;
-      changeConfig(
-        defaultConfig(
-          next.kind === 'material' ? next.materialId : undefined,
-          next.kind === 'topic' ? next.tag : undefined,
-        ),
-      );
+      if (materialId || tag || vocabularyId || deckId) return;
+      changeConfig({
+        ...config,
+        materialId: next.kind === 'material' ? next.materialId : undefined,
+        tag: next.kind === 'topic' ? next.tag : undefined,
+        deckId: next.kind === 'deck' ? next.deckId : undefined,
+      });
     },
     start: () => mutate(() => repository.start(config), showState),
     startPractice() {
@@ -442,7 +462,7 @@ export function useReviewViewModel(
       setConfig(next);
       return mutate(() => repository.start(next), showState);
     },
-    resume: (id: string) => mutate(() => repository.resume(id), showState),
+    refresh: (id: string) => mutate(() => repository.refresh(id), showState),
     rate(rating: ReviewRating, distance: number) {
       if (
         !state ||
@@ -486,33 +506,33 @@ export function useReviewViewModel(
         next => transition(next, -1, distance, true),
       );
     },
-    end(id: string, showResult = true) {
+    showResult() {
+      if (!state || state.session.status !== 'active') return;
       return mutate(
-        () => repository.end(id),
-        next => {
-          if (showResult) showState(next);
-          else setUnfinished(null);
+        () => repository.finish(state.session.id),
+        () => {
+          // Keep the final counts from the live snapshot before the queue is pruned.
+          showState({
+            ...state,
+            session: { ...state.session, status: 'ended', currentItemId: null },
+            current: null,
+            waitingUntil: null,
+            waitingCount: 0,
+            undoAvailable: false,
+          });
         },
       );
     },
-    pauseAndExit(exit: () => void) {
-      const id = state?.session.id;
-      if (!id || state.session.status === 'ended') {
-        exit();
-        return;
-      }
-      return mutate(() => repository.pause(id), exit);
-    },
-    finishAndExit(exit: () => void = navigation.goBack) {
-      const id = state?.session.id;
-      if (!id || state.session.status === 'ended') {
+    finishAndExit(exit: () => void) {
+      if (pending.current) return;
+      if (!state || state.session.status === 'ended') {
         exit();
         return;
       }
       return mutate(
-        () => repository.end(id),
-        next => {
-          showState(next);
+        () => repository.finish(state.session.id),
+        () => {
+          setState(null);
           exit();
         },
       );
@@ -533,7 +553,7 @@ export function useReviewViewModel(
       } = state.session;
       return mutate(async () => {
         if (status !== 'ended') {
-          const ended = await repository.end(id);
+          const ended = await repository.finish(id);
           if (ended.kind === 'left') return ended;
         }
         return repository.start(

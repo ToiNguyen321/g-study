@@ -45,13 +45,20 @@ export function LearningRecommendation() {
   return (
     <Card>
       <Block gap="md">
-        <Text t18n="learning.forYou" variant="sectionTitle" />
+        <Text
+          t18n="learning.forYou"
+          variant="sectionTitle"
+          accessibilityRole="header"
+        />
         {lesson ? (
           <>
             <Text variant="cardTitle">{lesson.title}</Text>
-            <Text>{`${lesson.level} · ${lesson.topic}`}</Text>
+            <Text variant="bodySmall" tone="secondary">
+              {`${lesson.level} · ${lesson.topic}`}
+            </Text>
             <Button
               t18n="learning.startLesson"
+              variant="secondary"
               onPress={() =>
                 navigation.navigate('LessonDetail', { lessonId: lesson.id })
               }

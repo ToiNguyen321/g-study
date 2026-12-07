@@ -1,4 +1,4 @@
-import { AppState } from 'react-native';
+import { AppState, Modal } from 'react-native';
 import type { AppStateStatus } from 'react-native';
 import { act } from 'react-test-renderer';
 import App from '../../../../../App';
@@ -123,8 +123,9 @@ test('Home → self-select without network/test; placement warns, times, voids o
   }
   expect(findNative(root, 'placement.result')).toHaveLength(0);
   await press(findNative(root, 'placement.submit')[0]);
+  const confirmation = root.findByType(Modal);
   await press(
-    findByRole(root, 'button').find(
+    findByRole(confirmation, 'button').find(
       b => b.props.accessibilityLabel === translate('learning.submit'),
     )!,
   );

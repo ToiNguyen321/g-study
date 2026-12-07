@@ -1,3 +1,4 @@
+import { isGeminiAvailable } from '@/app/feature-flags';
 import { LearningLevelScreen } from '@/presentation/screens/learning-level';
 import { PlacementScreen } from '@/presentation/screens/placement';
 import { CatalogScreen } from '@/presentation/screens/catalog/screen';
@@ -29,12 +30,20 @@ import { OfflineDictionaryScreen } from '@/presentation/screens/offline-dictiona
 import { PracticeScreen } from '@/presentation/screens/practice';
 import { PracticeResultScreen } from '@/presentation/screens/practice-result';
 import { ProgressScreen } from '@/presentation/screens/progress';
+import { StudyInsightsScreen } from '@/presentation/screens/study-insights';
 import { ReviewScreen } from '@/presentation/screens/review';
 import { TranslationScreen } from '@/presentation/screens/translation';
 import { RecordingScreen } from '@/presentation/screens/recording';
 import { ReaderScreen } from '@/presentation/screens/reader';
 import { StudyRemindersScreen } from '@/presentation/screens/study-reminders';
+import {
+  AboutAppScreen,
+  PrivacyPolicyScreen,
+  TermsOfUseScreen,
+} from '@/presentation/screens/settings/components/app-information';
 import { SettingsScreen } from '@/presentation/screens/settings';
+import { StudyTimeGoalScreen } from '@/presentation/screens/settings/study-time-goal';
+import { LearningSettingsScreen } from '@/presentation/screens/settings/learning-settings';
 import { GeminiSettingsScreen } from '@/presentation/screens/gemini-settings';
 import { VocabularyScreen } from '@/presentation/screens/vocabulary';
 import { VocabularyImportScreen } from '@/presentation/screens/vocabulary-import';
@@ -50,7 +59,7 @@ function SettingsHeaderAction({ testID }: { testID: string }) {
     <IconButton
       icon="settings"
       labelKey="settings.title"
-      onPress={() => navigation.navigate('Settings')}
+      onPress={() => navigation.navigate('Tabs', { screen: 'Settings' })}
       testID={testID}
     />
   );
@@ -107,13 +116,12 @@ const AppTabs = createBottomTabNavigator({
       screen: PracticeScreen,
       options: tabOptions('practice.title', 'navigation.tab.practice'),
     },
-    Progress: {
-      screen: ProgressScreen,
-      options: tabOptions(
-        'progress.title',
-        'navigation.tab.progress',
-        'progress.settings',
-      ),
+    Settings: {
+      screen: SettingsScreen,
+      options: {
+        ...tabOptions('settings.title', 'navigation.tab.settings'),
+        headerShown: false,
+      },
     },
   },
 });
@@ -127,9 +135,15 @@ const AppStack = createNativeStackNavigator({
     Catalog: CatalogScreen,
     LessonDetail: LessonDetailScreen,
     LessonQuiz: LessonQuizScreen,
-    Settings: SettingsScreen,
+    Progress: ProgressScreen,
+    StudyInsights: { screen: StudyInsightsScreen, if: isGeminiAvailable },
     StudyReminders: StudyRemindersScreen,
-    GeminiSettings: GeminiSettingsScreen,
+    AboutApp: AboutAppScreen,
+    PrivacyPolicy: PrivacyPolicyScreen,
+    TermsOfUse: TermsOfUseScreen,
+    StudyTimeGoal: StudyTimeGoalScreen,
+    LearningSettings: LearningSettingsScreen,
+    GeminiSettings: { screen: GeminiSettingsScreen, if: isGeminiAvailable },
     OfflineVoice: OfflineVoiceScreen,
     OfflineDictionary: OfflineDictionaryScreen,
     OfflineLessonAudio: OfflineLessonAudioScreen,

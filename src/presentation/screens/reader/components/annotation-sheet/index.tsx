@@ -1,3 +1,4 @@
+import { isGeminiAvailable } from '@/app/feature-flags';
 import { FormLayout } from '@/presentation/components/form-layout';
 import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
 import { FlatList, Pressable, View } from 'react-native';
@@ -15,8 +16,8 @@ import { DictionarySuggestions } from '@/presentation/components/dictionary-sugg
 import { vocabularyErrorKey } from '@/presentation/components/vocabulary-editor/labels';
 import { studyAiErrorKey } from '@/presentation/utils/study-ai-error';
 
-import { readerErrorKey } from '../../error-key';
 import { styles } from '../../styles';
+import { AnnotationActions } from './actions';
 import { useAnnotationSheet } from './hook';
 import type { AnnotationSheetProps } from './hook';
 
@@ -44,84 +45,35 @@ export function AnnotationSheet(props: AnnotationSheetProps) {
       sheet
       testID="reader.annotation.sheet"
       footer={
-        model.confirm !== null ? (
-          <Card>
-            <Block gap="sm">
-              <Text
-                t18n={
-                  model.confirm === 'delete'
-                    ? 'reader.annotation.confirmDelete'
-                    : 'reader.annotation.confirmDiscard'
+        <AnnotationActions
+          confirmation={
+            model.confirm && {
+              kind: model.confirm,
+              onCancel: () => model.setConfirm(null),
+              onConfirm:
+                model.confirm === 'delete'
+                  ? () => model.mutate('delete')
+                  : model.confirm === 'vocabulary'
+                  ? model.discardAndOpenVocabulary
+                  : props.dismiss,
+            }
+          }
+          disabled={busy || selectionMissing}
+          saving={model.saving}
+          canSaveNote={model.note.trim().length > 0}
+          onSaveNote={() => model.mutate('note')}
+          highlight={
+            model.selection &&
+            !model.note.trim() &&
+            model.annotation?.kind !== 'note'
+              ? {
+                  alsoSaveVocabulary: model.autoSaveHighlightedVocabulary,
+                  onPress: () => model.mutate('highlight'),
                 }
-                accessibilityRole="alert"
-              />
-              <Button
-                t18n={
-                  model.confirm === 'delete'
-                    ? 'reader.annotation.delete'
-                    : model.confirm === 'vocabulary'
-                    ? 'vocabulary.manual'
-                    : 'library.editor.discard'
-                }
-                variant="destructive"
-                loading={model.saving}
-                onPress={
-                  model.confirm === 'delete'
-                    ? () => model.mutate('delete')
-                    : model.confirm === 'vocabulary'
-                    ? model.discardAndOpenVocabulary
-                    : props.dismiss
-                }
-                testID="reader.annotation.confirm"
-              />
-              <Button
-                t18n="common.continueEditing"
-                variant="ghost"
-                disabled={model.saving}
-                onPress={() => model.setConfirm(null)}
-              />
-            </Block>
-          </Card>
-        ) : (
-          <Block gap="sm">
-            {(!model.annotation || model.annotation.kind === 'highlight') && (
-              <Button
-                t18n={
-                  model.autoSaveHighlightedVocabulary
-                    ? 'reader.annotation.highlightAndSave'
-                    : 'reader.annotation.highlight'
-                }
-                variant={original ? 'outline' : 'secondary'}
-                icon={<Icon name="highlighter" size="sm" tone="onSelected" />}
-                disabled={
-                  busy ||
-                  selectionMissing ||
-                  (!original && model.note.trim().length > 0)
-                }
-                onPress={() => model.mutate('highlight')}
-                testID="reader.annotation.highlight"
-              />
-            )}
-            <Button
-              t18n="reader.annotation.save"
-              icon={<Icon name="note" size="sm" tone="onPrimary" />}
-              onPress={() => model.mutate('note')}
-              disabled={busy || selectionMissing}
-              loading={model.saving}
-              testID="reader.annotation.save"
-            />
-            {model.annotation && (
-              <Button
-                t18n="reader.annotation.delete"
-                variant="ghost"
-                icon={<Icon name="trash" size="sm" tone="action" />}
-                disabled={model.saving}
-                onPress={() => model.setConfirm('delete')}
-                testID="reader.annotation.delete"
-              />
-            )}
-          </Block>
-        )
+              : undefined
+          }
+          error={model.error}
+        />
       }
     >
       <Block gap="md">
@@ -195,11 +147,6 @@ export function AnnotationSheet(props: AnnotationSheetProps) {
           value={model.note}
           onChangeText={model.setNote}
           multiline
-          errorKey={
-            model.error?.code === 'noteRequired'
-              ? readerErrorKey(model.error)
-              : undefined
-          }
           disabled={busy || selectionMissing}
           renderInput={inputProps => <BottomSheetTextInput {...inputProps} />}
           testID="reader.annotation.note"
@@ -231,7 +178,7 @@ export function AnnotationSheet(props: AnnotationSheetProps) {
             accessibilityLabel={translate('reader.annotation.saveWordNote')}
             accessibilityState={{ checked: model.saveWordNote, disabled: busy }}
             disabled={busy}
-            onPress={() => model.setSaveWordNote(checked => !checked)}
+            onPress={model.toggleSaveWordNote}
             style={styles.noteOption}
             testID="reader.annotation.saveWordNote"
           >
@@ -248,15 +195,17 @@ export function AnnotationSheet(props: AnnotationSheetProps) {
         {!original && (
           <Block gap="sm">
             <View style={styles.sentenceActions}>
-              <Button
-                t18n="reader.annotation.explainKeyword"
-                variant="secondary"
-                icon={<Icon name="sparkles" size="sm" tone="onSelected" />}
-                loading={model.ai.loading}
-                disabled={busy || selectionMissing}
-                onPress={model.explainKeyword}
-                testID="reader.annotation.explainKeyword"
-              />
+              {isGeminiAvailable() && (
+                <Button
+                  t18n="reader.annotation.explainKeyword"
+                  variant="secondary"
+                  icon={<Icon name="sparkles" size="sm" tone="onSelected" />}
+                  loading={model.ai.loading}
+                  disabled={busy || selectionMissing}
+                  onPress={model.explainKeyword}
+                  testID="reader.annotation.explainKeyword"
+                />
+              )}
               <Button
                 t18n="vocabulary.manual"
                 variant="outline"
@@ -364,11 +313,13 @@ export function AnnotationSheet(props: AnnotationSheetProps) {
             })}
           </View>
         </Block>
-        {model.error && model.error.code !== 'noteRequired' && (
-          <Text
-            t18n={readerErrorKey(model.error)}
-            tone="error"
-            accessibilityRole="alert"
+        {model.annotation && (
+          <Button
+            t18n="reader.annotation.delete"
+            variant="destructive"
+            disabled={busy}
+            onPress={() => model.setConfirm('delete')}
+            testID="reader.annotation.delete"
           />
         )}
       </Block>

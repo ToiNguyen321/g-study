@@ -126,11 +126,10 @@ test('Reader cố định nguồn, luyện tự do Quick và hoàn tác mà khô
     const undone = value(await study.undo(first.session.id));
     expect(undone.reviewed).toBe(0);
     expect(undone.current?.id).not.toBe(attempt.id);
-    value(await study.pause(first.session.id));
-    expect(value(await study.resume(first.session.id)).current?.id).toBe(
+    expect(value(await study.refresh(first.session.id)).current?.id).toBe(
       undone.current?.id,
     );
-    value(await study.end(first.session.id));
+    value(await study.finish(first.session.id));
 
     const scheduled = value(
       await study.start({
@@ -167,7 +166,7 @@ test('Reader cố định nguồn, luyện tự do Quick và hoàn tác mà khô
     expect(waiting.waitingUntil).toBe('2026-12-03T01:10:00.000Z');
     date = new Date('2026-12-03T01:10:00.000Z');
     expect(
-      value(await study.resume(scheduled.session.id)).current?.requeued,
+      value(await study.refresh(scheduled.session.id)).current?.requeued,
     ).toBe(true);
     const restored = value(await study.undo(scheduled.session.id));
     expect(restored.current?.card.dueAt).toBe(current.card.dueAt);
@@ -180,12 +179,16 @@ test('Reader cố định nguồn, luyện tự do Quick và hoàn tác mà khô
         .rows,
     ).toEqual([{ rating: 'again' }]);
 
-    value(await study.pause(scheduled.session.id));
+    // Simulate a backup from the older version that allowed pausing.
+    await connection.database.execute(
+      "UPDATE review_study_sessions SET status = 'paused' WHERE id = ?",
+      [scheduled.session.id],
+    );
     const backup = app.backup(unusedMedia);
     const archive = value(await backup.buildArchiveBytes(false));
     const validated = value(backup.inspectArchiveBytes(archive.bytes));
     expect(validated.preview).toMatchObject({
-      schemaVersion: 19,
+      schemaVersion: 21,
       reviewLogsCount: 0,
     });
     expect(validated.data.reviewLogs).toHaveLength(1);
@@ -198,17 +201,36 @@ test('Reader cố định nguồn, luyện tự do Quick và hoàn tác mà khô
       );
       value(await reopened.initialize());
       value(await reopened.backup(unusedMedia).restorePackage(validated));
-      const resumed = value(
-        await reopened.study(scope).resume(scheduled.session.id),
+      const reopenedStudy = reopened.study(scope);
+      expect(await reopenedStudy.refresh(scheduled.session.id)).toMatchObject({
+        kind: 'left',
+        error: { code: 'notFound' },
+      });
+      const fresh = value(
+        await reopenedStudy.start({
+          ...config,
+          mode: 'scheduled',
+          reveal: 'verified',
+          filter: 'due_and_new',
+        }),
       );
-      expect(resumed.current?.id).toBe(restored.current?.id);
+      expect(fresh.session.id).not.toBe(scheduled.session.id);
+      expect(fresh.current?.id).not.toBe(restored.current?.id);
+      expect(
+        (
+          await restoredConnection.database.execute(
+            'SELECT status, current_item_id FROM review_study_sessions WHERE id = ?',
+            [scheduled.session.id],
+          )
+        ).rows,
+      ).toEqual([{ status: 'ended', current_item_id: null }]);
       expect(value(await reopened.review(scope).logs(current.card.id))).toEqual(
         [],
       );
     } finally {
       restoredConnection.close();
     }
-    value(await study.end(scheduled.session.id));
+    value(await study.finish(scheduled.session.id));
     const reverse = value(
       await study.start({
         ...config,
@@ -230,7 +252,7 @@ test('Reader cố định nguồn, luyện tự do Quick và hoàn tác mà khô
         true,
       ),
     );
-    expect(value(await study.resume(reverse.session.id))).toMatchObject({
+    expect(value(await study.refresh(reverse.session.id))).toMatchObject({
       current: null,
       skipped: 1,
     });
@@ -246,7 +268,7 @@ test('Reader cố định nguồn, luyện tự do Quick và hoàn tác mà khô
         suspended: 1,
       }),
     ]);
-    value(await study.end(reverse.session.id));
+    value(await study.finish(reverse.session.id));
     const fsrsStudy = createSqliteStudyRepository(
       connection.database,
       scope,
@@ -303,4 +325,162 @@ test('FSRS chuẩn bị dữ liệu mới, preview không mutate và từ chối
       [],
     ),
   ).toBeNull();
+});
+
+test('ending a run prunes only unused queue items, including after restart and older backup restore', async () => {
+  const connection = openTestDatabase();
+  const target = openTestDatabase();
+  const clock = () => new Date('2026-12-07T02:00:00Z');
+  const app = createLocalApp(async () => connection.database, clock);
+  const restoredApp = createLocalApp(async () => target.database, clock);
+
+  try {
+    const workspace = value(await app.initialize());
+    const scope = {
+      ownerId: workspace.profile.id,
+      languageProfileId: workspace.languageProfile.id,
+    };
+    value(
+      await app.importVocabulary(scope, 'vi', [
+        { term: 'focus', meaning: 'tập trung' },
+        { term: 'habit', meaning: 'thói quen' },
+        { term: 'practice', meaning: 'luyện tập' },
+      ]),
+    );
+    const config: StudyConfig = {
+      mode: 'scheduled',
+      reveal: 'quick',
+      direction: 'targetToExplanation',
+      filter: 'due_and_new',
+      limit: null,
+    };
+    const study = app.study(scope);
+    const run = value(await study.start(config));
+    const first = run.current!;
+    const next = value(
+      await study.rate(
+        run.session.id,
+        first.id,
+        first.card.revision,
+        'again',
+        false,
+      ),
+    ).current!;
+    const remaining = value(
+      await study.rate(
+        run.session.id,
+        next.id,
+        next.card.revision,
+        'good',
+        false,
+      ),
+    ).current!;
+
+    const events = (
+      await connection.database.execute(
+        'SELECT item_id, retry_item_id FROM review_study_events WHERE session_id = ?',
+        [run.session.id],
+      )
+    ).rows;
+    const referenced = events
+      .flatMap(row => [row.item_id, row.retry_item_id])
+      .filter((id): id is string => typeof id === 'string')
+      .sort();
+    expect(referenced).toHaveLength(3);
+    const logs = {
+      first: value(await app.review(scope).logs(first.card.id)),
+      next: value(await app.review(scope).logs(next.card.id)),
+    };
+
+    async function queueIds(
+      db = connection.database,
+      sessionId = run.session.id,
+    ) {
+      const { rows } = await db.execute(
+        'SELECT id FROM review_study_items WHERE session_id = ? ORDER BY id',
+        [sessionId],
+      );
+      return rows.map(row => row.id);
+    }
+
+    const before = await app.analytics(scope).summary(7);
+    expect(before).toMatchObject({
+      scheduledRatings: 2,
+      ratings: { again: 1, good: 1 },
+    });
+
+    expect(await queueIds()).toContain(remaining.id);
+    value(await study.finish(run.session.id));
+    value(await study.finish(run.session.id));
+    expect(await queueIds()).toEqual(referenced);
+    expect(value(await app.review(scope).logs(first.card.id))).toEqual(
+      logs.first,
+    );
+    expect(value(await app.review(scope).logs(next.card.id))).toEqual(
+      logs.next,
+    );
+    expect(value(await app.review(scope).logs(remaining.card.id))).toEqual([]);
+
+    expect(await app.analytics(scope).summary(7)).toMatchObject({
+      scheduledRatings: before.scheduledRatings,
+      ratings: before.ratings,
+    });
+
+    // Older archives can still contain an unused item and an ended run's cursor.
+    await connection.database.execute(
+      'INSERT INTO review_study_items (id, owner_id, session_id, card_id, sort_order, initial) VALUES (?, ?, ?, ?, 99, 1)',
+      [remaining.id, scope.ownerId, run.session.id, remaining.card.id],
+    );
+    const {
+      rows: [cursor],
+    } = await connection.database.execute(
+      'INSERT INTO review_study_items (owner_id, session_id, card_id, sort_order, initial) VALUES (?, ?, ?, 100, 1) RETURNING id',
+      [scope.ownerId, run.session.id, remaining.card.id],
+    );
+    expect(typeof cursor.id).toBe('string');
+    await connection.database.execute(
+      'UPDATE review_study_sessions SET current_item_id = ? WHERE id = ?',
+      [String(cursor.id), run.session.id],
+    );
+    const archivedQueue = [...referenced, String(cursor.id)].sort();
+    const active = value(await study.start(config));
+    const activeIds = await queueIds(connection.database, active.session.id);
+    expect(activeIds.length).toBeGreaterThan(0);
+
+    const backup = app.backup(unusedMedia);
+    const archive = value(await backup.buildArchiveBytes(false));
+    const pkg = value(backup.inspectArchiveBytes(archive.bytes));
+    expect(
+      pkg.data.reviewStudyItems.some(item => item.id === remaining.id),
+    ).toBe(true);
+    value(await restoredApp.initialize());
+    value(await restoredApp.backup(unusedMedia).restorePackage(pkg));
+    expect(await queueIds(target.database)).toEqual(archivedQueue);
+    expect(await queueIds(target.database, active.session.id)).toEqual(
+      activeIds,
+    );
+    expect(value(await restoredApp.review(scope).logs(first.card.id))).toEqual(
+      logs.first,
+    );
+    expect(await restoredApp.analytics(scope).summary(7)).toMatchObject({
+      scheduledRatings: before.scheduledRatings,
+      ratings: before.ratings,
+    });
+    expect(
+      (await target.database.execute('PRAGMA foreign_key_check')).rows,
+    ).toEqual([]);
+
+    const reopened = createLocalApp(async () => connection.database, clock);
+    value(await reopened.initialize());
+    expect(await queueIds()).toEqual(archivedQueue);
+    expect(await queueIds(connection.database, active.session.id)).toEqual(
+      activeIds,
+    );
+    expect(
+      (await connection.database.execute('PRAGMA foreign_key_check')).rows,
+    ).toEqual([]);
+  } finally {
+    target.close();
+    connection.close();
+  }
 });

@@ -1,4 +1,8 @@
+import { isGeminiAvailable } from '@/app/feature-flags';
+import { useStudyInteraction } from '@/presentation/features/analytics/use-study-tracking';
 import { CatalogReaderFooter } from '@/presentation/features/learning/reader-footer';
+import { ReaderSuggestionsButton } from '@/presentation/features/learning/reader-suggestions';
+import { useCatalogReaderLesson } from '@/presentation/features/learning/use-catalog-reader-lesson';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentRef } from 'react';
 import { AccessibilityInfo, FlatList, Pressable, View } from 'react-native';
@@ -131,6 +135,20 @@ function ReaderContent({
 }) {
   const model = useReaderViewModel(materialId, source);
   const { document, result } = model;
+  const readingActivity = useStudyInteraction(
+    'reading',
+    materialId,
+    document?.contentVersion,
+  );
+  const listeningActivity = useStudyInteraction(
+    'listening',
+    materialId,
+    document?.contentVersion,
+  );
+  const catalogLesson = useCatalogReaderLesson(
+    materialId,
+    document?.contentVersion,
+  );
   const { theme } = useUnistyles();
   const { showPopup, showToast } = useOverlays();
   const shownVersionNotice = useRef(false);
@@ -361,25 +379,27 @@ function ReaderContent({
               ))}
             </View>
           </Block>
-          <Button
-            t18n={
-              hasUntranslatedSegments
-                ? 'reader.translateAll'
-                : 'reader.retranslateAll'
-            }
-            variant="outline"
-            icon={<Icon name="sparkles" size="sm" tone="action" />}
-            disabled={controlsDisabled || !model.translations}
-            onPress={() => {
-              dismiss();
-              model.translateAll(!hasUntranslatedSegments);
-            }}
-            testID={
-              hasUntranslatedSegments
-                ? 'reader.translation.translateAll'
-                : 'reader.translation.retranslateAll'
-            }
-          />
+          {isGeminiAvailable() && (
+            <Button
+              t18n={
+                hasUntranslatedSegments
+                  ? 'reader.translateAll'
+                  : 'reader.retranslateAll'
+              }
+              variant="outline"
+              icon={<Icon name="sparkles" size="sm" tone="action" />}
+              disabled={controlsDisabled || !model.translations}
+              onPress={() => {
+                dismiss();
+                model.translateAll(!hasUntranslatedSegments);
+              }}
+              testID={
+                hasUntranslatedSegments
+                  ? 'reader.translation.translateAll'
+                  : 'reader.translation.retranslateAll'
+              }
+            />
+          )}
           <Button
             t18n="reader.audio.material.title"
             variant="outline"
@@ -524,16 +544,18 @@ function ReaderContent({
               onPress={choose(() => model.showAnnotation(segment, returnFocus))}
               testID="reader.annotation.create"
             />
-            <Button
-              t18n="reader.quickTranslate"
-              variant="outline"
-              icon={<Icon name="sparkles" size="sm" tone="action" />}
-              disabled={
-                !model.translations || model.translatingSegmentId !== null
-              }
-              onPress={choose(() => model.quickTranslate(segment))}
-              testID="reader.translation.quick"
-            />
+            {isGeminiAvailable() && (
+              <Button
+                t18n="reader.quickTranslate"
+                variant="outline"
+                icon={<Icon name="sparkles" size="sm" tone="action" />}
+                disabled={
+                  !model.translations || model.translatingSegmentId !== null
+                }
+                onPress={choose(() => model.quickTranslate(segment))}
+                testID="reader.translation.quick"
+              />
+            )}
             {savedTranslation && (
               <Button
                 t18n={
@@ -714,14 +736,25 @@ function ReaderContent({
                     materialAudio && styles.readingProgressWithAudio,
                   ]}
                 >
-                  <Text
-                    variant="caption"
-                    tone="secondary"
-                    accessibilityLiveRegion="polite"
-                    testID="reader.progress"
-                  >
-                    {progress}
-                  </Text>
+                  <View style={styles.progressHeading}>
+                    <Text
+                      variant="caption"
+                      tone="secondary"
+                      accessibilityLiveRegion="polite"
+                      testID="reader.progress"
+                    >
+                      {progress}
+                    </Text>
+                    {!!catalogLesson?.words.length && (
+                      <ReaderSuggestionsButton
+                        key={document.contentVersion}
+                        materialId={materialId}
+                        lesson={catalogLesson}
+                        disabled={controlsDisabled}
+                        getHeaderHeight={model.getHeaderHeight}
+                      />
+                    )}
+                  </View>
                   <View
                     style={styles.progressTrack}
                     importantForAccessibility="no"
@@ -778,6 +811,8 @@ function ReaderContent({
                 </View>
               )}
               <FlatList
+                onTouchStart={readingActivity.touch}
+                onScrollBeginDrag={readingActivity.touch}
                 key={document.contentVersion}
                 ref={list}
                 style={styles.list}
@@ -785,11 +820,12 @@ function ReaderContent({
                 contentContainerStyle={[styles.column, styles.listContent]}
                 automaticallyAdjustsScrollIndicatorInsets={false}
                 ListFooterComponent={
-                  <CatalogReaderFooter
-                    materialId={materialId}
-                    contentVersion={document.contentVersion}
-                    onVocabularySaved={model.refreshVocabulary}
-                  />
+                  catalogLesson ? (
+                    <CatalogReaderFooter
+                      materialId={materialId}
+                      translations={catalogLesson.translations}
+                    />
+                  ) : undefined
                 }
                 data={document.segments}
                 extraData={[
@@ -938,6 +974,7 @@ function ReaderContent({
                             </View>
                             {audioSegmentId === item.id && (
                               <SampleAudioPlayer
+                                onPlaybackChange={listeningActivity.playback}
                                 key={`${item.id}:${audioProvider}`}
                                 autoPlay={autoPlaySentence}
                                 onClose={() => {
@@ -969,6 +1006,7 @@ function ReaderContent({
                 >
                   <View style={styles.audioDockInner}>
                     <ReaderArticleAudio
+                      onPlaybackChange={listeningActivity.playback}
                       key={`audio-${document.id}-${document.contentVersion}-${audioProvider}`}
                       document={articleAudioDocument ?? document}
                       provider={audioProvider}
@@ -1051,7 +1089,7 @@ function ReaderContent({
                         />
                         <Button
                           t18n="practice.title"
-                          variant="ghost"
+                          variant="outline"
                           disabled={controlsDisabled}
                           onPress={() => showPracticeOptions(currentSegment.id)}
                           testID="reader.practice.open"

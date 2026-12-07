@@ -29,13 +29,13 @@ export function useStudyRemindersViewModel() {
   const mounted = useRef(false);
   useEffect(() => {
     mounted.current = true;
-    generation.current++;
+    const token = ++generation.current;
     setSnapshot(null);
     setConsent(null);
     setFailed(false);
     return () => {
       mounted.current = false;
-      generation.current++;
+      generation.current = token + 1;
     };
   }, [scope]);
   const run = useCallback(async (action: () => Promise<ReminderSnapshot>) => {

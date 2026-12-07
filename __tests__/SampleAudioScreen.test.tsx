@@ -20,6 +20,8 @@ let mockNextFile = 7;
 let mockPlayer: PlayerSnapshot;
 let mockDurationMs = 1000;
 
+jest.mock('@/app/feature-flags', () => ({ isGeminiAvailable: () => true }));
+
 jest.mock('@/infrastructure/storage/open-local-database', () => ({
   openLocalDatabase: async () => mockConnection.database,
 }));

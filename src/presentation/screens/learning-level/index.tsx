@@ -43,7 +43,7 @@ export function LearningLevelScreen() {
             />
             <Button
               t18n="learning.later"
-              variant="ghost"
+              variant="outline"
               onPress={m.back}
               disabled={m.busy}
             />

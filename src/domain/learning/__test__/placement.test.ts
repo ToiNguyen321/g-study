@@ -86,3 +86,26 @@ test('recommendations respect selected level, continue active work and never aut
     nextLesson(catalog.lessons, [{ ...p, unavailable: true }], 'B2')?.level,
   ).toBe('B2');
 });
+
+test('exhausting a level suggests unstarted higher content without reviving unavailable copies', () => {
+  const done = catalog.lessons
+    .filter(l => l.level === 'A2')
+    .map(l => ({
+      lessonId: l.id,
+      version: l.version,
+      materialId: l.id,
+      completed: true,
+      unavailable: false,
+      sourceChanged: false,
+    }));
+  expect(nextLesson(catalog.lessons, done, 'A2')?.level).toBe('B1');
+  const unavailable = catalog.lessons.map(l => ({
+    lessonId: l.id,
+    version: l.version,
+    materialId: l.id,
+    completed: false,
+    unavailable: true,
+    sourceChanged: false,
+  }));
+  expect(nextLesson(catalog.lessons, unavailable, 'A2')).toBeNull();
+});

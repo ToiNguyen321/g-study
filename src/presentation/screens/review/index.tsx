@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useStudyInteraction } from '@/presentation/features/analytics/use-study-tracking';
+import { useEffect, useState } from 'react';
 import { useNavigation, usePreventRemove } from '@react-navigation/native';
 import type { StaticScreenProps } from '@react-navigation/native';
 import {
@@ -39,6 +40,7 @@ type ReviewRoute = StaticScreenProps<
       vocabularyId?: string;
       senseId?: string;
       deckId?: string;
+      initialPanel?: 'stats';
     }
   | undefined
 >;
@@ -72,13 +74,15 @@ const ratingTones = {
 } as const;
 
 export function ReviewScreen({ route }: ReviewRoute) {
-  const { materialId, tag, vocabularyId, senseId, deckId } = route.params ?? {};
+  const { materialId, tag, vocabularyId, senseId, deckId, initialPanel } =
+    route.params ?? {};
   const model = useReviewViewModel(
     materialId,
     tag,
     vocabularyId,
     senseId,
     deckId,
+    initialPanel === 'stats',
   );
   const navigation = useNavigation();
   const { showPopup } = useOverlays();
@@ -87,11 +91,15 @@ export function ReviewScreen({ route }: ReviewRoute) {
   const { state, attempt, config, preview, saving } = model;
   const inSession = state !== null && state.session.status !== 'ended';
   const card = attempt?.card;
-  const hasRemainingOrWaiting =
-    inSession && (Boolean(card) || Boolean(state.waitingUntil));
+  const activity = useStudyInteraction('review', materialId);
+  useEffect(() => {
+    if (!card || state?.session.status !== 'active') activity.stop();
+  }, [card, state?.session.status, activity]);
   const title =
     model.title ??
     translate(vocabularyId ? 'review.study.singleWord' : 'review.deck.all');
+
+  const hasRouteScope = Boolean(materialId || tag || vocabularyId || deckId);
 
   function openDecks() {
     showPopup(
@@ -99,83 +107,28 @@ export function ReviewScreen({ route }: ReviewRoute) {
         <DeckPickerPopup
           decks={model.decks}
           currentScope={model.deckScope}
-          initialTab={model.deckScope.kind}
-          onSelectAll={() => {
-            model.selectScope({ kind: 'all' });
+          onSelect={scope => {
+            model.selectScope(scope);
             dismiss();
           }}
-          onSelectMaterial={id => {
-            model.selectScope({ kind: 'material', materialId: id });
+          onManage={() => {
             dismiss();
-          }}
-          onSelectTopic={value => {
-            model.selectScope({ kind: 'topic', tag: value });
-            dismiss();
+            navigation.navigate('VocabularyDecks');
           }}
         />
       ),
-      { titleKey: 'review.deck.choose', height: '80%', scroll: false },
+      {
+        titleKey: 'review.source.title',
+        height: '80%',
+        scroll: false,
+        contentPadding: false,
+      },
     );
   }
 
-  function confirmLeave(exit: () => void) {
-    if (!inSession || !state) {
-      exit();
-      return;
-    }
-    if (!hasRemainingOrWaiting) {
-      model.finishAndExit(exit);
-      return;
-    }
-    if (saving) return;
-    showPopup(
-      ({ dismiss }) => (
-        <Block gap="sm">
-          <Button t18n="review.study.continue" onPress={dismiss} />
-          <Button
-            t18n="review.study.pause"
-            variant="outline"
-            onPress={() => {
-              dismiss();
-              model.pauseAndExit(exit);
-            }}
-          />
-          <Button
-            t18n="review.finishEarly"
-            variant="ghost"
-            onPress={() => {
-              dismiss();
-              model.end(state.session.id);
-            }}
-          />
-        </Block>
-      ),
-      { titleKey: 'review.study.leave' },
-    );
-  }
-
-  usePreventRemove(hasRemainingOrWaiting, ({ data }) => {
-    confirmLeave(() => navigation.dispatch(data.action));
+  usePreventRemove(inSession || saving, ({ data }) => {
+    model.finishAndExit(() => navigation.dispatch(data.action));
   });
-
-  function confirmEnd(id: string) {
-    showPopup(
-      ({ dismiss }) => (
-        <Block gap="sm">
-          <Text t18n="review.study.endConfirm" />
-          <Button
-            t18n="review.finishEarly"
-            variant="destructive"
-            onPress={() => {
-              dismiss();
-              model.end(id, false);
-            }}
-          />
-        </Block>
-      ),
-      { titleKey: 'review.finishEarly' },
-    );
-  }
 
   function openWordList() {
     if (!preview?.entries.length) return;
@@ -211,38 +164,31 @@ export function ReviewScreen({ route }: ReviewRoute) {
           )}
         />
       ),
-      { titleKey: 'review.study.viewWords', scroll: false },
+      {
+        titleKey: 'review.study.viewWords',
+        scroll: false,
+        contentPadding: false,
+      },
     );
   }
 
   const header = (
     <Header
       title={title}
-      onBack={
-        inSession && !hasRemainingOrWaiting
-          ? () => model.finishAndExit()
-          : model.goBack
-      }
+      onBack={model.goBack}
       testID="review.header"
       rightAction={
-        hasRemainingOrWaiting ? (
-          <IconButton
-            icon="more"
-            labelKey="review.study.leave"
-            onPress={model.goBack}
-            disabled={saving}
-          />
-        ) : !inSession ? (
+        !inSession ? (
           <View style={styles.headerActions}>
             <IconButton
               icon="progress"
               labelKey="review.mode.stats"
               onPress={() => model.setStatsVisible(!model.statsVisible)}
             />
-            {!materialId && !vocabularyId && !deckId && !state && (
+            {!hasRouteScope && !state && model.statsVisible && (
               <IconButton
                 icon="bookOpen"
-                labelKey="review.deck.choose"
+                labelKey="review.source.title"
                 onPress={openDecks}
                 testID="review.deck.open"
               />
@@ -266,13 +212,13 @@ export function ReviewScreen({ route }: ReviewRoute) {
           model.error.code === 'notFound') && (
           <Button
             t18n="common.retry"
-            variant="ghost"
+            variant="outline"
             disabled={saving}
-            onPress={() => model.resume(state.session.id)}
+            onPress={() => model.refresh(state.session.id)}
           />
         )}
-      {!card && (
-        <Button t18n="common.retry" variant="ghost" onPress={model.retry} />
+      {!card && !inSession && (
+        <Button t18n="common.retry" variant="outline" onPress={model.retry} />
       )}
     </View>
   );
@@ -300,28 +246,27 @@ export function ReviewScreen({ route }: ReviewRoute) {
         <ScreenWrapper scroll safeAreaEdges={['bottom', 'left', 'right']}>
           <Block gap="md">
             {error}
-            {model.loading && <Loading testID="review.loading" />}
-            <StudySetup
-              config={config}
-              preview={preview}
-              decks={model.decks}
-              unfinished={model.unfinished}
-              loading={model.loading}
-              saving={saving}
-              showOptions={showOptions}
-              hasRouteScope={Boolean(materialId || vocabularyId || deckId)}
-              onChangeConfig={model.changeConfig}
-              onStart={model.start}
-              onStartPractice={model.startPractice}
-              onResume={model.resume}
-              onConfirmEnd={confirmEnd}
-              onToggleOptions={() => setShowOptions(value => !value)}
-              onOpenWordList={openWordList}
-              onOpenVocabulary={() =>
-                navigation.navigate('Tabs', { screen: 'Vocabulary' })
-              }
-              onSelectScope={model.selectScope}
-            />
+            {model.loading ? (
+              <Loading testID="review.loading" />
+            ) : (
+              <StudySetup
+                config={config}
+                preview={preview}
+                scopeTitle={model.title ?? translate('review.source.allCards')}
+                saving={saving}
+                showOptions={showOptions}
+                hasRouteScope={hasRouteScope}
+                onChangeConfig={model.changeConfig}
+                onStart={model.start}
+                onStartPractice={model.startPractice}
+                onToggleOptions={() => setShowOptions(value => !value)}
+                onOpenWordList={openWordList}
+                onOpenVocabulary={() =>
+                  navigation.navigate('Tabs', { screen: 'Vocabulary' })
+                }
+                onOpenSource={openDecks}
+              />
+            )}
           </Block>
         </ScreenWrapper>
       </>
@@ -392,7 +337,7 @@ export function ReviewScreen({ route }: ReviewRoute) {
                   <>
                     <Button
                       t18n="review.study.result"
-                      onPress={() => model.end(state.session.id)}
+                      onPress={model.showResult}
                       loading={saving}
                       testID="review.showResult"
                     />
@@ -403,19 +348,13 @@ export function ReviewScreen({ route }: ReviewRoute) {
                       onPress={() => model.undo(width)}
                       testID="review.undo"
                     />
-                    <Button
-                      t18n="review.study.pause"
-                      variant="ghost"
-                      disabled={saving}
-                      onPress={model.goBack}
-                    />
                   </>
                 ) : (
                   <>
                     <Button
                       t18n="review.finish"
                       loading={saving}
-                      onPress={() => model.finishAndExit()}
+                      onPress={model.goBack}
                       testID="review.finish"
                     />
                     {state.forgotten > 0 && (
@@ -429,7 +368,7 @@ export function ReviewScreen({ route }: ReviewRoute) {
                     {inSession && state.undoAvailable && (
                       <Button
                         t18n="review.study.undo"
-                        variant="ghost"
+                        variant="outline"
                         disabled={saving}
                         onPress={() => model.undo(width)}
                         testID="review.undo"
@@ -476,7 +415,12 @@ export function ReviewScreen({ route }: ReviewRoute) {
   return (
     <>
       {header}
-      <ScreenWrapper safeAreaEdges={['bottom', 'left', 'right']}>
+      <ScreenWrapper
+        onContentInteraction={() => {
+          if (card && !saving) activity.touch();
+        }}
+        safeAreaEdges={['bottom', 'left', 'right']}
+      >
         <View style={styles.studyContent}>
           {error}
           <Text

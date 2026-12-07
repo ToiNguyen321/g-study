@@ -1,184 +1,242 @@
-import { useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
-
+import { useEffect, useState } from 'react';
+import { FlatList, Pressable, View } from 'react-native';
+import { useLocalWorkspace } from '@/app/local-workspace-provider';
 import type { ReviewDecksSummary } from '@/domain/entities/review/review';
+import { englishLanguageProcessor } from '@/domain/services/english-language-processor';
+import { localApp } from '@/di/local-app';
 import { translate } from '@/locales/i18n';
+import { Block } from '@/presentation/components/block';
+import { Button } from '@/presentation/components/button';
+import { Icon } from '@/presentation/components/icon';
+import { Input } from '@/presentation/components/input';
+import { Loading } from '@/presentation/components/loading';
 import { Text } from '@/presentation/components/text';
-
 import type { ReviewDeckScope } from '../hook';
 import { styles } from '../styles';
 
-export type DeckPickerTab = 'all' | 'material' | 'topic';
+const tabs = [
+  ['all', 'review.source.all'],
+  ['material', 'review.source.reading'],
+  ['topic', 'review.deck.byTopic'],
+  ['deck', 'review.source.personal'],
+] as const;
 
+type PickerRow = {
+  id: string;
+  title: string;
+  count: number;
+  scope: ReviewDeckScope;
+};
+
+/** Lists study sources only, with search scoped to the active source type. */
 export function DeckPickerPopup({
   decks,
   currentScope,
-  initialTab = 'all',
-  onSelectAll,
-  onSelectMaterial,
-  onSelectTopic,
+  onSelect,
+  onManage,
 }: {
   decks: ReviewDecksSummary;
   currentScope: ReviewDeckScope;
-  initialTab?: DeckPickerTab;
-  onSelectAll: () => void;
-  onSelectMaterial: (id: string) => void;
-  onSelectTopic: (tag: string) => void;
+  onSelect: (scope: ReviewDeckScope) => void;
+  onManage: () => void;
 }) {
-  const [tab, setTab] = useState<DeckPickerTab>(initialTab);
-  const dueSuffix = translate('review.stats.due');
-  const cardSuffix = translate('review.cardCount');
+  const [tab, setTab] = useState(currentScope.kind);
+  const [query, setQuery] = useState('');
+  const [revision, setRevision] = useState(0);
+  const [personal, setPersonal] = useState<PickerRow[]>();
+  const [error, setError] = useState(false);
+  const { profile, languageProfile } = useLocalWorkspace();
+
+  useEffect(() => {
+    if (tab !== 'deck') return;
+    let active = true;
+    setError(false);
+    localApp
+      .decks({ ownerId: profile.id, languageProfileId: languageProfile.id })
+      .list(false)
+      .then(result => {
+        if (!active) return;
+        if (result.kind === 'left') setError(true);
+        else
+          setPersonal(
+            result.value.map(deck => ({
+              id: deck.id,
+              title: deck.name,
+              count: deck.total,
+              scope: { kind: 'deck', deckId: deck.id },
+            })),
+          );
+      });
+    return () => {
+      active = false;
+    };
+  }, [tab, profile.id, languageProfile.id, revision]);
+
+  const rowsByTab: Record<ReviewDeckScope['kind'], PickerRow[]> = {
+    all: [
+      {
+        id: 'all',
+        title: translate('review.source.allCards'),
+        count: decks.all.totalCount,
+        scope: { kind: 'all' },
+      },
+    ],
+    material: decks.materials
+      .filter(item => item.totalCount > 0)
+      .map(item => ({
+        id: item.id,
+        title: item.title,
+        count: item.totalCount,
+        scope: { kind: 'material', materialId: item.id },
+      })),
+    topic: decks.topics
+      .filter(item => item.totalCount > 0)
+      .map(item => ({
+        id: item.id,
+        title: item.title,
+        count: item.totalCount,
+        scope: { kind: 'topic', tag: item.id },
+      })),
+    deck: personal ?? [],
+  };
+  const term = englishLanguageProcessor.normalize(query);
+  const rows = rowsByTab[tab].filter(item =>
+    englishLanguageProcessor.normalize(item.title).includes(term),
+  );
+
+  function isSelected(item: PickerRow) {
+    switch (currentScope.kind) {
+      case 'all':
+        return item.scope.kind === 'all';
+      case 'material':
+        return (
+          item.scope.kind === 'material' && item.id === currentScope.materialId
+        );
+      case 'topic':
+        return item.scope.kind === 'topic' && item.id === currentScope.tag;
+      case 'deck':
+        return item.scope.kind === 'deck' && item.id === currentScope.deckId;
+    }
+  }
 
   return (
     <View style={styles.deckPopupRoot}>
-      <View style={styles.modeSegmented}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ selected: tab === 'all' }}
-          onPress={() => setTab('all')}
-          style={[styles.modeTab, tab === 'all' && styles.modeTabActive]}
-          testID="review.deck.tab.all"
-        >
-          <Text
-            t18n="review.deck.allTab"
-            variant="caption"
-            tone={tab === 'all' ? 'action' : 'secondary'}
-          />
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ selected: tab === 'material' }}
-          onPress={() => setTab('material')}
-          style={[styles.modeTab, tab === 'material' && styles.modeTabActive]}
-          testID="review.deck.tab.material"
-        >
-          <Text
-            t18n="review.deck.byMaterial"
-            variant="caption"
-            tone={tab === 'material' ? 'action' : 'secondary'}
-          />
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ selected: tab === 'topic' }}
-          onPress={() => setTab('topic')}
-          style={[styles.modeTab, tab === 'topic' && styles.modeTabActive]}
-          testID="review.deck.tab.topic"
-        >
-          <Text
-            t18n="review.deck.byTopic"
-            variant="caption"
-            tone={tab === 'topic' ? 'action' : 'secondary'}
-          />
-        </Pressable>
-      </View>
-
-      <ScrollView
-        contentContainerStyle={styles.deckPopupContent}
-        automaticallyAdjustsScrollIndicatorInsets={false}
-      >
-        {tab === 'all' && (
-          <Pressable
-            accessibilityRole="button"
-            onPress={onSelectAll}
-            style={[
-              styles.deckItemButton,
-              currentScope.kind === 'all' && styles.deckItemButtonSelected,
-            ]}
-            testID="review.deck.option.all"
-          >
-            <View style={styles.deckItemTitleWrap}>
+      <View style={styles.deckPickerControls}>
+        <View style={styles.modeSegmented}>
+          {tabs.map(([value, label]) => (
+            <Pressable
+              key={value}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: tab === value }}
+              onPress={() => {
+                setQuery('');
+                setTab(value);
+              }}
+              style={[styles.modeTab, tab === value && styles.modeTabActive]}
+              testID={`review.deck.tab.${value}`}
+            >
               <Text
-                t18n="review.deck.all"
-                variant="label"
-                tone={currentScope.kind === 'all' ? 'onSelected' : 'primary'}
+                t18n={label}
+                variant="caption"
+                align="center"
+                tone={tab === value ? 'action' : 'secondary'}
               />
-              <Text variant="caption" tone="secondary">
-                {`${decks.all.dueCount} ${dueSuffix} / ${decks.all.totalCount} ${cardSuffix}`}
-              </Text>
-            </View>
-          </Pressable>
+            </Pressable>
+          ))}
+        </View>
+        {tab !== 'all' && (
+          <Input
+            labelKey="review.source.search"
+            testID="review.source.search"
+            value={query}
+            onChangeText={setQuery}
+          />
         )}
-
-        {tab === 'material' &&
-          (decks.materials.length === 0 ? (
+      </View>
+      <FlatList
+        data={rows}
+        keyExtractor={item => item.id}
+        contentContainerStyle={styles.deckPopupContent}
+        contentInsetAdjustmentBehavior="never"
+        automaticallyAdjustsScrollIndicatorInsets={false}
+        keyboardShouldPersistTaps="handled"
+        ListEmptyComponent={
+          tab === 'deck' && error ? (
+            <Block gap="sm">
+              <Text
+                t18n="deck.loadError"
+                tone="error"
+                accessibilityRole="alert"
+              />
+              <Button
+                variant="outline"
+                t18n="common.retry"
+                onPress={() => setRevision(value => value + 1)}
+              />
+            </Block>
+          ) : tab === 'deck' && !personal ? (
+            <Loading />
+          ) : (
             <Text
-              t18n="review.deck.emptyMaterials"
-              variant="bodySmall"
+              t18n={
+                term
+                  ? 'review.source.noMatches'
+                  : tab === 'deck'
+                  ? 'deck.empty'
+                  : 'review.source.noCards'
+              }
               tone="secondary"
             />
-          ) : (
-            decks.materials.map(material => {
-              const selected =
-                currentScope.kind === 'material' &&
-                currentScope.materialId === material.id;
-              return (
-                <Pressable
-                  key={material.id}
-                  accessibilityRole="button"
-                  onPress={() => onSelectMaterial(material.id)}
-                  style={[
-                    styles.deckItemButton,
-                    selected && styles.deckItemButtonSelected,
-                  ]}
-                  testID={`review.deck.option.material.${material.id}`}
-                >
-                  <View style={styles.deckItemTitleWrap}>
-                    <Text
-                      variant="label"
-                      tone={selected ? 'onSelected' : 'primary'}
-                      numberOfLines={1}
-                    >
-                      {material.title}
-                    </Text>
-                    <Text variant="caption" tone="secondary">
-                      {`${material.dueCount} ${dueSuffix} / ${material.totalCount} ${cardSuffix}`}
-                    </Text>
-                  </View>
-                </Pressable>
-              );
-            })
-          ))}
-
-        {tab === 'topic' &&
-          (decks.topics.length === 0 ? (
-            <Text
-              t18n="review.deck.emptyTopics"
-              variant="bodySmall"
-              tone="secondary"
+          )
+        }
+        ListFooterComponent={
+          tab === 'deck' ? (
+            <Button
+              variant="outline"
+              t18n="review.source.manage"
+              onPress={onManage}
+              testID="review.source.manage"
             />
-          ) : (
-            decks.topics.map(topic => {
-              const selected =
-                currentScope.kind === 'topic' && currentScope.tag === topic.id;
-              return (
-                <Pressable
-                  key={topic.id}
-                  accessibilityRole="button"
-                  onPress={() => onSelectTopic(topic.id)}
-                  style={[
-                    styles.deckItemButton,
-                    selected && styles.deckItemButtonSelected,
-                  ]}
-                  testID={`review.deck.option.topic.${topic.id}`}
+          ) : undefined
+        }
+        renderItem={({ item }) => {
+          const selected = isSelected(item);
+          return (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected }}
+              onPress={() => onSelect(item.scope)}
+              style={[
+                styles.deckItemButton,
+                selected && styles.deckItemButtonSelected,
+              ]}
+              testID={
+                item.scope.kind === 'all'
+                  ? 'review.deck.option.all'
+                  : `review.deck.option.${tab}.${item.id}`
+              }
+            >
+              <View style={styles.deckItemTitleWrap}>
+                <Text
+                  variant="label"
+                  tone={selected ? 'onSelected' : 'primary'}
                 >
-                  <View style={styles.deckItemTitleWrap}>
-                    <Text
-                      variant="label"
-                      tone={selected ? 'onSelected' : 'primary'}
-                      numberOfLines={1}
-                    >
-                      {topic.title}
-                    </Text>
-                    <Text variant="caption" tone="secondary">
-                      {`${topic.dueCount} ${dueSuffix} / ${topic.totalCount} ${cardSuffix}`}
-                    </Text>
-                  </View>
-                </Pressable>
-              );
-            })
-          ))}
-      </ScrollView>
+                  {item.title}
+                </Text>
+                <Text
+                  variant="caption"
+                  tone={selected ? 'onSelected' : 'secondary'}
+                >
+                  {`${item.count} ${translate(
+                    tab === 'deck' ? 'review.study.senses' : 'review.cardCount',
+                  )}`}
+                </Text>
+              </View>
+              {selected && <Icon name="check" tone="onSelected" size="sm" />}
+            </Pressable>
+          );
+        }}
+      />
     </View>
   );
 }

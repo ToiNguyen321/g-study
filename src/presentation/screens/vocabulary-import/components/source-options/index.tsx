@@ -4,6 +4,7 @@ import { Block } from '@/presentation/components/block';
 import { Button } from '@/presentation/components/button';
 import { Input } from '@/presentation/components/input';
 import { SegmentedControl } from '@/presentation/components/segmented-control';
+import { Text } from '@/presentation/components/text';
 
 export type SourceOptions = {
   delimiter: ImportDelimiter;
@@ -20,19 +21,47 @@ export function ImportSourceOptions({
   onApply: (value: SourceOptions) => void;
 }) {
   const [value, setValue] = useState(initial);
+  const formatHelp = {
+    line: 'import.help.lines',
+    pipe: 'import.help.pipe',
+    tab: 'import.help.tsv',
+    comma: 'import.help.csv',
+  } as const;
   return (
     <Block gap="md">
       <SegmentedControl
         options={
           [
-            { value: 'line', labelKey: 'import.lines' },
-            { value: 'pipe', labelKey: 'import.pipe' },
-            { value: 'tab', labelKey: 'import.tsv' },
-            { value: 'comma', labelKey: 'import.csv' },
+            {
+              value: 'line',
+              labelKey: 'import.lines',
+              testID: 'import.format.line',
+            },
+            {
+              value: 'pipe',
+              labelKey: 'import.pipe',
+              testID: 'import.format.pipe',
+            },
+            {
+              value: 'tab',
+              labelKey: 'import.tsv',
+              testID: 'import.format.tsv',
+            },
+            {
+              value: 'comma',
+              labelKey: 'import.csv',
+              testID: 'import.format.csv',
+            },
           ] as const
         }
         value={value.delimiter}
         onChange={delimiter => setValue(current => ({ ...current, delimiter }))}
+      />
+      <Text
+        t18n={formatHelp[value.delimiter]}
+        variant="bodySmall"
+        tone="secondary"
+        testID="import.format.help"
       />
       {value.delimiter !== 'line' && (
         <Button
@@ -49,6 +78,12 @@ export function ImportSourceOptions({
       )}
       {value.showMapping && value.delimiter !== 'line' && (
         <>
+          <Text
+            t18n="import.mappingHelp"
+            variant="bodySmall"
+            tone="secondary"
+            testID="import.mapping.help"
+          />
           <Input
             labelKey="import.termColumn"
             value={value.termColumn}

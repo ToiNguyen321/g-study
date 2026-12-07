@@ -12,6 +12,8 @@ import { findByRole, findNative, press, render } from '../test-utils/render';
 const mockConnection = openTestDatabase();
 let setReducedMotion = (_value: boolean) => {};
 
+jest.mock('@/app/feature-flags', () => ({ isGeminiAvailable: () => true }));
+
 jest.mock('@/infrastructure/storage/open-local-database', () => ({
   openLocalDatabase: async () => mockConnection.database,
 }));

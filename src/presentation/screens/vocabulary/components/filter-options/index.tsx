@@ -32,7 +32,7 @@ export function VocabularyFilterOptions({
       <Block gap="sm">
         <Button
           t18n="common.back"
-          variant="ghost"
+          variant="outline"
           onPress={() => setSection(null)}
         />
         <Button
@@ -64,7 +64,7 @@ export function VocabularyFilterOptions({
       <Block gap="sm">
         <Button
           t18n="common.back"
-          variant="ghost"
+          variant="outline"
           onPress={() => setSection(null)}
         />
         <Button

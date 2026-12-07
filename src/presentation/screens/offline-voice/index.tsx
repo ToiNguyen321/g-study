@@ -240,7 +240,7 @@ export function OfflineVoiceScreen({ route }: Route) {
                             {!active && (
                               <Button
                                 t18n="offlineTts.removeModel"
-                                variant="ghost"
+                                variant="destructive"
                                 disabled={busy}
                                 onPress={() =>
                                   confirm(
@@ -282,7 +282,7 @@ export function OfflineVoiceScreen({ route }: Route) {
                             ? 'offlineTts.stop'
                             : 'offlineTts.preview'
                         }
-                        variant="ghost"
+                        variant="outline"
                         loading={state === 'preparing'}
                         disabled={busy || !activeModel?.installed}
                         onPress={() =>
@@ -327,7 +327,7 @@ export function OfflineVoiceScreen({ route }: Route) {
                     )}`}</Text>
                     <Button
                       t18n="offlineTts.removeAudio"
-                      variant="ghost"
+                      variant="destructive"
                       disabled={busy}
                       onPress={() =>
                         confirm(

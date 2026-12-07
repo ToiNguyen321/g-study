@@ -14,6 +14,8 @@ const mockConnection = openTestDatabase();
 const mockExportBackupFile = jest.fn<Promise<boolean>, [string, string]>();
 const mockPickBackupFile = jest.fn<Promise<string | null>, []>();
 
+jest.mock('@/app/feature-flags', () => ({ isGeminiAvailable: () => true }));
+
 jest.mock('@/infrastructure/storage/open-local-database', () => ({
   openLocalDatabase: async () => mockConnection.database,
 }));
@@ -65,16 +67,24 @@ test('S01/S08/S16/S17/S19: năm tab, cài đặt học tập (chặn goal sai), 
   expect(findNative(root, 'today.active.value')[0].props.children).toBe('0');
   expect(findNative(root, 'today.empty')).toHaveLength(1);
 
-  // Switch to Progress tab -> 0 stats.
-  const [, , , practiceTab, progressTab] = findByRole(root, 'tab');
-  await press(progressTab);
+  // Progress is a stack detail opened from Home. Settings is the fifth root tab.
+  const [, , , practiceTab] = findByRole(root, 'tab');
+  await click(root, 'analytics.home.progress');
   expect(findNative(root, 'progress.screen.root')).toHaveLength(1);
-  expect(findNative(root, 'progress.value.words')[0].props.children).toBe('0');
-  expect(findNative(root, 'progress.value.days')[0].props.children).toBe('0');
+  expect(
+    findNative(root, 'analytics.tab.overview')[0].props.accessibilityState
+      .selected,
+  ).toBe(true);
 
-  // Open Settings from Progress header -> validate goal 0 rejected, 35 + Puck saved.
-  await click(root, 'progress.settings');
+  // Return to Home and enter root Settings, preserving review-goal behavior.
+  await click(root, 'progress.header.back');
+  await click(root, 'home.settings');
   expect(findNative(root, 'settings.screen.root')).toHaveLength(1);
+  await click(root, 'settings.gemini.open');
+  await click(root, 'settings.learning.voice.Puck');
+  await click(root, 'settings.gemini.save');
+  await click(root, 'settings.gemini.header.back');
+  await click(root, 'settings.study.open');
   expect(
     findNative(root, 'settings.learning.autoSaveHighlights.on')[0].props
       .accessibilityState.selected,
@@ -102,10 +112,6 @@ test('S01/S08/S16/S17/S19: năm tab, cài đặt học tập (chặn goal sai), 
   ).toHaveLength(1);
 
   await enter(root, 'settings.learning.goal', '35');
-  await click(root, 'settings.gemini.open');
-  await click(root, 'settings.learning.voice.Puck');
-  await click(root, 'settings.gemini.save');
-  await click(root, 'settings.gemini.header.back');
   await click(root, 'settings.learning.save');
   expect(findNative(root, 'settings.learning.saved')).toHaveLength(1);
   expect(
@@ -116,6 +122,7 @@ test('S01/S08/S16/S17/S19: năm tab, cài đặt học tập (chặn goal sai), 
     ).rows,
   ).toEqual([{ daily_review_goal: 35, preferred_voice: 'Puck' }]);
 
+  await click(root, 'settings.study.header.back');
   // Open Backup/Restore screen from Settings -> export archive -> cancel picker safely -> restore with O02 confirm.
   await click(root, 'settings.data.backup');
   expect(findNative(root, 'backup.screen.root')).toHaveLength(1);
@@ -143,7 +150,7 @@ test('S01/S08/S16/S17/S19: năm tab, cài đặt học tập (chặn goal sai), 
   );
 
   await click(root, 'backup.header.back');
-  await click(root, 'settings.header.back');
+  expect(findNative(root, 'settings.header.back')).toHaveLength(0);
 
   // Switch to Practice tab -> shows empty state when no materials exist.
   await press(practiceTab);

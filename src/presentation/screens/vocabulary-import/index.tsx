@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FlatList, ScrollView, View } from 'react-native';
+import { Alert, FlatList, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { styles } from './styles';
 import { styles as screenStyles } from '@/presentation/components/screen-wrapper/styles';
@@ -14,9 +14,14 @@ import { ScreenWrapper } from '@/presentation/components/screen-wrapper';
 import { IconButton } from '@/presentation/components/icon-button';
 import { useOverlays } from '@/presentation/components/overlay-host/hook';
 import { ImportSourceOptions } from './components/source-options';
+import { ImportItemEditor } from './components/item-editor';
+import type { ImportItem } from '@/domain/use-cases/vocabulary/import-parser';
 import { Text } from '@/presentation/components/text';
 import { ImportRow } from './components/import-row';
 import { useVocabularyImportViewModel } from './hook';
+
+const csvImportExample =
+  'term,meaning\nhabit,thói quen\nskill,kỹ năng\ntake part,tham gia';
 
 /** Paste and review an import; data is written only after explicit confirmation. */
 export function VocabularyImportScreen({
@@ -128,14 +133,6 @@ export function VocabularyImportScreen({
               }}
             />
           )}
-          <Button
-            t18n="import.editInput"
-            variant="outline"
-            onPress={() => {
-              setItems(null);
-              dismiss();
-            }}
-          />
         </Block>
       ),
       { titleKey: 'import.options' },
@@ -182,6 +179,50 @@ export function VocabularyImportScreen({
       ),
       { titleKey: 'import.destination' },
     );
+  const editItem = (item: ImportItem, onSave: (next: ImportItem) => void) =>
+    showPopup(
+      ({ dismiss }) => (
+        <ImportItemEditor
+          initial={item}
+          onSave={next => {
+            onSave(next);
+            dismiss();
+          }}
+        />
+      ),
+      { titleKey: 'import.editItem' },
+    );
+  const addItem = () => {
+    setFilter('all');
+    editItem({ term: '', meaning: '' }, next => {
+      setItems(current => [...(current ?? []), next]);
+      setSelected(current => [...current, true]);
+    });
+  };
+  const removeItem = (index: number) =>
+    Alert.alert(
+      translate('import.removeTitle'),
+      translate('import.removeMessage'),
+      [
+        { text: translate('common.cancel'), style: 'cancel' },
+        {
+          text: translate('import.removeItem'),
+          style: 'destructive',
+          onPress: () => {
+            setItems(current => current?.filter((_, i) => i !== index) ?? null);
+            setSelected(current => current.filter((_, i) => i !== index));
+          },
+        },
+      ],
+    );
+  const inputExampleKey =
+    delimiter === 'line'
+      ? 'import.inputExample.lines'
+      : delimiter === 'pipe'
+      ? 'import.inputExample.pipe'
+      : delimiter === 'tab'
+      ? 'import.inputExample.tsv'
+      : 'import.inputExample.csv';
   return (
     <>
       <Header
@@ -212,7 +253,6 @@ export function VocabularyImportScreen({
           contentWidth="full"
           footer={
             <View style={[screenStyles.column, styles.footer]}>
-              {' '}
               <Block gap="sm">
                 {error && <Text t18n="import.saveError" tone="error" />}
                 {error && inspectedItems !== items && (
@@ -262,6 +302,13 @@ export function VocabularyImportScreen({
                 {scopeChanged && (
                   <Text t18n="import.scopeChanged" tone="error" />
                 )}
+                <Button
+                  t18n="import.addItem"
+                  variant="outline"
+                  onPress={addItem}
+                  disabled={busy}
+                  testID="import.addItem"
+                />
               </Block>
             }
             renderItem={({ item: row }) => {
@@ -282,11 +329,32 @@ export function VocabularyImportScreen({
                       ),
                     )
                   }
-                  onEdit={patch =>
+                  onEdit={() =>
+                    editItem(row.item, next =>
+                      setItems(
+                        current =>
+                          current?.map((value, i) =>
+                            i === row.index ? next : value,
+                          ) ?? null,
+                      ),
+                    )
+                  }
+                  onRemove={() => removeItem(row.index)}
+                  onUseSuggestion={sense =>
                     setItems(
                       current =>
                         current?.map((value, i) =>
-                          i === row.index ? { ...value, ...patch } : value,
+                          i === row.index
+                            ? {
+                                ...value,
+                                meaning: sense.meaning,
+                                phonetic: value.phonetic || sense.phonetic,
+                                partOfSpeech:
+                                  value.partOfSpeech || sense.partOfSpeech,
+                                example: value.example || sense.example,
+                                sourceAttribution: sense.source,
+                              }
+                            : value,
                         ) ?? null,
                     )
                   }
@@ -409,6 +477,21 @@ export function VocabularyImportScreen({
                     onChangeText={setInput}
                     multiline
                   />
+                  <Text
+                    t18n={inputExampleKey}
+                    variant="bodySmall"
+                    tone="secondary"
+                    testID="import.input.example"
+                  />
+                  {!input.trim() && (
+                    <Button
+                      t18n="import.useCsvExample"
+                      variant="outline"
+                      disabled={busy}
+                      testID="import.useCsvExample"
+                      onPress={() => setInput(csvImportExample)}
+                    />
+                  )}
                   <Button
                     t18n="import.pickFile"
                     variant="outline"

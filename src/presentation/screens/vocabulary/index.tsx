@@ -235,7 +235,7 @@ export function VocabularyScreen() {
                 }
                 testID="vocabulary.empty"
               />
-            ) : null
+            ) : undefined
           }
           renderItem={({ item }) => (
             <VocabularyCard item={item} onPress={model.open} />

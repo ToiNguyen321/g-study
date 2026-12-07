@@ -87,6 +87,37 @@ export function createDeckRepository(
         };
       }
     },
+    async get(deckId: string) {
+      try {
+        const {
+          rows: [row],
+        } = await database.execute(
+          'SELECT id, name, revision, archived FROM vocabulary_decks WHERE owner_id = ? AND language_profile_id = ? AND id = ? AND deleted_at IS NULL',
+          [scope.ownerId, scope.languageProfileId, deckId],
+        );
+        if (!row) return { kind: 'right' as const, value: null };
+        if (
+          typeof row.id !== 'string' ||
+          typeof row.name !== 'string' ||
+          typeof row.revision !== 'number'
+        )
+          throw new Error('Invalid deck.');
+        return {
+          kind: 'right' as const,
+          value: {
+            id: row.id,
+            name: row.name,
+            revision: row.revision,
+            archived: row.archived === 1,
+          },
+        };
+      } catch (cause) {
+        return {
+          kind: 'left' as const,
+          error: { code: 'storage' as const, cause },
+        };
+      }
+    },
     async items(deckId: string) {
       try {
         const { rows } = await database.execute(
@@ -143,7 +174,7 @@ export function createDeckRepository(
     async list(archived: boolean) {
       try {
         const { rows } = await database.execute(
-          `SELECT deck.id, deck.name, deck.revision, count(DISTINCT item.sense_id) AS total, count(DISTINCT card.vocabulary_id) AS words, count(DISTINCT CASE WHEN card.due_at <= ? AND card.direction = 'targetToExplanation' THEN card.id END) AS due FROM vocabulary_decks deck LEFT JOIN vocabulary_deck_items item ON item.owner_id = deck.owner_id AND item.deck_id = deck.id AND item.deleted_at IS NULL LEFT JOIN active_review_cards card ON card.owner_id = item.owner_id AND card.sense_id = item.sense_id AND card.language_profile_id = deck.language_profile_id WHERE deck.owner_id = ? AND deck.language_profile_id = ? AND deck.archived = ? AND deck.deleted_at IS NULL GROUP BY deck.id ORDER BY deck.name`,
+          `SELECT deck.id, deck.name, deck.revision, count(DISTINCT item.sense_id) AS total, count(DISTINCT card.vocabulary_id) AS words, count(DISTINCT CASE WHEN card.due_at <= ? AND card.last_reviewed_at IS NOT NULL AND card.direction = 'targetToExplanation' THEN card.id END) AS due FROM vocabulary_decks deck LEFT JOIN vocabulary_deck_items item ON item.owner_id = deck.owner_id AND item.deck_id = deck.id AND item.deleted_at IS NULL LEFT JOIN active_review_cards card ON card.owner_id = item.owner_id AND card.sense_id = item.sense_id AND card.language_profile_id = deck.language_profile_id WHERE deck.owner_id = ? AND deck.language_profile_id = ? AND deck.archived = ? AND deck.deleted_at IS NULL GROUP BY deck.id ORDER BY deck.name`,
           [
             now().toISOString(),
             scope.ownerId,

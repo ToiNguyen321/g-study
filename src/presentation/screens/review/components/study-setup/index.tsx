@@ -1,12 +1,7 @@
 import { Pressable, View } from 'react-native';
 
-import type { ReviewDecksSummary } from '@/domain/entities/review/review';
 import { studyFilters } from '@/domain/entities/review/study';
-import type {
-  StudyConfig,
-  StudyPreview,
-  StudyState,
-} from '@/domain/entities/review/study';
+import type { StudyConfig, StudyPreview } from '@/domain/entities/review/study';
 import { translate } from '@/locales/i18n';
 import type { TranslationKey } from '@/locales/i18n';
 import { Block } from '@/presentation/components/block';
@@ -19,7 +14,6 @@ import {
 } from '@/presentation/components/segmented-control';
 import { Text } from '@/presentation/components/text';
 
-import type { ReviewDeckScope } from '../../hook';
 import { styles } from './styles';
 
 const modeOptions: readonly SegmentedOption<StudyConfig['mode']>[] = [
@@ -36,337 +30,278 @@ const modeOptions: readonly SegmentedOption<StudyConfig['mode']>[] = [
 ];
 
 /**
- * Flashcard session configuration card and inline article deck list.
+ * Flashcard setup for a new study run.
  * Keeps mode switching one tap away and offers direct free-practice entry when due cards are empty.
  */
 export function StudySetup({
   config,
   preview,
-  decks,
-  unfinished,
-  loading,
+  scopeTitle,
   saving,
   showOptions,
   hasRouteScope,
   onChangeConfig,
   onStart,
   onStartPractice,
-  onResume,
-  onConfirmEnd,
   onToggleOptions,
   onOpenWordList,
   onOpenVocabulary,
-  onSelectScope,
+  onOpenSource,
 }: {
   config: StudyConfig;
   preview: StudyPreview | null;
-  decks: ReviewDecksSummary;
-  unfinished: StudyState | null;
-  loading: boolean;
+  scopeTitle: string;
   saving: boolean;
   showOptions: boolean;
   hasRouteScope: boolean;
   onChangeConfig: (next: StudyConfig) => void;
   onStart: () => void;
   onStartPractice: () => void;
-  onResume: (id: string) => void;
-  onConfirmEnd: (id: string) => void;
   onToggleOptions: () => void;
   onOpenWordList: () => void;
   onOpenVocabulary: () => void;
-  onSelectScope: (scope: ReviewDeckScope) => void;
+  onOpenSource: () => void;
 }) {
   const available = preview?.eligible ?? 0;
-  const totalSenses = preview?.senses ?? 0;
-  const noDueButHasCards =
-    config.mode === 'scheduled' && available === 0 && totalSenses > 0;
-  const dueSuffix = translate('review.stats.due');
-  const cardSuffix = translate('review.cardCount');
+  const noDue =
+    config.mode === 'scheduled' &&
+    preview &&
+    preview.senses > 0 &&
+    preview.dueOrNew === 0;
+  const emptyReason =
+    !preview || available > 0
+      ? undefined
+      : preview.senses === 0
+      ? 'review.study.emptySource'
+      : config.mode === 'scheduled' && preview.matching > 0
+      ? 'review.study.quotaReached'
+      : noDue
+      ? 'review.study.noDueWithCards'
+      : 'review.study.noFilterMatches';
+  const canPractice =
+    emptyReason === 'review.study.noDueWithCards' ||
+    emptyReason === 'review.study.quotaReached';
+  const resetFilter = emptyReason === 'review.study.noFilterMatches';
 
   return (
-    <View style={styles.root}>
-      {unfinished && (
-        <Card>
+    <Card>
+      <Block gap="md">
+        <Text t18n="review.study.setup" variant="sectionTitle" />
+        {!hasRouteScope && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${translate(
+              'review.source.title',
+            )}, ${scopeTitle}`}
+            onPress={onOpenSource}
+            style={({ pressed }) => [
+              styles.deckRow,
+              pressed && styles.deckRowPressed,
+            ]}
+            testID="review.deck.open"
+          >
+            <View style={styles.deckMeta}>
+              <Text
+                t18n="review.source.label"
+                variant="caption"
+                tone="secondary"
+              />
+              <Text variant="label">{scopeTitle}</Text>
+            </View>
+            <Icon name="chevronRight" size="xs" tone="secondary" />
+          </Pressable>
+        )}
+
+        <SegmentedControl
+          options={modeOptions}
+          value={config.mode}
+          onChange={mode =>
+            onChangeConfig({
+              ...config,
+              mode,
+              filter: mode === 'practice' ? 'all' : 'due_and_new',
+            })
+          }
+        />
+
+        {preview && (
           <Block gap="xs">
-            <Text t18n="review.study.unfinished" variant="cardTitle" />
-            <Text>
-              {unfinished.reviewed +
-                '/' +
-                unfinished.totals +
-                ' ' +
-                translate('review.cardCount')}
+            <Text accessibilityLiveRegion="polite" testID="review.eligible">
+              {available + ' ' + translate('review.study.eligible')}
             </Text>
-            {(!hasRouteScope ||
-              (unfinished.session.materialId === config.materialId &&
-                unfinished.session.tag === config.tag &&
-                unfinished.session.vocabularyId === config.vocabularyId &&
-                unfinished.session.senseId === config.senseId &&
-                unfinished.session.deckId === config.deckId)) && (
-              <Button
-                t18n="review.study.continue"
-                onPress={() => onResume(unfinished.session.id)}
-                loading={saving}
-                testID="review.resume"
+            {(preview.words > 0 || preview.senses > 0) && (
+              <Text tone="secondary">
+                {preview.words +
+                  ' ' +
+                  translate('review.study.words') +
+                  ' · ' +
+                  preview.senses +
+                  ' ' +
+                  translate('review.study.senses')}
+              </Text>
+            )}
+            {emptyReason && (
+              <Text
+                t18n={emptyReason}
+                variant="bodySmall"
+                tone="secondary"
+                testID={
+                  emptyReason === 'review.study.noDueWithCards'
+                    ? 'review.noDueHint'
+                    : 'review.setup.emptyReason'
+                }
               />
             )}
-            <Button
-              t18n="review.finishEarly"
-              variant="ghost"
-              disabled={saving}
-              onPress={() => onConfirmEnd(unfinished.session.id)}
-            />
           </Block>
-        </Card>
-      )}
+        )}
 
-      <Card>
-        <Block gap="sm">
-          <View style={styles.setupHeader}>
-            <Text t18n="review.study.setup" variant="sectionTitle" />
-            {!hasRouteScope && (config.materialId || config.tag) && (
-              <Button
-                t18n="review.study.allDecks"
-                variant="ghost"
-                onPress={() => onSelectScope({ kind: 'all' })}
-                testID="review.scope.reset"
-              />
-            )}
-          </View>
-
-          <SegmentedControl
-            options={modeOptions}
-            value={config.mode}
-            onChange={mode =>
+        {canPractice ? (
+          <Button
+            t18n="review.study.practiceNow"
+            loading={saving}
+            onPress={onStartPractice}
+            testID="review.startPractice"
+          />
+        ) : resetFilter ? (
+          <Button
+            t18n="review.study.resetFilter"
+            onPress={() =>
               onChangeConfig({
                 ...config,
-                mode,
-                filter: mode === 'practice' ? 'all' : 'due_and_new',
+                filter: config.mode === 'practice' ? 'all' : 'due_and_new',
               })
             }
+            testID="review.filter.reset"
           />
+        ) : preview?.senses === 0 ? (
+          <Button
+            t18n="review.backToVocabulary"
+            variant="outline"
+            onPress={onOpenVocabulary}
+          />
+        ) : (
+          <Button
+            t18n="review.study.start"
+            loading={saving}
+            disabled={!available}
+            onPress={onStart}
+            testID="review.start"
+          />
+        )}
 
-          {preview && (
-            <Block gap="xs">
-              <Text accessibilityLiveRegion="polite" testID="review.eligible">
-                {available + ' ' + translate('review.study.eligible')}
-              </Text>
-              {(preview.words > 0 || preview.senses > 0) && (
-                <Text tone="secondary">
-                  {preview.words +
-                    ' ' +
-                    translate('review.study.words') +
-                    ' · ' +
-                    preview.senses +
-                    ' ' +
-                    translate('review.study.senses')}
-                </Text>
-              )}
-              {noDueButHasCards && (
-                <Text
-                  t18n="review.study.noDueWithCards"
-                  variant="bodySmall"
-                  tone="secondary"
-                  testID="review.noDueHint"
-                />
-              )}
-              {config.mode === 'scheduled' && (
-                <Text variant="caption" tone="secondary">
-                  {translate('review.study.budget') + ' ' + preview.budget}
-                </Text>
-              )}
-            </Block>
-          )}
+        {preview && preview.entries.length > 0 && (
+          <Button
+            t18n="review.study.viewWords"
+            variant="outline"
+            onPress={onOpenWordList}
+            testID="review.reader.words"
+          />
+        )}
 
-          {noDueButHasCards ? (
-            <Button
-              t18n="review.study.practiceNow"
-              loading={saving}
-              disabled={!!unfinished || loading}
-              onPress={onStartPractice}
-              testID="review.startPractice"
-            />
-          ) : (
-            <Button
-              t18n="review.study.start"
-              loading={saving}
-              disabled={!available || !!unfinished || loading}
-              onPress={onStart}
-              testID="review.start"
-            />
-          )}
-
-          {preview && preview.entries.length > 0 && (
-            <Button
-              t18n="review.study.viewWords"
-              variant="ghost"
-              onPress={onOpenWordList}
-              testID="review.reader.words"
-            />
-          )}
-
-          {preview && preview.missing > 0 && (
-            <>
-              <Text tone="secondary">
-                {preview.missing + ' ' + translate('review.study.missing')}
-              </Text>
+        {preview && preview.missing > 0 && (
+          <>
+            <Text tone="secondary">
+              {preview.missing + ' ' + translate('review.study.missing')}
+            </Text>
+            {preview.senses > 0 && (
               <Button
                 t18n="review.backToVocabulary"
-                variant="ghost"
+                variant="outline"
                 onPress={onOpenVocabulary}
               />
-            </>
-          )}
+            )}
+          </>
+        )}
 
-          <Button
-            t18n="review.study.options"
-            variant="ghost"
-            selected={showOptions}
-            onPress={onToggleOptions}
-            testID="review.setup.options"
-          />
+        <Button
+          t18n="review.study.options"
+          variant="outline"
+          selected={showOptions}
+          onPress={onToggleOptions}
+          testID="review.setup.options"
+        />
 
-          {showOptions && (
-            <>
-              <View style={styles.optionsGrid}>
-                {(['targetToExplanation', 'explanationToTarget'] as const).map(
-                  direction => (
-                    <Button
-                      key={direction}
-                      t18n={
-                        direction === 'targetToExplanation'
-                          ? 'review.study.recognition'
-                          : 'review.study.production'
-                      }
-                      selected={config.direction === direction}
-                      variant={
-                        config.direction === direction ? 'secondary' : 'outline'
-                      }
-                      onPress={() => onChangeConfig({ ...config, direction })}
-                      testID={'review.direction.' + direction}
-                    />
-                  ),
-                )}
-                {(['quick', 'verified'] as const).map(reveal => (
+        {showOptions && (
+          <>
+            <View style={styles.optionsGrid}>
+              {(['targetToExplanation', 'explanationToTarget'] as const).map(
+                direction => (
                   <Button
-                    key={reveal}
-                    t18n={('review.study.' + reveal) as TranslationKey}
-                    selected={config.reveal === reveal}
-                    variant={config.reveal === reveal ? 'secondary' : 'outline'}
-                    onPress={() => onChangeConfig({ ...config, reveal })}
-                    testID={'review.revealPolicy.' + reveal}
-                  />
-                ))}
-              </View>
-              <Text t18n="review.study.filter" variant="label" />
-              <View style={styles.optionsGrid}>
-                {studyFilters
-                  .filter(
-                    filter => config.mode === 'practice' || filter !== 'all',
-                  )
-                  .map(filter => (
-                    <Button
-                      key={filter}
-                      t18n={('review.study.filter.' + filter) as TranslationKey}
-                      selected={config.filter === filter}
-                      variant={
-                        config.filter === filter ? 'secondary' : 'outline'
-                      }
-                      onPress={() => onChangeConfig({ ...config, filter })}
-                    />
-                  ))}
-              </View>
-              {config.mode === 'practice' && (
-                <Button
-                  t18n="review.study.shuffle"
-                  variant={config.shuffle ? 'secondary' : 'outline'}
-                  selected={config.shuffle}
-                  onPress={() =>
-                    onChangeConfig({
-                      ...config,
-                      shuffle: !config.shuffle,
-                    })
-                  }
-                />
-              )}
-              <Text t18n="review.study.limit" variant="label" />
-              <View style={styles.optionsGrid}>
-                {[5, 10, 20, null].map(limit => (
-                  <Button
-                    key={limit ?? 'all'}
-                    text={
-                      limit === null
-                        ? translate('review.study.unlimited')
-                        : String(limit)
+                    key={direction}
+                    t18n={
+                      direction === 'targetToExplanation'
+                        ? 'review.study.recognition'
+                        : 'review.study.production'
                     }
-                    selected={config.limit === limit}
-                    variant={config.limit === limit ? 'secondary' : 'outline'}
-                    onPress={() => onChangeConfig({ ...config, limit })}
+                    selected={config.direction === direction}
+                    variant={
+                      config.direction === direction ? 'secondary' : 'outline'
+                    }
+                    onPress={() => onChangeConfig({ ...config, direction })}
+                    testID={'review.direction.' + direction}
+                  />
+                ),
+              )}
+              {(['quick', 'verified'] as const).map(reveal => (
+                <Button
+                  key={reveal}
+                  t18n={('review.study.' + reveal) as TranslationKey}
+                  selected={config.reveal === reveal}
+                  variant={config.reveal === reveal ? 'secondary' : 'outline'}
+                  onPress={() => onChangeConfig({ ...config, reveal })}
+                  testID={'review.revealPolicy.' + reveal}
+                />
+              ))}
+            </View>
+            <Text t18n="review.study.filter" variant="label" />
+            <View style={styles.optionsGrid}>
+              {studyFilters
+                .filter(
+                  filter => config.mode === 'practice' || filter !== 'all',
+                )
+                .map(filter => (
+                  <Button
+                    key={filter}
+                    t18n={('review.study.filter.' + filter) as TranslationKey}
+                    selected={config.filter === filter}
+                    variant={config.filter === filter ? 'secondary' : 'outline'}
+                    onPress={() => onChangeConfig({ ...config, filter })}
+                    testID={`review.filter.${filter}`}
                   />
                 ))}
-              </View>
-            </>
-          )}
-
-          {config.mode === 'scheduled' && (
-            <Text
-              t18n="review.study.legacy"
-              variant="caption"
-              tone="secondary"
-            />
-          )}
-        </Block>
-      </Card>
-
-      {!hasRouteScope && decks.materials.length > 0 && (
-        <View style={styles.deckList}>
-          <Text
-            t18n="review.deck.byMaterial"
-            variant="sectionTitle"
-            accessibilityRole="header"
-          />
-          {decks.materials.map(material => {
-            const selected = config.materialId === material.id;
-            return (
-              <Pressable
-                key={material.id}
-                accessibilityRole="button"
-                accessibilityLabel={`${material.title}. ${material.dueCount} ${dueSuffix}, ${material.totalCount} ${cardSuffix}`}
-                accessibilityState={{ selected }}
+            </View>
+            {config.mode === 'practice' && (
+              <Button
+                t18n="review.study.shuffle"
+                variant={config.shuffle ? 'secondary' : 'outline'}
+                selected={config.shuffle}
                 onPress={() =>
-                  onSelectScope({ kind: 'material', materialId: material.id })
+                  onChangeConfig({
+                    ...config,
+                    shuffle: !config.shuffle,
+                  })
                 }
-                style={({ pressed }) => [
-                  styles.deckRow,
-                  selected && styles.deckRowSelected,
-                  !selected && pressed && styles.deckRowPressed,
-                ]}
-                testID={`review.deck.inline.${material.id}`}
-              >
-                <View style={styles.deckMeta}>
-                  <Text
-                    variant="label"
-                    tone={selected ? 'onSelected' : 'primary'}
-                    numberOfLines={1}
-                  >
-                    {material.title}
-                  </Text>
-                  <Text
-                    variant="caption"
-                    tone={selected ? 'onSelected' : 'secondary'}
-                  >
-                    {`${material.dueCount} ${dueSuffix} · ${material.totalCount} ${cardSuffix}`}
-                  </Text>
-                </View>
-                <Icon
-                  name="chevronRight"
-                  size="xs"
-                  tone={selected ? 'onSelected' : 'muted'}
+              />
+            )}
+            <Text t18n="review.study.limit" variant="label" />
+            <View style={styles.optionsGrid}>
+              {[5, 10, 20, null].map(limit => (
+                <Button
+                  key={limit ?? 'all'}
+                  text={
+                    limit === null
+                      ? translate('review.study.unlimited')
+                      : String(limit)
+                  }
+                  selected={config.limit === limit}
+                  variant={config.limit === limit ? 'secondary' : 'outline'}
+                  onPress={() => onChangeConfig({ ...config, limit })}
                 />
-              </Pressable>
-            );
-          })}
-        </View>
-      )}
-    </View>
+              ))}
+            </View>
+          </>
+        )}
+      </Block>
+    </Card>
   );
 }

@@ -73,7 +73,7 @@ ThemeMode = 'system' | 'light' | 'dark', mặc định system; lưu preference l
 Dùng token semantic, Reanimated/Worklets theo base, không hardcode duration rải rác. Tôn trọng Reduce Motion, tránh animation điều khiển nghiệp vụ; timing riêng từng tính năng nằm ở spec sở hữu. Nếu token thực sự được tái sử dụng ở nhiều tính năng thì mới bổ sung vào design system chung. Không thay palette chỉ để thêm màn hình.
 
 ## Navigation riêng của GStudy
-5 tab: Hôm nay (Today), Thư viện (Library), Từ vựng (Vocabulary), Luyện tập (Practice), Tiến độ (Progress). Icon house/book/layers/headphones/chart theo bộ icon base. Tab có icon + label; active dùng primary và trạng thái accessibility. Settings từ header Today/Progress. Detail, form, luyện tập và kết quả dùng stack; ẩn tab bar để tập trung, giữ back; nếu base có pattern khác, T00 ghi mapping và không phá navigation. Truyền ID, không truyền bản ghi mutable. Không có onboarding/login bắt buộc. Luồng đầu tiên: Today rỗng → thêm tài liệu → Reader → chọn cụm → lưu từ → luyện nghe/dịch → kết quả → ôn.
+5 tab theo T20: Hôm nay (Today), Thư viện (Library), Từ vựng (Vocabulary), Luyện tập (Practice), Cài đặt (Settings). Tab có icon + label theo bộ icon base; active dùng primary và trạng thái accessibility. Progress là stack detail mở từ card mục tiêu Home, ẩn bottom bar; Settings root không có Back giả. Detail, form, luyện tập và kết quả dùng stack; ẩn tab bar để tập trung, giữ back; nếu base có pattern khác, T00 ghi mapping và không phá navigation. Truyền ID, không truyền bản ghi mutable. Không có onboarding/login bắt buộc. Luồng đầu tiên: Today rỗng → thêm tài liệu → Reader → chọn cụm → lưu từ → luyện nghe/dịch → kết quả → ôn.
 
 ## Shared components thuộc domain học tập
 | ID / Component | Props logic | Bố cục và hành vi |

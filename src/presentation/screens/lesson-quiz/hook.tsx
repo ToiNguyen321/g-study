@@ -39,7 +39,7 @@ export function useLessonQuiz(materialId: string) {
         if (token === generation.current) setError(true);
       });
     return () => {
-      generation.current++;
+      generation.current = token + 1;
     };
   }, [lessons, materialId]);
   usePreventRemove(clock.running || busy, ({ data }) => {

@@ -1,5 +1,6 @@
 import { useNavigation } from '@react-navigation/native';
 
+import { isGeminiAvailable } from '@/app/feature-flags';
 import { Block } from '@/presentation/components/block';
 import { Button } from '@/presentation/components/button';
 import { Card } from '@/presentation/components/card';
@@ -85,57 +86,63 @@ export function SpeakingResultContent({ attemptId }: { attemptId: string }) {
                 onActivityChange={model.setSampleBusy}
               />
             )}
-            <Text
-              t18n="speaking.uncertainty"
-              tone="secondary"
-              variant="bodySmall"
-            />
-            {snapshot.assessments.length === 0 && (
-              <Text t18n="translation.ungraded" tone="secondary" />
+            {(isGeminiAvailable() || snapshot.assessments.length > 0) && (
+              <Text
+                t18n="speaking.uncertainty"
+                tone="secondary"
+                variant="bodySmall"
+              />
             )}
-            <Button
-              t18n={
-                snapshot.assessments.length
-                  ? 'translation.regrade'
-                  : model.error?.code === 'ai'
-                  ? 'translation.retryGrade'
-                  : 'speaking.requestGrade'
-              }
-              onPress={model.requestGrade}
-              disabled={locked}
-              loading={model.busy}
-              testID="speaking.grade"
-            />
-            {model.confirm && (
-              <Card testID="speaking.consent">
-                <Block gap="sm">
+            {isGeminiAvailable() && (
+              <>
+                {snapshot.assessments.length === 0 && (
+                  <Text t18n="translation.ungraded" tone="secondary" />
+                )}
+                <Button
+                  t18n={
+                    snapshot.assessments.length
+                      ? 'translation.regrade'
+                      : model.error?.code === 'ai'
+                      ? 'translation.retryGrade'
+                      : 'speaking.requestGrade'
+                  }
+                  onPress={model.requestGrade}
+                  disabled={locked}
+                  loading={model.busy}
+                  testID="speaking.grade"
+                />
+                {model.confirm && (
+                  <Card testID="speaking.consent">
+                    <Block gap="sm">
+                      <Text
+                        t18n="speaking.consent.title"
+                        variant="sectionTitle"
+                        accessibilityRole="alert"
+                      />
+                      <Text t18n="speaking.consent.description" />
+                      <Button
+                        t18n="speaking.consent.send"
+                        onPress={model.grade}
+                        disabled={locked}
+                        testID="speaking.consent.send"
+                      />
+                      <Button
+                        t18n="speaking.consent.local"
+                        variant="outline"
+                        onPress={model.cancelGrade}
+                        testID="speaking.consent.local"
+                      />
+                    </Block>
+                  </Card>
+                )}
+                {model.error && (
                   <Text
-                    t18n="speaking.consent.title"
-                    variant="sectionTitle"
+                    t18n={speakingErrorKey(model.error)}
+                    tone="error"
                     accessibilityRole="alert"
                   />
-                  <Text t18n="speaking.consent.description" />
-                  <Button
-                    t18n="speaking.consent.send"
-                    onPress={model.grade}
-                    disabled={locked}
-                    testID="speaking.consent.send"
-                  />
-                  <Button
-                    t18n="speaking.consent.local"
-                    variant="outline"
-                    onPress={model.cancelGrade}
-                    testID="speaking.consent.local"
-                  />
-                </Block>
-              </Card>
-            )}
-            {model.error && (
-              <Text
-                t18n={speakingErrorKey(model.error)}
-                tone="error"
-                accessibilityRole="alert"
-              />
+                )}
+              </>
             )}
             {mistakes.saveError && (
               <Text
@@ -194,7 +201,7 @@ export function SpeakingResultContent({ attemptId }: { attemptId: string }) {
             {hasErrors && (
               <Button
                 t18n="mistakes.open"
-                variant="ghost"
+                variant="outline"
                 disabled={locked}
                 onPress={() => navigation.navigate('Mistakes')}
                 testID="practice.mistakes.open"

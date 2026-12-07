@@ -2,6 +2,7 @@ import { useIsFocused } from '@react-navigation/native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
+import { isGeminiAvailable } from '@/app/feature-flags';
 import {
   useLocalWorkspace,
   useLocalWorkspaceActions,
@@ -109,17 +110,26 @@ export function useSampleAudioPlayer(
       let result = await readSelected(source, resolvedConfig, cacheOnly);
       if (signal.aborted) return;
       // Provider preference controls generation; cached playback can reuse Gemini.
-      if (provider !== 'gemini' && (result.kind === 'left' || !result.value)) {
+      if (
+        isGeminiAvailable() &&
+        provider !== 'gemini' &&
+        (result.kind === 'left' || !result.value)
+      ) {
         const cached = await readSelected(source, null, cacheOnly);
         if (signal.aborted) return;
         if (cached.kind === 'right' && cached.value) {
           resolvedConfig = null;
           result = cached;
-        } else if (provider === 'kitten' && !resolvedConfig) {
-          setOfflineConfig(null);
-          setError({ code: 'offlineModelMissing' });
-          return;
         }
+      }
+      if (
+        provider === 'kitten' &&
+        !resolvedConfig &&
+        (result.kind === 'left' || !result.value)
+      ) {
+        setOfflineConfig(null);
+        setError({ code: 'offlineModelMissing' });
+        return;
       }
       setOfflineConfig(resolvedConfig);
       if (result.kind === 'left') {

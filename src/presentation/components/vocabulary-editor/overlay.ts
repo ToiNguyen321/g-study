@@ -3,6 +3,7 @@ import { createElement } from 'react';
 import { useOverlays } from '@/presentation/components/overlay-host/hook';
 
 import { VocabularyEditor } from './index';
+import { isSuggestedVocabulary } from './hook';
 import type { VocabularyEditorMode } from './hook';
 
 export function useVocabularyEditorOverlay() {
@@ -30,7 +31,9 @@ export function useVocabularyEditorOverlay() {
       {
         titleKey:
           mode.kind === 'create'
-            ? 'vocabulary.manual'
+            ? isSuggestedVocabulary(mode)
+              ? 'learning.saveToVocabulary'
+              : 'vocabulary.manual'
             : mode.kind === 'word'
             ? 'vocabulary.edit'
             : mode.original

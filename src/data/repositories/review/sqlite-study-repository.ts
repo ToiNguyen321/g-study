@@ -3,6 +3,7 @@ import type {
   SqliteExecutor,
   SqliteRow,
 } from '@/data/datasources/local/sqlite/database';
+import { pruneEndedStudyQueue } from '@/data/datasources/local/sqlite/maintenance/review-study-queue';
 import { readerInteger, readerText } from '@/data/mappers/reader/reader-mapper';
 import type { MaterialScope } from '@/domain/entities/material/material';
 import { reviewFailure, reviewRatings } from '@/domain/entities/review/review';
@@ -145,15 +146,35 @@ export function createSqliteStudyRepository(
     }
   }
 
-  async function readSession(db: SqliteExecutor, id?: string) {
+  async function readSession(db: SqliteExecutor, id: string) {
     const {
       rows: [row],
     } = await db.execute(
       `SELECT ${sessionColumns} FROM review_study_sessions WHERE owner_id = ? AND language_profile_id = ?
-       AND ${id === undefined ? "status <> 'ended'" : 'id = ?'}`,
-      id === undefined ? owner : [...owner, id],
+       AND id = ?`,
+      [...owner, id],
     );
     return row ? sessionFrom(row) : null;
+  }
+
+  async function closeStudy(
+    db: SqliteExecutor,
+    timestamp: string,
+    id?: string,
+  ) {
+    const {
+      rows: [closed],
+    } = await db.execute(
+      `UPDATE review_study_sessions
+       SET status = 'ended', ended_at = COALESCE(ended_at, ?), current_item_id = NULL
+       WHERE owner_id = ? AND language_profile_id = ?
+       ${id === undefined ? "AND status <> 'ended'" : 'AND id = ?'}
+       RETURNING id`,
+      id === undefined ? [timestamp, ...owner] : [timestamp, ...owner, id],
+    );
+    if (!closed) return false;
+    await pruneEndedStudyQueue(db, { ownerId, id: readerText(closed, 'id') });
+    return true;
   }
 
   async function sourceVersion(db: SqliteExecutor, config: StudyConfig) {
@@ -266,7 +287,7 @@ export function createSqliteStudyRepository(
           ])
         : [],
     );
-    const picked = list
+    const matchingCards = list
       .filter(({ card }) => {
         if (forgotten && !forgotten.has(card.id)) return false;
         const fresh = group(card) === 2;
@@ -292,7 +313,8 @@ export function createSqliteStudyRepository(
             a.order.localeCompare(b.order) ||
             a.createdAt.localeCompare(b.createdAt) ||
             a.card.id.localeCompare(b.card.id),
-      )
+      );
+    const picked = matchingCards
       .filter(({ card }) => {
         if (
           config.mode === 'practice' ||
@@ -341,6 +363,10 @@ export function createSqliteStudyRepository(
       version,
       preview: {
         eligible: picked.length,
+        matching: matchingCards.length,
+        dueOrNew: list.filter(
+          ({ card }) => group(card) === 2 || card.dueAt <= timestamp,
+        ).length,
         words:
           new Set(entries.map(entry => entry.vocabularyId)).size ||
           new Set(list.map(({ card }) => card.vocabularyId)).size,
@@ -578,15 +604,9 @@ export function createSqliteStudyRepository(
             )
           : reviewFailure('validation'),
       ),
-    current: () =>
-      transact(async db => {
-        const session = await readSession(db);
-        return right(session ? await readState(db, session, now()) : null);
-      }),
     start: (config, againFrom) =>
       transact(async db => {
         if (!eligibleConfig(config)) return reviewFailure('validation');
-        if (await readSession(db)) return reviewFailure('conflict');
         const time = now();
         const timestamp = time.toISOString();
         let forgotten: Set<string> | undefined;
@@ -635,6 +655,8 @@ export function createSqliteStudyRepository(
           shuffleSeed,
         );
         if (!picked.length) return reviewFailure('notFound');
+        // A new run replaces an abandoned one atomically and never reopens its queue.
+        await closeStudy(db, timestamp);
         const {
           rows: [row],
         } = await db.execute(
@@ -667,43 +689,18 @@ export function createSqliteStudyRepository(
         }
         return right(await readState(db, session, time));
       }),
-    resume: id =>
+    refresh: id =>
       transact(async db => {
         const session = await readSession(db, id);
-        if (!session || session.status === 'ended')
-          return reviewFailure('notFound');
-        await db.execute(
-          "UPDATE review_study_sessions SET status = 'active' WHERE owner_id = ? AND id = ?",
-          [ownerId, id],
-        );
-        return right(
-          await readState(db, { ...session, status: 'active' }, now()),
-        );
+        if (session?.status !== 'active') return reviewFailure('notFound');
+        return right(await readState(db, session, now()));
       }),
-    pause: id =>
-      transact(async db => {
-        const session = await readSession(db, id);
-        if (!session || session.status === 'ended')
-          return reviewFailure('notFound');
-        await db.execute(
-          "UPDATE review_study_sessions SET status = 'paused' WHERE owner_id = ? AND id = ?",
-          [ownerId, id],
-        );
-        return right(undefined);
-      }),
-    end: id =>
-      transact(async db => {
-        const session = await readSession(db, id);
-        if (!session) return reviewFailure('notFound');
-        const time = now();
-        await db.execute(
-          "UPDATE review_study_sessions SET status = 'ended', ended_at = ? WHERE owner_id = ? AND id = ? AND status <> 'ended'",
-          [time.toISOString(), ownerId, id],
-        );
-        return right(
-          await readState(db, { ...session, status: 'ended' }, time),
-        );
-      }),
+    finish: id =>
+      transact(async db =>
+        (await closeStudy(db, now().toISOString(), id))
+          ? right(undefined)
+          : reviewFailure('notFound'),
+      ),
     rate: (id, attemptId, revision, rating, revealed) =>
       transact(async db => {
         const session = await readSession(db, id);
@@ -808,8 +805,7 @@ export function createSqliteStudyRepository(
     undo: id =>
       transact(async db => {
         const session = await readSession(db, id);
-        if (!session || session.status === 'ended')
-          return reviewFailure('conflict');
+        if (session?.status !== 'active') return reviewFailure('conflict');
         const [event] = await effectiveEvents(db, id);
         if (!event) return reviewFailure('notFound');
         const time = now();

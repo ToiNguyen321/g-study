@@ -28,13 +28,13 @@ export const styles = StyleSheet.create(theme => ({
   },
   modeTab: {
     flex: 1,
-    minHeight: 38,
+    minHeight: theme.dimensions.minTouchTarget,
     borderRadius: theme.radius.md,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: theme.spacing.xs,
-    paddingHorizontal: theme.spacing.sm,
+    paddingHorizontal: theme.spacing.xs,
   },
   modeTabActive: {
     backgroundColor: theme.colors.bg.surface,
@@ -407,6 +407,10 @@ export const styles = StyleSheet.create(theme => ({
     flex: 1,
     gap: theme.spacing.md,
   },
+  deckPickerControls: {
+    paddingHorizontal: theme.spacing.md,
+    gap: theme.spacing.sm,
+  },
   deckPopupList: {
     flexGrow: 0,
     flexShrink: 1,
@@ -414,8 +418,8 @@ export const styles = StyleSheet.create(theme => ({
   },
   deckPopupContent: {
     gap: theme.spacing.sm,
-    paddingEnd: theme.spacing.sm,
-    paddingBottom: theme.spacing.sm,
+    paddingHorizontal: theme.spacing.md,
+    paddingBottom: theme.spacing.md,
   },
   deckItemButton: {
     minHeight: theme.dimensions.minTouchTarget,

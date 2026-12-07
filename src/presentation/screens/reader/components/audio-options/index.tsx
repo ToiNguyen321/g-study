@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { isGeminiAvailable } from '@/app/feature-flags';
 import type {
   SampleAudioProvider,
   SampleAudioSource,
@@ -28,35 +29,37 @@ export function ReaderAudioOptions({
   onArticle: (provider: SampleAudioProvider) => void;
 }) {
   const [provider, setChoice] = useState<SampleAudioProvider>(
-    initialProvider ?? 'kitten',
+    isGeminiAvailable() ? initialProvider ?? 'kitten' : 'kitten',
   );
 
   return (
     <Block gap="md">
-      <Block gap="xs">
-        <Text t18n="reader.audio.provider.title" variant="label" />
-        <View style={styles.row}>
-          {providers.map(option => (
-            <View key={option} style={styles.option}>
-              <Button
-                t18n={`reader.audio.provider.${option}.short`}
-                variant={provider === option ? 'secondary' : 'outline'}
-                selected={provider === option}
-                onPress={() => {
-                  setChoice(option);
-                  onSelectProvider?.(option);
-                }}
-                testID={`reader.audio.provider.${option}`}
-              />
-            </View>
-          ))}
-        </View>
-        <Text
-          t18n={`reader.audio.provider.${provider}`}
-          tone="secondary"
-          variant="caption"
-        />
-      </Block>
+      {isGeminiAvailable() && (
+        <Block gap="xs">
+          <Text t18n="reader.audio.provider.title" variant="label" />
+          <View style={styles.row}>
+            {providers.map(option => (
+              <View key={option} style={styles.option}>
+                <Button
+                  t18n={`reader.audio.provider.${option}.short`}
+                  variant={provider === option ? 'secondary' : 'outline'}
+                  selected={provider === option}
+                  onPress={() => {
+                    setChoice(option);
+                    onSelectProvider?.(option);
+                  }}
+                  testID={`reader.audio.provider.${option}`}
+                />
+              </View>
+            ))}
+          </View>
+          <Text
+            t18n={`reader.audio.provider.${provider}`}
+            tone="secondary"
+            variant="caption"
+          />
+        </Block>
+      )}
       <View style={styles.row}>
         <View style={styles.option}>
           <Button
