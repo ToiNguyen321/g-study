@@ -58,6 +58,7 @@ import { buildStudyWidgetSnapshot } from '@/domain/use-cases/widget/study-widget
 import { readStudyWidgetSourceData } from '@/data/repositories/widget/sqlite-widget-repository';
 import { createNativeStudyWidgetBridge } from '@/infrastructure/media/native-study-widget';
 import { createKittenSpeechProvider } from '@/infrastructure/media/kitten-tts';
+import { offlineInference } from '@/infrastructure/offline-ai/inference';
 import { nativeSampleAudio } from '@/infrastructure/media/native-sample-audio';
 import type { LocalWorkspace } from '@/domain/entities/local-profile/local-workspace';
 import type { ThemeMode } from '@/domain/entities/local-profile/theme-mode';
@@ -396,6 +397,7 @@ export function createLocalApp(
             Array.from(audioFilesInUse.values()).some(ids =>
               ids.includes(fileId),
             ),
+          offlineInference.publicationGuard,
         );
         offlineByProfile.set(key, service);
       }

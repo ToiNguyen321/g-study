@@ -16,6 +16,11 @@ import {
 
 const mockConnection = openTestDatabase();
 const mockConfigurationId = jest.fn(async () => 'existing-key-id');
+const mockSaveKey = jest.fn();
+const mockRemoveKey = jest.fn();
+const audioTextHash =
+  'e3522eadca07c9501d5e4422f42559a7db6e4cee9d116248117bd4af2f884659';
+const mockDigest = jest.fn(async () => audioTextHash);
 const mockRequest = jest.fn();
 const mockCancel = jest.fn();
 
@@ -24,10 +29,14 @@ jest.mock('@/infrastructure/storage/open-local-database', () => ({
 }));
 jest.mock('@/specs/NativeGStudyGemini', () => ({
   configurationId: () => mockConfigurationId(),
+  saveKey: (key: string) => mockSaveKey(key),
+  removeKey: () => mockRemoveKey(),
+  digest: (text: string) => mockDigest(text),
   request: (...args: unknown[]) => mockRequest(...args),
   cancel: (id: string) => mockCancel(id),
 }));
 
+beforeEach(() => jest.clearAllMocks());
 afterAll(() => mockConnection.close());
 
 test('the default build hides Gemini entry points and still offers local study tools', async () => {
@@ -93,15 +102,36 @@ test('the default build hides Gemini entry points and still offers local study t
   await tap('reader.mode.bilingual');
   await tap('reader.sentenceTools.open');
   expect(findNative(root, 'reader.translation.quick')).toHaveLength(0);
-  expect(findNative(root, 'reader.translation.edit')).toHaveLength(1);
   await tap('reader.annotation.create');
   expect(findNative(root, 'reader.annotation.explainKeyword')).toHaveLength(0);
   await tap('app.sheet.dismiss');
+  await tap('reader.sentenceTools.open');
+  await tap('reader.translation.edit');
+  expect(findNative(root, 'translation.editor.suggest')).toHaveLength(0);
+  const manualTranslation = 'Xin chào thế giới.';
+  await enter('translation.editor.input', manualTranslation);
+  await tap('translation.editor.save');
+  expect(findNative(root, 'translation.editor.root')).toHaveLength(0);
+  expect(
+    root
+      .findAllByType(NativeText)
+      .some(node => node.props.children === manualTranslation),
+  ).toBe(true);
   await tap('reader.audio.open');
   expect(findNative(root, 'reader.audio.provider.gemini')).toHaveLength(0);
   await tap('reader.audio.sentence.open');
   expect(findNative(root, 'reader.audio.provider.setup')).toHaveLength(1);
   expect(findNative(root, 'sampleAudio.voice.options')).toHaveLength(0);
+  expect(mockConfigurationId).not.toHaveBeenCalled();
+  expect(mockSaveKey).not.toHaveBeenCalled();
+  expect(mockRemoveKey).not.toHaveBeenCalled();
+  expect(mockRequest).not.toHaveBeenCalled();
+});
+
+test('the local audio hash remains available when Gemini requests are disabled', async () => {
+  const text = 'Good morning.';
+  await expect(personalGemini.digest(text)).resolves.toBe(audioTextHash);
+  expect(mockDigest).toHaveBeenCalledWith(text);
   expect(mockConfigurationId).not.toHaveBeenCalled();
   expect(mockRequest).not.toHaveBeenCalled();
 });
@@ -112,7 +142,14 @@ test('saved credentials and direct provider calls cannot send requests with Gemi
   await expect(
     personalGemini.save('synthetic_candidate_key', signal),
   ).resolves.toMatchObject(unavailable);
-  await expect(personalGemini.service('local-profile')).resolves.toBeNull();
+  await expect(personalGemini.configuration()).resolves.toMatchObject(
+    unavailable,
+  );
+  for (const mode of ['text', 'speech', 'speaking'] as const) {
+    await expect(
+      personalGemini.service('local-profile', mode),
+    ).resolves.toBeNull();
+  }
   await expect(
     requestGemini(
       { request: mockRequest, cancel: mockCancel },
@@ -131,5 +168,6 @@ test('saved credentials and direct provider calls cannot send requests with Gemi
     ),
   ).resolves.toMatchObject(unavailable);
   expect(mockConfigurationId).not.toHaveBeenCalled();
+  expect(mockSaveKey).not.toHaveBeenCalled();
   expect(mockRequest).not.toHaveBeenCalled();
 });

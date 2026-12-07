@@ -23,13 +23,10 @@ import {
 import nativeGemini from '@/specs/NativeGStudyGemini';
 import type { Spec } from '@/specs/NativeGStudyGemini';
 
+import { geminiSample } from './gemini-sample';
 import { localApp } from './local-app';
 
-export const geminiSample = {
-  text: 'Good morning.',
-  sourceLanguage: 'en',
-  targetLanguage: 'vi',
-} as const;
+export { geminiSample };
 
 const fallbackTextModels = [
   'gemini-3.5-flash-lite',

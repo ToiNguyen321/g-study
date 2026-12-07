@@ -23,6 +23,7 @@ import com.facebook.react.bridge.ActivityEventListener
 import com.facebook.react.bridge.LifecycleEventListener
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
+import com.facebook.react.bridge.ReadableArray
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.security.MessageDigest
@@ -37,6 +38,8 @@ class GStudyMediaModule(private val context: ReactApplicationContext) :
   private val directory = File(context.noBackupFilesDir, "reference-audio")
   private val recordingDirectory = File(context.noBackupFilesDir, "recordings")
   private val io = Executors.newSingleThreadExecutor()
+  private val modelIo = Executors.newSingleThreadExecutor()
+  private val modelFiles = GStudyOfflineModelFiles(context)
   private val thread = HandlerThread("GStudyAudio").apply { start() }
   private val playback = Handler(thread.looper)
   private val manager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -730,6 +733,75 @@ class GStudyMediaModule(private val context: ReactApplicationContext) :
   private fun dictionaryHttps(url: java.net.URL): Boolean =
     url.protocol == "https" && url.userInfo == null && url.ref == null && (url.port == -1 || url.port == 443)
 
+  private fun modelStorage(promise: Promise, work: () -> Any?) {
+    try {
+      modelIo.execute {
+        try { promise.resolve(work()) }
+        catch (_: Exception) { promise.reject("storage", "Offline model storage failed") }
+      }
+    } catch (_: java.util.concurrent.RejectedExecutionException) {
+      promise.reject("unavailable", "Offline model storage is unavailable")
+    }
+  }
+
+  override fun offlineModelRoot(promise: Promise) =
+    modelStorage(promise) { modelFiles.root().path }
+
+  override fun createOfflineModelStage(id: String, promise: Promise) =
+    modelStorage(promise) { modelFiles.stage(id) }
+
+  override fun removeOfflineModelDirectory(name: String, promise: Promise) =
+    modelStorage(promise) { modelFiles.remove(name); null }
+
+  override fun promoteOfflineModelDirectory(stage: String, generation: String, promise: Promise) =
+    modelStorage(promise) { modelFiles.promote(stage, generation); null }
+
+  override fun readOfflineModelGeneration(id: String, promise: Promise) =
+    modelStorage(promise) { modelFiles.readActive(id) }
+
+  override fun commitOfflineModelGeneration(id: String, generation: String, promise: Promise) =
+    modelStorage(promise) { modelFiles.commit(id, generation); null }
+
+  override fun clearOfflineModelGeneration(id: String, generation: String, promise: Promise) =
+    modelStorage(promise) { modelFiles.clear(id, generation); null }
+
+  override fun downloadOfflineModelFile(
+    url: String, stage: String, file: String, hosts: ReadableArray,
+    maxBytes: Double, wifiOnly: Boolean, promise: Promise,
+  ) {
+    val allowlist = try {
+      check(maxBytes.isFinite() && maxBytes.toLong().toDouble() == maxBytes && hosts.size() in 1..16)
+      (0 until hosts.size()).map { requireNotNull(hosts.getString(it)) }.toSet()
+    } catch (_: Exception) {
+      promise.reject("invalid", "Invalid offline model request")
+      return
+    }
+    try {
+      modelFiles.reserveDownload()
+    } catch (_: Exception) {
+      promise.reject("unavailable", "Offline model download is busy")
+      return
+    }
+    try {
+      modelIo.execute {
+        try {
+          modelFiles.download(url, stage, file, allowlist, maxBytes.toLong(), wifiOnly)
+          promise.resolve(null)
+        } catch (_: Exception) {
+          promise.reject("storage", "Offline model download failed")
+        }
+      }
+    } catch (_: java.util.concurrent.RejectedExecutionException) {
+      modelFiles.releaseDownload()
+      promise.reject("unavailable", "Offline model download is unavailable")
+    }
+  }
+
+  override fun cancelOfflineModelDownload(promise: Promise) {
+    modelFiles.cancel()
+    promise.resolve(null)
+  }
+
   private fun dictionaryRelease(url: java.net.URL): Boolean = dictionaryHttps(url) &&
     url.host == "github.com" && url.query == null &&
     Regex("/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/releases/download/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+").matches(url.path)
@@ -935,6 +1007,8 @@ class GStudyMediaModule(private val context: ReactApplicationContext) :
   override fun onHostDestroy() { onHostPause() }
 
   override fun invalidate() {
+    modelFiles.cancel()
+    modelIo.shutdown()
     context.removeLifecycleEventListener(this)
     context.removeActivityEventListener(this)
     playback.post { cancelCapture(); releasePlayer(); thread.quitSafely() }

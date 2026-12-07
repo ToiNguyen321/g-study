@@ -16,7 +16,7 @@ Gemini là provider của T05. Chủ dự án duyệt dùng key cá nhân, do ng
 
 ## Tạm ẩn Gemini theo bản build (07/12/2026)
 
-Theo yêu cầu chủ dự án, `hideGemini` mặc định là `true`. Cài đặt Gemini, báo cáo học tập, điều khiển gửi dữ liệu để dịch, gợi ý, tạo âm thanh và chấm bài không xuất hiện. Không dùng cache giọng Gemini làm nguồn dự phòng. Adapter chặn request trước khi gọi module native, kể cả xác minh khóa và gọi từ cấu hình cũ. Khóa và dữ liệu đã lưu được giữ lại. Ghi âm, lưu bài, dịch thủ công, từ điển, audio ngoại tuyến và nội dung học trên thiết bị tiếp tục dùng được. Khi kiểm thử nhánh Gemini, dùng cấu hình test bật tính năng và provider giả.
+Theo yêu cầu chủ dự án, `hideGemini` mặc định là `true`. Cài đặt Gemini, báo cáo học tập, điều khiển gửi dữ liệu để dịch, gợi ý, tạo âm thanh và chấm bài không xuất hiện. Không dùng cache giọng Gemini làm nguồn dự phòng. Adapter chặn request trước khi gọi module native, kể cả xác minh khóa và gọi từ cấu hình cũ. Khóa và dữ liệu đã lưu được giữ lại. Ghi âm, lưu bài, dịch thủ công, từ điển, audio ngoại tuyến và nội dung học trên thiết bị tiếp tục dùng được. Khi kiểm thử nhánh Gemini, dùng cấu hình test bật tính năng và provider giả. `hideGemini` điều khiển UI và adapter trong build phát triển. Mã nguồn bản public chỉ giữ hàm băm SHA-256 cho audio cũ ở module native và trả `unavailable` ở các thao tác Gemini. Điều kiện loại đường thực thi khỏi bản public thuộc [T24 BR-02 và AC-02](T24_OFFLINE_AI_FOUNDATION.md), bao gồm kiểm tra bundle và transport native.
 
 ## Hợp đồng tác vụ (request/response logic)
 

@@ -60,6 +60,7 @@ export function createOfflineTts(
   provider: OfflineSpeechProvider,
   files: SampleAudioFiles,
   fileInUse: (fileId: string) => boolean,
+  publicationGuard: () => () => boolean = () => () => true,
 ) {
   let activeJob: ActiveJob | null = null;
   let maintenance = false;
@@ -96,20 +97,26 @@ export function createOfflineTts(
     if (maintenance) return audioFailure('offlineBusy');
     const existing = inFlight.get(key);
     if (existing) return existing;
+    const canPublish = publicationGuard();
     const request = (async () => {
       const saved = await cached(key);
       if (saved.kind === 'left') return saved;
       if (saved.value) return right(saved.value);
       // Cache hits never start synthesis. Stop before spending work if the
       // caller already left while the cache was being checked.
-      if (signal.aborted) return audioFailure('cancelled');
+      if (signal.aborted || !canPublish()) return audioFailure('cancelled');
       const generated = await synthesize();
       if (generated.kind === 'left') return generated;
+      if (!canPublish()) return audioFailure('cancelled');
       const bytes = generated.value;
       const durationMs = wavDuration(bytes);
       if (durationMs === null) return audioFailure('invalidAudio');
       const stored = await files.put(bytes);
       if (stored.kind === 'left') return stored;
+      if (!canPublish()) {
+        const removed = await files.remove(stored.value.fileId);
+        return removed.kind === 'left' ? removed : audioFailure('cancelled');
+      }
       const asset = {
         ...stored.value,
         cacheKey: key,
@@ -163,11 +170,12 @@ export function createOfflineTts(
   ) {
     if (!clip.text.trim()) return audioFailure('offlineInvalidText');
     if (maintenance) return audioFailure('offlineBusy');
+    const canPublish = publicationGuard();
     binding++;
     try {
       const output = await generateAsset(key, signal, synthesize);
       if (output.kind === 'left') return output;
-      if (signal.aborted) return audioFailure('cancelled');
+      if (signal.aborted || !canPublish()) return audioFailure('cancelled');
       const linked = await repository.bindClip(
         clip,
         output.value.cacheKey,

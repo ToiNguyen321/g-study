@@ -1,6 +1,7 @@
 #import <CommonCrypto/CommonDigest.h>
 #import <React/RCTInvalidating.h>
 #import <ReactCodegen/GStudyGeminiSpec/GStudyGeminiSpec.h>
+#if DEBUG
 #import <Security/Security.h>
 
 static const NSUInteger MaxResponseBytes = 64 * 1024;
@@ -115,15 +116,20 @@ didReceiveResponse:(NSURLResponse *)response
 }
 @end
 
+#endif
+
 @interface GStudyGemini : NSObject <NativeGStudyGeminiSpec, RCTInvalidating>
 @end
 
 @implementation GStudyGemini {
+#if DEBUG
   NSMutableDictionary<NSString *, GStudyGeminiExchange *> *_calls;
+#endif
 }
 
 RCT_EXPORT_MODULE(GStudyGemini)
 
+#if DEBUG
 - (instancetype)init
 {
   self = [super init];
@@ -133,12 +139,15 @@ RCT_EXPORT_MODULE(GStudyGemini)
   return self;
 }
 
+#endif
+
 - (std::shared_ptr<facebook::react::TurboModule>)getTurboModule:
     (const facebook::react::ObjCTurboModule::InitParams &)params
 {
   return std::make_shared<facebook::react::NativeGStudyGeminiSpecJSI>(params);
 }
 
+#if DEBUG
 - (void)configurationId:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
 {
   OSStatus status;
@@ -191,6 +200,24 @@ RCT_EXPORT_MODULE(GStudyGemini)
   }
 }
 
+#else
+// The Release module retains only the local hash used by existing audio cache keys.
+- (void)configurationId:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
+{
+  reject(@"unavailable", @"Gemini is unavailable in this build", nil);
+}
+
+- (void)saveKey:(NSString *)key resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
+{
+  reject(@"unavailable", @"Gemini is unavailable in this build", nil);
+}
+
+- (void)removeKey:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
+{
+  reject(@"unavailable", @"Gemini is unavailable in this build", nil);
+}
+#endif
+
 - (void)digest:(NSString *)input resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
 {
   NSData *data = [input dataUsingEncoding:NSUTF8StringEncoding];
@@ -211,6 +238,7 @@ configurationId:(NSString *)configurationId
         resolve:(RCTPromiseResolveBlock)resolve
          reject:(RCTPromiseRejectBlock)reject
 {
+#if DEBUG
   NSData *payload = [body dataUsingEncoding:NSUTF8StringEncoding];
   BOOL speaking = candidateKey.length == 0 && [body containsString:@"\"inlineData\""];
   NSUInteger requestLimit = speaking ? 3 * 1024 * 1024 + MaxResponseBytes : MaxResponseBytes;
@@ -283,22 +311,29 @@ configurationId:(NSString *)configurationId
     _calls[requestId] = exchange;
     [exchange.task resume];
   }
+#else
+  reject(@"unavailable", @"Gemini is unavailable in this build", nil);
+#endif
 }
 
 - (void)cancel:(NSString *)requestId
 {
+#if DEBUG
   @synchronized (self) {
     [_calls[requestId].task cancel];
   }
+#endif
 }
 
 - (void)invalidate
 {
+#if DEBUG
   @synchronized (self) {
     for (GStudyGeminiExchange *exchange in _calls.allValues) {
       [exchange.task cancel];
     }
     [_calls removeAllObjects];
   }
+#endif
 }
 @end

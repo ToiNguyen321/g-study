@@ -13,6 +13,7 @@ import { Text } from '@/presentation/components/text';
 import { useStudyGoalPreference } from '@/presentation/features/analytics/goal-settings';
 import { useLearningLevelSummary } from '@/presentation/features/learning/preferences-summary';
 import { SettingsLink } from './components/settings-link';
+import { OfflineResourceLinks } from './components/offline-resource-links';
 import { AppInformationLinks } from './components/app-information';
 import { WidgetSettings } from './components/widget-settings';
 import { appearanceLabels, useSettingsViewModel } from './hook';
@@ -132,27 +133,10 @@ export function SettingsScreen() {
                 title="settings.offline.title"
                 testID="settings.tools"
               >
-                <SettingsLink
-                  title="settings.offline.audioTitle"
-                  description="settings.offline.audioDescription"
-                  icon="volume"
-                  onPress={model.openOfflineAudio}
-                  testID="settings.audio.offline"
-                />
-                <View style={styles.divider} />
-                <SettingsLink
-                  title="dictionary.title"
-                  description="settings.offline.dictionaryDescription"
-                  icon="bookOpen"
-                  onPress={model.openOfflineDictionary}
-                  testID="settings.dictionary.offline"
-                />
-                <View style={styles.divider} />
-                <SettingsLink
-                  title="learning.offlineContent"
-                  icon="bookOpen"
-                  onPress={model.openLearningContent}
-                  testID="settings.learning.content"
+                <OfflineResourceLinks
+                  openOfflineAudio={model.openOfflineAudio}
+                  openOfflineDictionary={model.openOfflineDictionary}
+                  openLearningContent={model.openLearningContent}
                 />
               </SettingsGroup>
               {isGeminiAvailable() && (

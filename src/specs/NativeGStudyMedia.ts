@@ -63,6 +63,25 @@ export interface Spec extends TurboModule {
   ): Promise<void>;
   cancelDictionaryDownload(): Promise<void>;
   isManagedDictionaryPath(path: string): Promise<boolean>;
+  offlineModelRoot(): Promise<string>;
+  createOfflineModelStage(id: string): Promise<string>;
+  removeOfflineModelDirectory(name: string): Promise<void>;
+  downloadOfflineModelFile(
+    url: string,
+    stage: string,
+    file: string,
+    hosts: ReadonlyArray<string>,
+    maxBytes: number,
+    wifiOnly: boolean,
+  ): Promise<void>;
+  cancelOfflineModelDownload(): Promise<void>;
+  promoteOfflineModelDirectory(
+    stage: string,
+    generation: string,
+  ): Promise<void>;
+  readOfflineModelGeneration(id: string): Promise<string | null>;
+  commitOfflineModelGeneration(id: string, generation: string): Promise<void>;
+  clearOfflineModelGeneration(id: string, generation: string): Promise<void>;
 }
 
 export default TurboModuleRegistry.get<Spec>('GStudyMedia');

@@ -16,8 +16,15 @@ import nativeModule from '@/specs/NativeGStudyMedia';
 import { decodeAudioBase64 } from '@/infrastructure/media/base64';
 import { speakingFailure } from '@/domain/entities/speaking/speaking';
 import type { ReadSpeakingAudio } from '@/domain/entities/speaking/speaking';
+import { offlineInference } from '@/infrastructure/offline-ai/inference';
 
 const nativeMedia = nativeModule;
+const captureLeases = new Map<string, () => void>();
+
+function releaseCapture(session: string) {
+  captureLeases.get(session)?.();
+  captureLeases.delete(session);
+}
 
 function success<T>(value: T) {
   return { kind: 'right', value } as const;
@@ -105,9 +112,23 @@ export const nativeRecording: RecordingDevice = {
     }
   },
   async start(session) {
-    return nativeMedia
-      ? invoke(() => nativeMedia.recordStart(session), 'unavailable')
-      : recordingFailure('unavailable');
+    if (!nativeMedia) return recordingFailure('unavailable');
+    const resume = captureLeases.has(session)
+      ? undefined
+      : offlineInference.suspend();
+    if (resume) captureLeases.set(session, resume);
+    const result = await invoke(
+      () => nativeMedia.recordStart(session),
+      'unavailable',
+    );
+    if (
+      result.kind === 'left' &&
+      resume &&
+      captureLeases.get(session) === resume
+    ) {
+      releaseCapture(session);
+    }
+    return result;
   },
   async state(session) {
     if (!nativeMedia) return recordingFailure('unavailable');
@@ -116,9 +137,9 @@ export const nativeRecording: RecordingDevice = {
       'unavailable',
     );
     if (raw.kind === 'left') return raw;
-    return state(raw.value)
-      ? success(raw.value)
-      : recordingFailure('unavailable');
+    if (!state(raw.value)) return recordingFailure('unavailable');
+    if (raw.value.finished) releaseCapture(session);
+    return success(raw.value);
   },
   async finish(session) {
     if (!nativeMedia) return recordingFailure('unavailable');
@@ -127,13 +148,18 @@ export const nativeRecording: RecordingDevice = {
         nativeMedia.recordFinish(session).then(JSON.parse),
       'invalidRecording',
     );
+    releaseCapture(session);
     if (raw.kind === 'left') return raw;
     return asset(raw.value)
       ? success(raw.value)
       : recordingFailure('invalidRecording');
   },
   async cancel(session) {
-    await nativeMedia?.recordCancel(session);
+    try {
+      await nativeMedia?.recordCancel(session);
+    } finally {
+      releaseCapture(session);
+    }
   },
   async matches(file) {
     return nativeMedia

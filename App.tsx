@@ -21,6 +21,7 @@ import {
 import { navigationThemes } from '@/app/navigation-theme';
 import { useThemePreference } from '@/app/use-theme-preference';
 import { localApp } from '@/di/local-app';
+import { offlineInference } from '@/infrastructure/offline-ai/inference';
 import { OverlayProvider } from '@/presentation/components/overlay-host';
 import { AppNavigation } from '@/presentation/navigation/app-navigation';
 import { OnboardingScreen } from '@/presentation/screens/onboarding';
@@ -86,11 +87,16 @@ function StartupAppearance({ children }: { children: ReactNode }) {
 }
 
 function ReadyApp() {
-  const { settings, languageProfile } = useLocalWorkspace();
+  const { profile, settings, languageProfile } = useLocalWorkspace();
   const preference = useThemePreference(settings.themeMode, mode =>
     localApp.setThemeMode(settings, mode),
   );
   const [themeReady, setThemeReady] = useState(false);
+
+  useLayoutEffect(
+    () => offlineInference.cancel,
+    [profile.id, languageProfile.id],
+  );
 
   useLayoutEffect(() => {
     applyThemeMode(preference.mode);

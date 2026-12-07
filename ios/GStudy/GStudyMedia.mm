@@ -1,5 +1,7 @@
 #include <cmath>
 #include <cstdio>
+#include <cerrno>
+#include <sys/stat.h>
 #import <zlib.h>
 #import <AVFoundation/AVFoundation.h>
 #import <CommonCrypto/CommonDigest.h>
@@ -126,17 +128,20 @@ static BOOL ExtractDictionaryGzip(NSString *source, NSString *destination, NSUIn
   return valid;
 }
 
-// Streams a pinned GitHub HTTPS response, validating every hop and actual byte count.
-@interface GStudyDictionaryDownload : NSObject <NSURLSessionDataDelegate>
+// Streams a pinned HTTPS response with an owner-specific redirect policy and byte limit.
+@interface GStudyBoundedFileTransfer : NSObject <NSURLSessionDataDelegate>
 @property(nonatomic, readonly) BOOL running;
 @property(atomic, assign) BOOL extracting;
 @property(atomic, assign) BOOL canceled;
+@property(nonatomic, copy) BOOL (^redirectPolicy)(NSURL *);
+@property(nonatomic, assign) BOOL wifiOnly;
+@property(nonatomic, assign) BOOL exactLength;
 - (void)extract:(NSString *)source destination:(NSString *)destination limit:(NSUInteger)limit resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject;
 - (void)start:(NSURL *)url destination:(NSString *)destination limit:(NSUInteger)limit resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject;
 - (void)cancel;
 @end
 
-@implementation GStudyDictionaryDownload {
+@implementation GStudyBoundedFileTransfer {
   NSURLSession *_session;
   NSURLSessionDataTask *_task;
   NSFileHandle *_file;
@@ -153,13 +158,23 @@ static BOOL ExtractDictionaryGzip(NSString *source, NSString *destination, NSUIn
 - (void)start:(NSURL *)url destination:(NSString *)destination limit:(NSUInteger)limit resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject {
   _initialURL = url; _redirects = 0; self.canceled = NO;
   _path = [destination copy]; _limit = limit; _written = 0; _failed = NO; _resolve = [resolve copy]; _reject = [reject copy];
-  [NSFileManager.defaultManager createFileAtPath:_path contents:nil attributes:nil];
+  if (![NSFileManager.defaultManager createFileAtPath:_path contents:nil attributes:nil]) {
+    _reject(@"storage", self.exactLength ? @"Offline model staging unavailable" : @"Dictionary staging unavailable", nil);
+    _reject = nil;
+    _resolve = nil;
+    return;
+  }
   _file = [NSFileHandle fileHandleForWritingAtPath:_path];
   if (!_file) { _reject(@"storage", @"Dictionary staging unavailable", nil); _reject = nil; _resolve = nil; return; }
   NSOperationQueue *queue = [NSOperationQueue new]; queue.maxConcurrentOperationCount = 1;
   NSURLSessionConfiguration *configuration = NSURLSessionConfiguration.ephemeralSessionConfiguration;
   configuration.timeoutIntervalForRequest = 30;
-  configuration.timeoutIntervalForResource = 180;
+  configuration.timeoutIntervalForResource = self.exactLength ? 30 + limit / (128.0 * 1024) : 180;
+  if (self.exactLength) {
+    configuration.timeoutIntervalForRequest = 15;
+    configuration.allowsCellularAccess = !self.wifiOnly;
+    configuration.allowsExpensiveNetworkAccess = !self.wifiOnly;
+  }
   configuration.HTTPCookieStorage = nil; configuration.HTTPShouldSetCookies = NO; configuration.URLCredentialStorage = nil;
   _session = [NSURLSession sessionWithConfiguration:configuration delegate:self delegateQueue:queue];
   NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
@@ -178,8 +193,9 @@ static BOOL ExtractDictionaryGzip(NSString *source, NSString *destination, NSUIn
 - (void)cancel { self.canceled = YES; [_task cancel]; }
 - (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task willPerformHTTPRedirection:(NSHTTPURLResponse *)response newRequest:(NSURLRequest *)request completionHandler:(void (^)(NSURLRequest *))completionHandler {
   NSURL *url = request.URL;
-  BOOL host = [url.host.lowercaseString isEqualToString:@"release-assets.githubusercontent.com"] ||
-    ([url.host.lowercaseString isEqualToString:@"github.com"] && [url.path isEqualToString:_initialURL.path]);
+  BOOL host = self.redirectPolicy ? self.redirectPolicy(url) :
+    ([url.host.lowercaseString isEqualToString:@"release-assets.githubusercontent.com"] ||
+    ([url.host.lowercaseString isEqualToString:@"github.com"] && [url.path isEqualToString:_initialURL.path]));
   if (++_redirects > 5 || !DictionaryHTTPSURL(url) || !host || self.canceled) { _failed = YES; completionHandler(nil); return; }
   NSMutableURLRequest *clean = [NSMutableURLRequest requestWithURL:url];
   [clean setValue:@"identity" forHTTPHeaderField:@"Accept-Encoding"];
@@ -196,12 +212,82 @@ static BOOL ExtractDictionaryGzip(NSString *source, NSString *destination, NSUIn
   @try { [_file writeData:data]; _written += data.length; } @catch (NSException *exception) { _failed = YES; [task cancel]; }
 }
 - (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task didCompleteWithError:(NSError *)error {
-  [_file closeFile]; _file = nil;
-  if (error || _failed) { [NSFileManager.defaultManager removeItemAtPath:_path error:nil]; if (_reject) _reject(@"storage", @"Dictionary download failed", error); }
-  else if (_resolve) _resolve(nil);
-  _resolve = nil; _reject = nil; _task = nil; [_session finishTasksAndInvalidate]; _session = nil;
+  @try {
+    if (self.exactLength && !error && !_failed && _written == _limit && !self.canceled) [_file synchronizeFile];
+    [_file closeFile];
+  } @catch (NSException *exception) {
+    _failed = YES;
+  }
+  _file = nil;
+  BOOL failed = error || _failed || (self.exactLength && (_written != _limit || self.canceled));
+  if (failed) [NSFileManager.defaultManager removeItemAtPath:_path error:nil];
+  RCTPromiseResolveBlock resolve = _resolve;
+  RCTPromiseRejectBlock reject = _reject;
+  _resolve = nil;
+  _reject = nil;
+  _task = nil;
+  [_session finishTasksAndInvalidate];
+  _session = nil;
+  if (failed && reject) {
+    reject(@"storage", self.exactLength ? @"Offline model download failed" : @"Dictionary download failed", self.exactLength ? nil : error);
+  } else if (resolve) {
+    resolve(nil);
+  }
 }
 @end
+
+static NSString *OfflineModelRoot(void)
+{
+  NSFileManager *files = NSFileManager.defaultManager;
+  NSURL *support = [[files URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask].firstObject URLByResolvingSymlinksInPath];
+  if (!support) return nil;
+  NSURL *root = [support URLByAppendingPathComponent:@"offline-models" isDirectory:YES];
+  if (![files createDirectoryAtURL:root withIntermediateDirectories:YES attributes:nil error:nil]) return nil;
+  struct stat info;
+  if (lstat(root.fileSystemRepresentation, &info) != 0 || !S_ISDIR(info.st_mode)) return nil;
+  if (![root setResourceValue:@YES forKey:NSURLIsExcludedFromBackupKey error:nil]) return nil;
+  return root.path;
+}
+
+static BOOL OfflineModelToken(NSString *value)
+{
+  if (!value.length) return NO;
+  return [value rangeOfString:@"\\A[A-Za-z0-9][A-Za-z0-9._-]{0,127}\\z" options:NSRegularExpressionSearch].location != NSNotFound;
+}
+
+static NSString *OfflineModelOwner(NSString *name, NSString *prefix)
+{
+  if (![name hasPrefix:prefix] || name.length <= prefix.length + 33) return nil;
+  NSString *id = [name substringWithRange:NSMakeRange(prefix.length, name.length - prefix.length - 33)];
+  NSString *generation = [name substringFromIndex:name.length - 32];
+  BOOL valid = OfflineModelToken(id) &&
+    [[name substringWithRange:NSMakeRange(name.length - 33, 1)] isEqualToString:@"_"] &&
+    [generation rangeOfString:@"\\A[a-f0-9]{32}\\z" options:NSRegularExpressionSearch].location != NSNotFound;
+  return valid ? id : nil;
+}
+
+static BOOL OfflineModelDirectoryExists(NSString *path)
+{
+  if (!path.length) return NO;
+  struct stat info;
+  return lstat(path.fileSystemRepresentation, &info) == 0 && S_ISDIR(info.st_mode);
+}
+
+static NSString *OfflineModelActiveName(NSString *root, NSString *id, BOOL *valid)
+{
+  *valid = NO;
+  if (!root || !OfflineModelToken(id)) return nil;
+  NSString *path = [root stringByAppendingPathComponent:[@"active_" stringByAppendingString:id]];
+  struct stat info;
+  if (lstat(path.fileSystemRepresentation, &info) != 0) {
+    *valid = (errno == ENOENT);
+    return nil;
+  }
+  if (!S_ISREG(info.st_mode) || info.st_size <= 0 || info.st_size >= 170) return nil;
+  NSString *name = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil];
+  *valid = [id isEqualToString:OfflineModelOwner(name, @"model_")];
+  return *valid ? name : nil;
+}
 
 @interface GStudyMedia : NSObject <NativeGStudyMediaSpec, RCTInvalidating, AVAudioPlayerDelegate, AVAudioRecorderDelegate, UIDocumentPickerDelegate>
 @end
@@ -243,7 +329,8 @@ static BOOL ExtractDictionaryGzip(NSString *source, NSString *destination, NSUIn
   NSURL *_exportTempURL;
   RCTPromiseResolveBlock _pickResolve;
   BOOL _pickVocabulary;
-  GStudyDictionaryDownload *_dictionaryDownload;
+  GStudyBoundedFileTransfer *_dictionaryDownload;
+  GStudyBoundedFileTransfer *_modelFileDownload;
   RCTPromiseRejectBlock _pickReject;
 }
 
@@ -914,7 +1001,7 @@ RCT_EXPORT_MODULE(GStudyMedia)
     if (![rootAttributes[NSFileType] isEqualToString:NSFileTypeDirectory]) { reject(@"invalid", @"Invalid dictionary directory", nil); return; }
     if (!DictionaryReleaseURL(parsed) || ![expected isEqualToString:target] || maxBytes <= 0 || maxBytes > 20 * 1024 * 1024 || !std::isfinite(maxBytes) || std::floor(maxBytes) != maxBytes) { reject(@"invalid", @"Invalid dictionary download", nil); return; }
     if (self->_dictionaryDownload.running) { reject(@"unavailable", @"Download is busy", nil); return; }
-    self->_dictionaryDownload = [GStudyDictionaryDownload new];
+    self->_dictionaryDownload = [GStudyBoundedFileTransfer new];
     [self->_dictionaryDownload start:parsed destination:target limit:(NSUInteger)maxBytes resolve:resolve reject:reject];
   });
 }
@@ -931,7 +1018,7 @@ RCT_EXPORT_MODULE(GStudyMedia)
     BOOL paths = [source.stringByResolvingSymlinksInPath isEqualToString:input.stringByResolvingSymlinksInPath] && [destination.stringByResolvingSymlinksInPath isEqualToString:output.stringByResolvingSymlinksInPath];
     if (!paths || ![folder[NSFileType] isEqualToString:NSFileTypeDirectory] || ![file[NSFileType] isEqualToString:NSFileTypeRegular] || [NSFileManager.defaultManager fileExistsAtPath:destination] || !std::isfinite(maxBytes) || maxBytes <= 0 || maxBytes > 50 * 1024 * 1024 || std::floor(maxBytes) != maxBytes) { reject(@"invalid", @"Invalid dictionary extraction", nil); return; }
     if (self->_dictionaryDownload.running) { reject(@"unavailable", @"Dictionary transfer is busy", nil); return; }
-    self->_dictionaryDownload = [GStudyDictionaryDownload new];
+    self->_dictionaryDownload = [GStudyBoundedFileTransfer new];
     [self->_dictionaryDownload extract:source destination:destination limit:(NSUInteger)maxBytes resolve:resolve reject:reject];
   });
 }
@@ -939,6 +1026,182 @@ RCT_EXPORT_MODULE(GStudyMedia)
 - (void)cancelDictionaryDownload:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
 {
   dispatch_async(dispatch_get_main_queue(), ^{ [self->_dictionaryDownload cancel]; resolve(nil); });
+}
+
+- (void)offlineModelRoot:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
+{
+  dispatch_async(_files, ^{
+    NSString *root = OfflineModelRoot();
+    if (root) resolve(root);
+    else reject(@"storage", @"Offline model storage unavailable", nil);
+  });
+}
+
+- (void)createOfflineModelStage:(NSString *)id resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
+{
+  dispatch_async(_files, ^{
+    NSString *root = OfflineModelRoot();
+    if (!root || !OfflineModelToken(id)) { reject(@"invalid", @"Invalid offline model owner", nil); return; }
+    NSString *nonce = [NSUUID.UUID.UUIDString.lowercaseString stringByReplacingOccurrencesOfString:@"-" withString:@""];
+    NSString *name = [NSString stringWithFormat:@"stage_%@_%@", id, nonce];
+    if (mkdir([[root stringByAppendingPathComponent:name] fileSystemRepresentation], 0700) != 0) {
+      reject(@"storage", @"Offline model stage unavailable", nil);
+      return;
+    }
+    resolve(name);
+  });
+}
+
+- (void)removeOfflineModelDirectory:(NSString *)name resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
+{
+  dispatch_async(_files, ^{
+    NSString *root = OfflineModelRoot();
+    NSString *stageOwner = OfflineModelOwner(name, @"stage_");
+    NSString *modelOwner = OfflineModelOwner(name, @"model_");
+    BOOL valid = YES;
+    NSString *active = modelOwner ? OfflineModelActiveName(root, modelOwner, &valid) : nil;
+    if (!root || (!stageOwner && !modelOwner) || !valid || [active isEqualToString:name]) {
+      reject(@"invalid", @"Offline model directory cannot be removed", nil);
+      return;
+    }
+    NSString *path = [root stringByAppendingPathComponent:name];
+    struct stat info;
+    if (lstat(path.fileSystemRepresentation, &info) != 0 && errno == ENOENT) { resolve(nil); return; }
+    if (!OfflineModelDirectoryExists(path) ||
+        ![NSFileManager.defaultManager removeItemAtPath:path error:nil]) {
+      reject(@"storage", @"Offline model cleanup failed", nil);
+      return;
+    }
+    resolve(nil);
+  });
+}
+
+- (void)downloadOfflineModelFile:(NSString *)url
+                           stage:(NSString *)stage
+                            file:(NSString *)file
+                           hosts:(NSArray *)hosts
+                        maxBytes:(double)maxBytes
+                        wifiOnly:(BOOL)wifiOnly
+                         resolve:(RCTPromiseResolveBlock)resolve
+                          reject:(RCTPromiseRejectBlock)reject
+{
+  dispatch_async(dispatch_get_main_queue(), ^{
+    NSURL *parsed = [NSURL URLWithString:url];
+    NSSet *allowed = [NSSet setWithArray:hosts];
+    BOOL (^checkURL)(NSURL *) = ^BOOL(NSURL *candidate) {
+      return DictionaryHTTPSURL(candidate) && [allowed containsObject:candidate.host.lowercaseString];
+    };
+    if (!checkURL(parsed) || parsed.query || !OfflineModelOwner(stage, @"stage_") ||
+        !OfflineModelToken(file) || allowed.count == 0 || allowed.count > 16 ||
+        !std::isfinite(maxBytes) || maxBytes <= 0 || maxBytes > 2.0 * 1024 * 1024 * 1024 ||
+        std::floor(maxBytes) != maxBytes) {
+      reject(@"invalid", @"Invalid offline model request", nil);
+      return;
+    }
+    if (self->_modelFileDownload.running) {
+      reject(@"unavailable", @"Offline model download is busy", nil);
+      return;
+    }
+    NSString *folder = [OfflineModelRoot() stringByAppendingPathComponent:stage];
+    NSString *target = [folder stringByAppendingPathComponent:file];
+    struct stat info;
+    if (!OfflineModelDirectoryExists(folder) ||
+        lstat(target.fileSystemRepresentation, &info) == 0) {
+      reject(@"storage", @"Offline model staging unavailable", nil);
+      return;
+    }
+    self->_modelFileDownload = [GStudyBoundedFileTransfer new];
+    self->_modelFileDownload.redirectPolicy = checkURL;
+    self->_modelFileDownload.wifiOnly = wifiOnly;
+    self->_modelFileDownload.exactLength = YES;
+    [self->_modelFileDownload start:parsed destination:target limit:(NSUInteger)maxBytes resolve:resolve reject:reject];
+  });
+}
+
+- (void)cancelOfflineModelDownload:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
+{
+  dispatch_async(dispatch_get_main_queue(), ^{ [self->_modelFileDownload cancel]; resolve(nil); });
+}
+
+- (void)promoteOfflineModelDirectory:(NSString *)stage
+                           generation:(NSString *)generation
+                              resolve:(RCTPromiseResolveBlock)resolve
+                               reject:(RCTPromiseRejectBlock)reject
+{
+  dispatch_async(_files, ^{
+    NSString *owner = OfflineModelOwner(stage, @"stage_");
+    NSString *root = OfflineModelRoot();
+    if (!root || !owner || ![owner isEqualToString:OfflineModelOwner(generation, @"model_")] ||
+        ![[stage substringFromIndex:6] isEqualToString:[generation substringFromIndex:6]]) {
+      reject(@"invalid", @"Invalid model generation", nil);
+      return;
+    }
+    NSString *source = [root stringByAppendingPathComponent:stage];
+    NSString *target = [root stringByAppendingPathComponent:generation];
+    struct stat info;
+    if (!OfflineModelDirectoryExists(source) || lstat(target.fileSystemRepresentation, &info) == 0 ||
+        rename(source.fileSystemRepresentation, target.fileSystemRepresentation) != 0) {
+      reject(@"storage", @"Offline model promotion failed", nil);
+      return;
+    }
+    resolve(nil);
+  });
+}
+
+- (void)readOfflineModelGeneration:(NSString *)id
+                            resolve:(RCTPromiseResolveBlock)resolve
+                             reject:(RCTPromiseRejectBlock)reject
+{
+  dispatch_async(_files, ^{
+    BOOL valid;
+    NSString *name = OfflineModelActiveName(OfflineModelRoot(), id, &valid);
+    if (valid) resolve(name ?: NSNull.null);
+    else reject(@"invalid", @"Invalid model registry entry", nil);
+  });
+}
+
+- (void)commitOfflineModelGeneration:(NSString *)id
+                            generation:(NSString *)generation
+                               resolve:(RCTPromiseResolveBlock)resolve
+                                reject:(RCTPromiseRejectBlock)reject
+{
+  dispatch_async(_files, ^{
+    NSString *root = OfflineModelRoot();
+    if (!root || ![id isEqualToString:OfflineModelOwner(generation, @"model_")] ||
+        !OfflineModelDirectoryExists([root stringByAppendingPathComponent:generation])) {
+      reject(@"invalid", @"Invalid offline model generation", nil);
+      return;
+    }
+    NSString *path = [root stringByAppendingPathComponent:[@"active_" stringByAppendingString:id]];
+    NSData *data = [generation dataUsingEncoding:NSUTF8StringEncoding];
+    if (![data writeToFile:path options:NSDataWritingAtomic error:nil]) {
+      reject(@"storage", @"Offline model registry commit failed", nil);
+      return;
+    }
+    resolve(nil);
+  });
+}
+
+- (void)clearOfflineModelGeneration:(NSString *)id
+                           generation:(NSString *)generation
+                              resolve:(RCTPromiseResolveBlock)resolve
+                               reject:(RCTPromiseRejectBlock)reject
+{
+  dispatch_async(_files, ^{
+    NSString *root = OfflineModelRoot();
+    BOOL valid;
+    NSString *active = OfflineModelActiveName(root, id, &valid);
+    if (!valid || ![active isEqualToString:generation]) {
+      reject(@"invalid", @"Offline model generation changed", nil);
+      return;
+    }
+    NSString *path = [root stringByAppendingPathComponent:[@"active_" stringByAppendingString:id]];
+    if (unlink(path.fileSystemRepresentation) != 0) {
+      reject(@"storage", @"Offline model registry update failed", nil);
+      return;
+    }
+    resolve(nil);
+  });
 }
 
 - (void)cleanupExportTemp
@@ -1894,6 +2157,7 @@ RCT_EXPORT_MODULE(GStudyMedia)
   [NSNotificationCenter.defaultCenter removeObserver:self];
   dispatch_async(dispatch_get_main_queue(), ^{
     [self->_dictionaryDownload cancel];
+    [self->_modelFileDownload cancel];
     [self cancelCapture];
     [self releasePlayer];
     [self releaseQueuePlayer];

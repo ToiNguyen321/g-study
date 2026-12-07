@@ -12,7 +12,6 @@ import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.security.KeyStore
-import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
@@ -29,7 +28,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import org.json.JSONObject
 
-class GStudyGeminiModule(context: ReactApplicationContext) : NativeGStudyGeminiSpec(context) {
+class GStudyGeminiModule(context: ReactApplicationContext) : GStudyGeminiModuleBase(context) {
   private val vault = AtomicFile(File(context.noBackupFilesDir, "gemini-credential"))
   private val client = OkHttpClient.Builder()
     .followRedirects(false)
@@ -134,11 +133,6 @@ class GStudyGeminiModule(context: ReactApplicationContext) : NativeGStudyGeminiS
     } catch (_: Exception) {
       promise.reject("storage", "Credential storage unavailable")
     }
-  }
-
-  override fun digest(input: String, promise: Promise) {
-    val bytes = MessageDigest.getInstance("SHA-256").digest(input.encodeToByteArray())
-    promise.resolve(bytes.joinToString("") { "%02x".format(it) })
   }
 
   override fun request(

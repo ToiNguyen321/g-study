@@ -1,12 +1,18 @@
 import type { KittenTTS } from '@kittentts/react-native';
+import { AppState, Platform } from 'react-native';
 
+import { resolveOfflineCapability } from '@/domain/offline-ai/capability';
 import { offlineModels } from '@/domain/entities/audio/offline-tts';
 import type { OfflineModelId } from '@/domain/entities/audio/offline-tts';
 import { audioFailure } from '@/domain/entities/audio/sample-audio';
 import type { AudioResult } from '@/domain/entities/audio/sample-audio';
 import type { OfflineSpeechProvider } from '@/domain/services/offline-tts-ports';
+import { offlineInference } from '@/infrastructure/offline-ai/inference';
+import { offlineModelDownloads } from '@/infrastructure/offline-ai/model-pack';
 
 type QueuedOperation = () => Promise<void>;
+const idleEngineTimeoutMs = 30_000;
+const engineOwner = 'kitten-tts';
 const success = <T>(value: T) => ({ kind: 'right', value } as const);
 const nativeModules = {
   loadSdk: (): Promise<typeof import('@kittentts/react-native')> =>
@@ -22,6 +28,10 @@ export function createKittenSpeechProvider(
   modules = nativeModules,
 ): OfflineSpeechProvider {
   let engine: { model: OfflineModelId; value: KittenTTS } | undefined;
+  let idleTimer: ReturnType<typeof setTimeout> | undefined;
+  let memoryWarning: ReturnType<typeof AppState.addEventListener> | undefined;
+  let releaseResident: (() => void) | undefined;
+  let disposal: Promise<void> | undefined;
   let running = false;
   const interactive: QueuedOperation[] = [];
   const lesson: QueuedOperation[] = [];
@@ -106,7 +116,13 @@ export function createKittenSpeechProvider(
 
   async function createEngine(files: Awaited<ReturnType<typeof sdkFiles>>) {
     const { sdk, config, cache, rulesPath, listPath, ready } = files;
-    if (!ready) return audioFailure('offlineModelMissing');
+    const capability = resolveOfflineCapability({
+      enabledInBuild: true,
+      supportedOnDevice: Platform.OS === 'ios' || Platform.OS === 'android',
+      resource: ready ? 'ready' : 'missing',
+    });
+    if (!capability.supportedOnDevice) return audioFailure('unavailable');
+    if (!capability.canInfer) return audioFailure('offlineModelMissing');
 
     const phonemizer = new sdk.CEPhonemizer({ rulesPath, listPath });
     try {
@@ -123,9 +139,42 @@ export function createKittenSpeechProvider(
   }
 
   async function disposeEngine() {
+    if (disposal) return disposal;
+    clearTimeout(idleTimer);
+    idleTimer = undefined;
+    memoryWarning?.remove();
+    memoryWarning = undefined;
+    const unregister = releaseResident;
+    releaseResident = undefined;
     const previous = engine;
     engine = undefined;
-    await previous?.value.dispose();
+    if (!previous) {
+      unregister?.();
+      return;
+    }
+    disposal = Promise.resolve().then(async () => {
+      await previous.value.dispose();
+    });
+    try {
+      await disposal;
+    } finally {
+      unregister?.();
+      disposal = undefined;
+    }
+  }
+
+  function releaseAfterIdle() {
+    clearTimeout(idleTimer);
+    if (!engine) return;
+    const idleEngine = engine;
+    const timer = setTimeout(() => {
+      // Enqueue with the SDK's existing lock so disposal cannot race a generate call.
+      void enqueue(async () => {
+        if (engine === idleEngine && idleTimer === timer) await disposeEngine();
+        return success(undefined);
+      });
+    }, idleEngineTimeoutMs);
+    idleTimer = timer;
   }
 
   async function open(id: OfflineModelId) {
@@ -134,7 +183,17 @@ export function createKittenSpeechProvider(
     if (!files.ready) return audioFailure('offlineModelMissing');
     await disposeEngine();
     const next = await createEngine(files);
-    if (next.kind === 'right') engine = { model: id, value: next.value };
+    if (next.kind === 'right') {
+      const resident = { model: id, value: next.value };
+      engine = resident;
+      releaseResident = offlineInference.retain(engineOwner, disposeEngine);
+      memoryWarning = AppState.addEventListener('memoryWarning', () => {
+        void enqueue(async () => {
+          if (engine === resident) await disposeEngine();
+          return success(undefined);
+        });
+      });
+    }
     return next;
   }
 
@@ -182,23 +241,41 @@ export function createKittenSpeechProvider(
           return audioFailure('offlineStorageFull');
         }
         try {
-          await sdk.KittenTTS.predownload(config, (_, info) => {
-            if (
-              info?.stage === 'downloading' &&
-              info.bytesWritten !== undefined
-            ) {
-              onProgress({
-                bytesWritten: info.bytesWritten,
-                totalBytes: info.contentLength,
-              });
-            }
-          });
+          const downloaded = await offlineModelDownloads.run(() =>
+            sdk.KittenTTS.predownload(config, (_, info) => {
+              if (
+                info?.stage === 'downloading' &&
+                info.bytesWritten !== undefined
+              ) {
+                onProgress({
+                  bytesWritten: info.bytesWritten,
+                  totalBytes: info.contentLength,
+                });
+              }
+            }),
+          );
+          if (downloaded.kind !== 'completed')
+            return audioFailure('offlineBusy');
           // Keep the working files on disk while validating. Opening a
           // candidate must not hold two ONNX sessions in memory.
-          await disposeEngine();
-          const verified = await createEngine(await sdkFiles(id, 'staging'));
+          const verification = await offlineInference.run(
+            async () => {
+              await disposeEngine();
+              const verified = await createEngine(
+                await sdkFiles(id, 'staging'),
+              );
+              if (verified.kind === 'right') await verified.value.dispose();
+              return verified;
+            },
+            undefined,
+            engineOwner,
+          );
+          if (verification.kind !== 'completed')
+            return audioFailure(
+              verification.kind === 'canceled' ? 'cancelled' : 'offlineBusy',
+            );
+          const verified = verification.value;
           if (verified.kind === 'left') return verified;
-          await verified.value.dispose();
 
           const installed = await sdkFiles(id, 'installed');
           const previous = await sdkFiles(id, 'previous');
@@ -234,8 +311,24 @@ export function createKittenSpeechProvider(
       }),
     prepare: id =>
       enqueue(async () => {
-        const result = await open(id);
-        return result.kind === 'left' ? result : success(undefined);
+        const result = await offlineInference.run(
+          async active => {
+            try {
+              const ready = await open(id);
+              return ready.kind === 'left' ? ready : success(undefined);
+            } finally {
+              if (active.aborted) await disposeEngine();
+              else releaseAfterIdle();
+            }
+          },
+          undefined,
+          engineOwner,
+        );
+        return result.kind === 'completed'
+          ? result.value
+          : audioFailure(
+              result.kind === 'canceled' ? 'cancelled' : 'offlineBusy',
+            );
       }),
     remove: id =>
       enqueue(async () => {
@@ -252,22 +345,37 @@ export function createKittenSpeechProvider(
       return enqueue(async () => {
         if (signal.aborted) return audioFailure('cancelled');
         if (!text.trim()) return audioFailure('offlineInvalidText');
-        const ready = await open(config.model);
-        if (ready.kind === 'left') return ready;
-        if (signal.aborted) return audioFailure('cancelled');
-        const { KittenVoice } = await modules.loadSdk();
-        try {
-          const result = await ready.value.generate(
-            text,
-            KittenVoice[config.voice],
-            1,
-          );
-          return signal.aborted
-            ? audioFailure('cancelled')
-            : success(result.wavData());
-        } catch {
-          return audioFailure('offlineModelInvalid');
-        }
+        const generated = await offlineInference.run(
+          async active => {
+            try {
+              const ready = await open(config.model);
+              if (ready.kind === 'left') return ready;
+              if (active.aborted) return audioFailure('cancelled');
+              const { KittenVoice } = await modules.loadSdk();
+              if (active.aborted) return audioFailure('cancelled');
+              const result = await ready.value.generate(
+                text,
+                KittenVoice[config.voice],
+                1,
+              );
+              return active.aborted
+                ? audioFailure('cancelled')
+                : success(result.wavData());
+            } catch {
+              return audioFailure('offlineModelInvalid');
+            } finally {
+              if (active.aborted) await disposeEngine();
+              else releaseAfterIdle();
+            }
+          },
+          signal,
+          engineOwner,
+        );
+        return generated.kind === 'completed'
+          ? generated.value
+          : audioFailure(
+              generated.kind === 'canceled' ? 'cancelled' : 'offlineBusy',
+            );
       }, priority);
     },
     async hasAudioSpace(bytes) {

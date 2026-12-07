@@ -1,9 +1,11 @@
 <!-- legacy-spec: {"featureId":"T13","ownerTasks":["T13"]} -->
 # T13 — Nghiệm thu phát hành và regression
 
-**Task:** T13 · **Phụ thuộc:** T12 · **Sở hữu:** regression xuyên tính năng và báo cáo release; chạy thêm AC của extension đã triển khai khi nghiệm thu bản mới.
+**Task:** T13 · **Phụ thuộc:** T12 và T24–T28 · **Sở hữu:** regression xuyên tính năng và báo cáo release; chạy thêm AC của extension đã triển khai khi nghiệm thu bản mới.
 
 ## Nghiệm thu xuyên suốt
+
+Bắt đầu T13 sau khi hoàn tất T24 → T25 → T26 → T27 → T28. Giữ các gate offline trên thiết bị, chất lượng model và tương thích của từng đặc tả. Nghiệm thu bản public kiểm tra việc loại đường thực thi Gemini theo T24 AC-02.
 
 Dùng test runner và script hiện có; không thêm framework thứ hai nếu không có lý do. Unit test: offset chia câu (từ lặp, Unicode, dấu câu), chuẩn hóa, lịch ôn với clock inject, edit distance chính tả, validate AI/cache key, xung đột version và manifest backup. Integration test với DB/file store tạm: rollback transaction, migration từ fixture cũ, lưu graph từ vựng, submit/retry attempt, ôn nguyên tử, cache thiếu file, restore lỗi. Dùng fake AI/native media adapter để test xác định; CI không bắt buộc API trả phí. Smoke test native riêng Android/iOS được base hỗ trợ: quyền mic từ chối/cho phép, gián đoạn audio, background, tốc độ, ghi/phát đồng thời, export/import file. Không bịa kết quả test thiết bị.
 
