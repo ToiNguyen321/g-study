@@ -1,0 +1,17 @@
+{
+  "status": "original-development-fixtures-not-bilingual-golden",
+  "cases": [
+    {"id":"bank-river","term":"bank","context":"After paddling, she pulled the canoe onto the bank.","candidates":["A financial institution that accepts deposits.","The land beside a river."],"expected":1},
+    {"id":"bank-money","term":"bank","context":"He deposited his salary at the bank.","candidates":["The land beside a river.","A financial institution that accepts deposits."],"expected":1},
+    {"id":"bat-animal","term":"bat","context":"At dusk the bat flew out of the cave.","candidates":["A wooden implement used to hit a ball.","A flying mammal active at night."],"expected":1},
+    {"id":"bat-sport","term":"bat","context":"The batter swung the bat and hit the ball.","candidates":["A flying mammal active at night.","A wooden implement used to hit a ball."],"expected":1},
+    {"id":"plant-factory","term":"plant","context":"Workers at the plant assemble car engines.","candidates":["A living organism with roots and leaves.","An industrial factory."],"expected":1},
+    {"id":"plant-green","term":"plant","context":"Water the plant so its leaves stay green.","candidates":["An industrial factory.","A living organism with roots and leaves."],"expected":1},
+    {"id":"crane-machine","term":"crane","context":"The crane lifted steel beams onto the roof.","candidates":["A large bird with long legs.","A machine for lifting heavy objects."],"expected":1},
+    {"id":"crane-bird","term":"crane","context":"The crane stood in the marsh looking for fish.","candidates":["A machine for lifting heavy objects.","A large bird with long legs."],"expected":1},
+    {"id":"seal-animal","term":"seal","context":"The seal swam through the icy sea.","candidates":["A closure that prevents a container from leaking.","A marine mammal with flippers."],"expected":1},
+    {"id":"seal-closure","term":"seal","context":"A broken seal caused the bottle to leak.","candidates":["A marine mammal with flippers.","A closure that prevents a container from leaking."],"expected":1},
+    {"id":"spring-season","term":"spring","context":"Flowers start blooming in spring after the winter snow melts.","candidates":["A coiled piece of metal.","The season after winter."],"expected":1},
+    {"id":"spring-metal","term":"spring","context":"The mechanic replaced the rusty spring inside the suspension.","candidates":["The season after winter.","A coiled piece of metal."],"expected":1}
+  ]
+}

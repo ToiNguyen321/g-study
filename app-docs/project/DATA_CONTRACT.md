@@ -32,3 +32,9 @@ Sync tương lai: transactional outbox (opId, entityType, entityId, operation, b
 Migration 27 thêm `study_preferences` theo `(owner_id, language_profile_id)` và `study_segments` với ID UUID, activity, material/content version nullable, khoảng UTC đã xác minh, cumulative active duration và revision. Không backfill thời lượng lịch sử. Backup schema 21 giữ hai bảng này; schema cũ thiếu analytics được restore thành rỗng và khởi tạo mục tiêu phút 20 khi profile được truy cập. Checkpoint upsert theo ID/revision không cộng lặp delta. Material link không có FK bắt buộc để giữ lịch sử khi nguồn thay đổi; Reader history chỉ mở khi content version còn khớp. Migration 28 bổ sung `study_segments.content_version` nếu bản schema 27 đầu kỳ chưa có cột này. Giữ nguyên thời lượng đã ghi và để version cũ là null khi chưa có bằng chứng.
 
 Migration 29 khôi phục metadata checkpoint bị thiếu ở bản schema 28 đầu kỳ từ các mốc bắt đầu và kết thúc đã được xác minh. Migration 30 thêm `study_segments.attempt_id` nullable cho Dịch và Chép chính tả khi có ID bản nháp thật. Backup schema 21 giữ liên kết tùy chọn này và đọc bản cũ với giá trị null. Lịch sử chỉ gắn thời lượng vào bài nộp khi owner, hồ sơ, loại và bài nguồn khớp. Thời gian chưa liên kết được hiển thị theo phiên đã đo.
+
+## Pronunciation T26
+
+Theo delta lưu trữ T26 v0.1.1 được chủ dự án duyệt ngày 07/12/2026, migration 31 bổ sung cặp nullable `assessments.pronunciation_job_id`/`pronunciation_details` và unique partial theo owner/attempt/job. Details JSON v1 có giới hạn 128 KiB UTF-8, kiểm tra với snapshot văn bản và thời lượng bản ghi; điểm từ các expert head thực, không suy ra từ transcript. Assessment cũ giữ null; bài đã nộp không bị sửa khi chấm lại.
+
+Backup schema 22 giữ hai cột; bản 14–21 được chuẩn hóa về null. Phiên bản details tương lai trả `unsupportedVersion`, dữ liệu sai/ghi trùng job bị từ chối trước restore. Backup tiếp tục sở hữu recording media, không chứa pack/model hoặc PCM tạm của engine.

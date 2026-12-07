@@ -20,7 +20,9 @@ const mockSaveKey = jest.fn();
 const mockRemoveKey = jest.fn();
 const audioTextHash =
   'e3522eadca07c9501d5e4422f42559a7db6e4cee9d116248117bd4af2f884659';
-const mockDigest = jest.fn(async () => audioTextHash);
+const mockDigest = jest.fn<Promise<string>, [string]>(
+  async () => audioTextHash,
+);
 const mockRequest = jest.fn();
 const mockCancel = jest.fn();
 
@@ -68,6 +70,8 @@ test('the default build hides Gemini entry points and still offers local study t
 
   await tap('home.settings');
   expect(findNative(root, 'settings.gemini.open')).toHaveLength(0);
+  // An optional native module absent from this binary must not expose setup UI.
+  expect(findNative(root, 'settings.pronunciation.offline')).toHaveLength(0);
   expect(findNative(root, 'settings.audio.offline')).toHaveLength(1);
   expect(findNative(root, 'settings.dictionary.offline')).toHaveLength(1);
   await tap('settings.privacy.open');

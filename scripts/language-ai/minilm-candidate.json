@@ -1,0 +1,33 @@
+{
+  "status": "artifact-and-spike-approved-production-gated",
+  "repository": "sentence-transformers/all-MiniLM-L6-v2",
+  "revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+  "license": "Apache-2.0",
+  "model": {
+    "file": "onnx/model_qint8_arm64.onnx",
+    "bytes": 23026053,
+    "sha256": "4278337fd0ff3c68bfb6291042cad8ab363e1d9fbc43dcb499fe91c871902474"
+  },
+  "supportFiles": [
+    "config.json",
+    "sentence_bert_config.json",
+    "modules.json",
+    "1_Pooling/config.json",
+    "tokenizer.json",
+    "tokenizer_config.json",
+    "special_tokens_map.json",
+    "vocab.txt",
+    "README.md"
+  ],
+  "supportBytesCap": 1000000,
+  "purpose": "English contextual candidate ranking spike only; not grammar or translation grading",
+  "runtime": "existing patched onnxruntime-react-native 1.24.3; iOS C 1.30.0 / Android resolved 1.32.0",
+  "productionGate": "All owner AC and quality/device gates; no activation from this file",
+  "constraints": [
+    "No new dependency/runtime",
+    "No cloud inference",
+    "No training/distillation/custom quantization",
+    "No download of unapproved models",
+    "Total pack <=100000000 bytes, prefer weights <50000000 bytes"
+  ]
+}

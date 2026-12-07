@@ -13,6 +13,8 @@ export function DictionarySuggestions({
   senses,
   disabled,
   onLookup,
+  onLookupContext,
+  contextual = false,
   onSelect,
   testIDPrefix = 'vocabulary.dictionary',
 }: {
@@ -22,6 +24,8 @@ export function DictionarySuggestions({
   senses: DictionarySense[] | null;
   disabled: boolean;
   onLookup: () => void;
+  onLookupContext?: () => void;
+  contextual?: boolean;
   onSelect: (sense: DictionarySense) => void;
   testIDPrefix?: string;
 }) {
@@ -49,6 +53,23 @@ export function DictionarySuggestions({
           t18n="dictionary.lookupError"
           tone="secondary"
           accessibilityLiveRegion="polite"
+        />
+      )}
+      {onLookupContext && (
+        <Button
+          t18n="offlineLanguage.orderByContext"
+          variant="outline"
+          disabled={disabled || busy}
+          onPress={onLookupContext}
+          testID={`${testIDPrefix}.context`}
+        />
+      )}
+      {contextual && (
+        <Text
+          t18n="offlineLanguage.lexicalDisclaimer"
+          variant="caption"
+          tone="secondary"
+          testID={`${testIDPrefix}.contextNotice`}
         />
       )}
       {senses?.length === 0 && (

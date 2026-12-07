@@ -1,4 +1,3 @@
-import { isGeminiAvailable } from '@/app/feature-flags';
 import { FormLayout } from '@/presentation/components/form-layout';
 import { translationTextLimit } from '@/domain/entities/translation/translation';
 import { Block } from '@/presentation/components/block';
@@ -9,7 +8,9 @@ import { Text } from '@/presentation/components/text';
 
 import { useTranslationEditor } from './hook';
 import type { TranslationEditorInput } from './hook';
-import { studyAiErrorKey } from '@/presentation/utils/study-ai-error';
+import { offlineTranslationErrorKeys } from '@/presentation/utils/offline-translation-error';
+import { TranslationAttribution } from '@/presentation/features/offline-translation/attribution';
+import { TranslationModelCard } from '@/presentation/features/offline-translation/model-card';
 import { translationErrorKey } from './labels';
 
 export function TranslationEditor({
@@ -81,16 +82,28 @@ export function TranslationEditor({
           disabled={locked}
           errorKey={model.error ? translationErrorKey(model.error) : undefined}
         />
-        {isGeminiAvailable() && !model.discard && (
+        {model.catalogReference && (
+          <Card>
+            <Block gap="xs">
+              <Text
+                t18n="offlineTranslation.catalogReference"
+                variant="label"
+              />
+              <Text>{model.catalogReference}</Text>
+            </Block>
+          </Card>
+        )}
+        {model.machineText && <TranslationAttribution />}
+        {model.ai.available && !model.discard && (
           <>
             <Text
-              t18n="studyAi.sendSentence"
+              t18n="offlineTranslation.localDescription"
               variant="bodySmall"
               tone="secondary"
             />
             <Button
               variant="outline"
-              t18n="translation.suggest"
+              t18n="offlineTranslation.translate"
               onPress={model.suggest}
               disabled={model.saving}
               loading={model.ai.loading}
@@ -98,10 +111,13 @@ export function TranslationEditor({
             />
             {model.ai.error && (
               <Text
-                t18n={studyAiErrorKey(model.ai.error)}
+                t18n={offlineTranslationErrorKeys[model.ai.error.code]}
                 tone="error"
                 accessibilityRole="alert"
               />
+            )}
+            {model.ai.error?.code === 'modelMissing' && (
+              <TranslationModelCard />
             )}
             {model.suggestion && (
               <Card>
@@ -110,6 +126,7 @@ export function TranslationEditor({
                   <Text testID="translation.editor.preview">
                     {model.suggestion.output.translatedText}
                   </Text>
+                  <TranslationAttribution />
 
                   <Button
                     t18n="studyAi.apply"

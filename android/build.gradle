@@ -19,3 +19,21 @@ buildscript {
 }
 
 apply plugin: "com.facebook.react.rootproject"
+
+// Freeze the ORT Android artifact already resolved in this workspace. The RN
+// binding and Kitten fallback extract headers/native libs outside the app runtime
+// classpath, so an app-level dependency would not constrain these configurations.
+// This does not select QNN/extensions or change the independently pinned iOS ORT.
+subprojects {
+    configurations.configureEach { configuration ->
+        if (configuration.name == "extractLibs") {
+            configuration.resolutionStrategy.eachDependency { details ->
+                if (details.requested.group == "com.microsoft.onnxruntime" &&
+                    details.requested.name == "onnxruntime-android") {
+                    details.useVersion("1.32.0")
+                    details.because("Freeze the existing RN/Kitten/T26 ORT extraction; no runtime upgrade")
+                }
+            }
+        }
+    }
+}

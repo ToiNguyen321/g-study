@@ -1,4 +1,3 @@
-import { isGeminiAvailable } from '@/app/feature-flags';
 import { useStudyInteraction } from '@/presentation/features/analytics/use-study-tracking';
 import { CatalogReaderFooter } from '@/presentation/features/learning/reader-footer';
 import { ReaderSuggestionsButton } from '@/presentation/features/learning/reader-suggestions';
@@ -22,6 +21,7 @@ import type {
 import { translate } from '@/locales/i18n';
 import type { TranslationKey } from '@/locales/i18n';
 import { Block } from '@/presentation/components/block';
+import { TranslationAttribution } from '@/presentation/features/offline-translation/attribution';
 import { Button } from '@/presentation/components/button';
 import { EmptyState } from '@/presentation/components/empty-state';
 import { ErrorState } from '@/presentation/components/error-state';
@@ -379,11 +379,11 @@ function ReaderContent({
               ))}
             </View>
           </Block>
-          {isGeminiAvailable() && (
+          {model.offlineTranslationAvailable && (
             <Button
               t18n={
                 hasUntranslatedSegments
-                  ? 'reader.translateAll'
+                  ? 'offlineTranslation.translateArticle'
                   : 'reader.retranslateAll'
               }
               variant="outline"
@@ -400,6 +400,20 @@ function ReaderContent({
               }
             />
           )}
+          {model.offlineTranslationAvailable &&
+            catalogLesson &&
+            hasUntranslatedSegments && (
+              <Button
+                t18n="reader.retranslateAll"
+                variant="outline"
+                disabled={controlsDisabled || !model.translations}
+                onPress={() => {
+                  dismiss();
+                  model.translateAll(true);
+                }}
+                testID="reader.translation.retranslateAll"
+              />
+            )}
           <Button
             t18n="reader.audio.material.title"
             variant="outline"
@@ -544,14 +558,12 @@ function ReaderContent({
               onPress={choose(() => model.showAnnotation(segment, returnFocus))}
               testID="reader.annotation.create"
             />
-            {isGeminiAvailable() && (
+            {model.offlineTranslationAvailable && (
               <Button
-                t18n="reader.quickTranslate"
+                t18n="offlineTranslation.translate"
                 variant="outline"
                 icon={<Icon name="sparkles" size="sm" tone="action" />}
-                disabled={
-                  !model.translations || model.translatingSegmentId !== null
-                }
+                disabled={!model.translations}
                 onPress={choose(() => model.quickTranslate(segment))}
                 testID="reader.translation.quick"
               />
@@ -839,7 +851,6 @@ function ReaderContent({
                   audioSegmentId,
                   audioProvider,
                   model.translations,
-                  model.translatingSegmentId,
                   model.translatingAll,
                   model.isTranslationVisible,
                 ]}
@@ -921,6 +932,10 @@ function ReaderContent({
                             >
                               {savedTranslation.text}
                             </Text>
+                            {savedTranslation.origin === 'ai' &&
+                              savedTranslation.provider === 'google-mlkit' && (
+                                <TranslationAttribution />
+                              )}
                           </View>
                         ) : (
                           !focusMode &&

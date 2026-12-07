@@ -7,7 +7,13 @@ import { translate } from '@/locales/i18n';
 
 import App from '../App';
 import { openTestDatabase } from '../test-utils/open-test-database';
-import { findByRole, findNative, press, render } from '../test-utils/render';
+import {
+  findByRole,
+  findNative,
+  press,
+  render,
+  skipOnboarding,
+} from '../test-utils/render';
 
 const mockConnection = openTestDatabase();
 const mockPermission = jest.fn<Promise<string>, []>();
@@ -112,6 +118,7 @@ test('chỉ hỏi quyền khi bấm ghi, lưu và phát lại, hủy lượt m�
   mockPermission.mockResolvedValue('granted').mockResolvedValueOnce('blocked');
   mockLoad.mockResolvedValue(JSON.stringify(mockPlayState));
   const root = await render(<App />);
+  await skipOnboarding(root);
   const library = findByRole(root, 'tab').find(
     tab => tab.props.accessibilityLabel === translate('library.title'),
   )!;

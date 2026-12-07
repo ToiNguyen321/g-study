@@ -308,7 +308,7 @@ test('migration 7 rollback khi gặp xung đột và giữ hồ sơ, cache schem
     await database.execute('DROP TABLE assessments');
     await migrateLocalDatabase(database);
     expect((await database.execute('PRAGMA user_version')).rows).toEqual([
-      { user_version: 30 },
+      { user_version: 31 },
     ]);
     expect(
       (await database.execute('SELECT owner_id FROM ai_cache')).rows,

@@ -137,7 +137,34 @@ export function SettingsScreen() {
                   openOfflineAudio={model.openOfflineAudio}
                   openOfflineDictionary={model.openOfflineDictionary}
                   openLearningContent={model.openLearningContent}
+                  models={
+                    model.offlineTranslationAvailable
+                      ? [
+                          {
+                            title: 'offlineTranslation.title',
+                            description: 'offlineTranslation.localDescription',
+                            icon: 'bookOpen',
+                            onPress: model.openOfflineTranslation,
+                            testID: 'settings.translation.offline',
+                            capability: {
+                              enabledInBuild: true,
+                              supportedOnDevice: true,
+                              resource: 'missing',
+                            },
+                          },
+                        ]
+                      : []
+                  }
                 />
+                {model.pronunciationAvailable && (
+                  <SettingsLink
+                    title="pronunciation.modelsTitle"
+                    description="pronunciation.modelsDescription"
+                    icon="bookOpen"
+                    onPress={model.openOfflinePronunciation}
+                    testID="settings.pronunciation.offline"
+                  />
+                )}
               </SettingsGroup>
               {isGeminiAvailable() && (
                 <SettingsGroup title="settings.ai.title" testID="settings.ai">

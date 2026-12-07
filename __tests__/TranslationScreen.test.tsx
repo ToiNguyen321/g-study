@@ -1,7 +1,7 @@
 /// <reference types="node" />
 
 import { createHash as mockCreateHash } from 'node:crypto';
-import { Modal, TextInput } from 'react-native';
+import { Alert, AppState, Modal, TextInput } from 'react-native';
 import { act } from 'react-test-renderer';
 import type { ReactTestInstance } from 'react-test-renderer';
 
@@ -10,10 +10,32 @@ import type { Spec } from '@/specs/NativeGStudyGemini';
 
 import App from '../App';
 import { openTestDatabase } from '../test-utils/open-test-database';
-import { findByRole, findNative, press, render } from '../test-utils/render';
+import {
+  findByRole,
+  findNative,
+  press,
+  render,
+  skipOnboarding,
+} from '../test-utils/render';
 
 const mockConnection = openTestDatabase();
 const mockRequest = jest.fn<Promise<string>, Parameters<Spec['request']>>();
+const mockLocalTranslate = jest.fn<Promise<string>, [string, string, string]>();
+let replacementAlert: jest.SpyInstance<void, Parameters<typeof Alert.alert>>;
+
+jest.mock('@/specs/NativeGStudyTranslation', () => ({
+  status: async () =>
+    JSON.stringify({
+      supported: true,
+      ready: true,
+      model: 'fixture-sdk:vi:revision-unknown',
+    }),
+  translate: (text: string, source: string, target: string) =>
+    mockLocalTranslate(text, source, target),
+  download: jest.fn(),
+  remove: jest.fn(),
+  close: async () => {},
+}));
 
 jest.mock('@/app/feature-flags', () => ({ isGeminiAvailable: () => true }));
 
@@ -28,7 +50,12 @@ jest.mock('@/specs/NativeGStudyGemini', () => ({
     mockCreateHash('sha256').update(text).digest('hex'),
 }));
 
-beforeEach(() => mockRequest.mockReset());
+beforeEach(() => {
+  mockRequest.mockReset();
+  mockLocalTranslate.mockReset();
+  replacementAlert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+});
+afterEach(() => replacementAlert.mockRestore());
 afterAll(() => mockConnection.close());
 
 function wire(output: unknown) {
@@ -90,6 +117,7 @@ async function openReader(
 
 test('Reader chỉ thay bản dịch khi lưu và phản ánh song ngữ', async () => {
   const root = await render(<App />);
+  await skipOnboarding(root);
   await openReader(root);
   await click(root, 'reader.controls.toggle');
   await click(root, 'reader.mode.bilingual');
@@ -105,8 +133,8 @@ test('Reader chỉ thay bản dịch khi lưu và phản ánh song ngữ', async
 
   await click(root, 'reader.sentenceTools.open');
   await click(root, 'reader.translation.edit');
-  mockRequest.mockResolvedValueOnce(
-    wire({ translatedText: 'Cần thời gian để hình thành thói quen.' }),
+  mockLocalTranslate.mockResolvedValueOnce(
+    'Cần thời gian để hình thành thói quen.',
   );
   await click(root, 'translation.editor.suggest');
   expect(input(root, 'translation.editor.input').props.value).toBe(
@@ -116,6 +144,14 @@ test('Reader chỉ thay bản dịch khi lưu và phản ánh song ngữ', async
     'Cần thời gian để hình thành thói quen.',
   );
   await click(root, 'translation.editor.apply');
+  const replacement =
+    replacementAlert.mock.calls[replacementAlert.mock.calls.length - 1][2]?.[1]
+      ?.onPress;
+  if (!replacement)
+    throw new Error('Expected explicit replacement confirmation.');
+  await act(async () => {
+    replacement();
+  });
   await act(async () => root.findByType(Modal).props.onRequestClose());
   await click(root, 'translation.editor.discard');
   expect(findNative(root, 'reader.translation.current')[0].props.children).toBe(
@@ -125,6 +161,7 @@ test('Reader chỉ thay bản dịch khi lưu và phản ánh song ngữ', async
 
 test('Reader lọc bản dịch theo câu, ghi chú và giữ bộ lọc khi đọc tập trung', async () => {
   const root = await render(<App />);
+  await skipOnboarding(root);
   await openReader(root);
   await click(root, 'reader.sentenceTools.open');
   await click(root, 'reader.translation.edit');
@@ -180,6 +217,7 @@ test('Reader lọc bản dịch theo câu, ghi chú và giữ bộ lọc khi đ�
   ).toMatchObject({ selected: true });
   await click(root, 'reader.mode.notes');
   await click(root, 'reader.audio.open');
+  await click(root, 'reader.audio.provider.gemini');
   await click(root, 'reader.audio.material.open');
   expect(findNative(root, 'reader.audio.material.cached')).toHaveLength(1);
   expect(findNative(root, 'reader.audio.material.generate')).toHaveLength(1);
@@ -199,6 +237,7 @@ test('Reader lọc bản dịch theo câu, ghi chú và giữ bộ lọc khi đ�
 
 test('Reader chọn nguồn KittenTTS rõ ràng và giữ lựa chọn trong phiên', async () => {
   const root = await render(<App />);
+  await skipOnboarding(root);
   await openReader(root);
   await click(root, 'reader.audio.open');
   await click(root, 'reader.audio.provider.kitten');
@@ -220,10 +259,13 @@ test('Reader chọn nguồn KittenTTS rõ ràng và giữ lựa chọn trong phi
 
 test('Reader ưu tiên nghĩa tự ghi khi câu có bản dịch AI và cho mở lại bản dịch', async () => {
   const root = await render(<App />);
+  await skipOnboarding(root);
   await openReader(root, 'A routine starts today. Keep going.');
-  mockRequest.mockResolvedValueOnce(wire({ translatedText: 'Bản dịch AI.' }));
+  mockLocalTranslate.mockResolvedValueOnce('Bản dịch AI.');
   await click(root, 'reader.sentenceTools.open');
   await click(root, 'reader.translation.quick');
+  expect(findNative(root, 'translation.editor.preview')).toHaveLength(1);
+  await click(root, 'translation.editor.applyAndSave');
   expect(findNative(root, 'reader.translation.current')[0].props.children).toBe(
     'Bản dịch AI.',
   );
@@ -248,6 +290,7 @@ test('Reader ưu tiên nghĩa tự ghi khi câu có bản dịch AI và cho mở
 
 test('đổi từ đang chọn bỏ qua phản hồi giải nghĩa từ lựa chọn cũ', async () => {
   const root = await render(<App />);
+  await skipOnboarding(root);
   await openReader(root);
   await click(root, 'reader.select');
   await click(root, 'reader.annotation.word.2');
@@ -277,6 +320,7 @@ test('đổi từ đang chọn bỏ qua phản hồi giải nghĩa từ lựa ch
 
 test('luyện Việt → Anh từ bản dịch đã lưu, giữ bài nộp khi Gemini lỗi và thử lại cùng bài', async () => {
   const root = await render(<App />);
+  await skipOnboarding(root);
   await openReader(root);
   await click(root, 'reader.practice.open');
   await click(root, 'reader.practice.translation');
@@ -361,6 +405,7 @@ test('luyện Việt → Anh từ bản dịch đã lưu, giữ bài nộp khi G
 
 test('gợi ý nghĩa Gemini trong form từ giữ bản nhập khi lỗi, chỉ ghi sau khi áp dụng và lưu', async () => {
   const root = await render(<App />);
+  await skipOnboarding(root);
   const tab = findByRole(root, 'tab').find(
     item => item.props.accessibilityLabel === translate('vocabulary.title'),
   )!;
@@ -404,6 +449,7 @@ test('gợi ý nghĩa Gemini trong form từ giữ bản nhập khi lỗi, chỉ
 
 test('dịch nhanh từ công cụ câu, ẩn/hiện bản dịch và chọn dịch từng từ để lưu', async () => {
   const root = await render(<App />);
+  await skipOnboarding(root);
   const library = findByRole(root, 'tab').find(
     tab => tab.props.accessibilityLabel === translate('library.title'),
   )!;
@@ -418,12 +464,12 @@ test('dịch nhanh từ công cụ câu, ẩn/hiện bản dịch và chọn d�
   await click(root, 'library.editor.save');
   await click(root, 'library.preview.read');
 
-  // In Original mode, translation starts hidden; the quick AI action saves and reveals only that sentence.
-  mockRequest.mockResolvedValueOnce(
-    wire({ translatedText: 'Sự kiên trì tạo nên kỹ năng.' }),
-  );
+  // Local translation previews first; only an explicit save reveals it in Reader.
+  mockLocalTranslate.mockResolvedValueOnce('Sự kiên trì tạo nên kỹ năng.');
   await click(root, 'reader.sentenceTools.open');
   await click(root, 'reader.translation.quick');
+  expect(findNative(root, 'translation.editor.preview')).toHaveLength(1);
+  await click(root, 'translation.editor.applyAndSave');
   expect(findNative(root, 'reader.translation.current')[0].props.children).toBe(
     'Sự kiên trì tạo nên kỹ năng.',
   );
@@ -461,4 +507,22 @@ test('dịch nhanh từ công cụ câu, ẩn/hiện bản dịch và chọn d�
       )
     ).rows,
   ).toEqual([{ meaning: 'sự kiên trì' }]);
+});
+
+let previousAppState: typeof AppState.currentState;
+beforeEach(() => {
+  // Keep the adapter's real 30-second idle policy, but advance its clock after
+  // the rendered app unmounts instead of leaving a Node timer alive between tests.
+  jest.useFakeTimers({
+    doNotFake: ['queueMicrotask', 'nextTick', 'setImmediate'],
+  });
+  previousAppState = AppState.currentState;
+  AppState.currentState = 'active';
+});
+afterEach(async () => {
+  await act(async () => {
+    jest.runOnlyPendingTimers();
+  });
+  jest.useRealTimers();
+  AppState.currentState = previousAppState;
 });

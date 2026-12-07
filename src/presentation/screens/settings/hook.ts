@@ -6,6 +6,8 @@ import { isGeminiAvailable } from '@/app/feature-flags';
 import { useOptionalLocalWorkspace } from '@/app/local-workspace-provider';
 import { localApp } from '@/di/local-app';
 import { personalGemini } from '@/di/personal-gemini';
+import { offlineTranslationModels } from '@/di/offline-translation';
+import { pronunciationResources } from '@/di/pronunciation';
 import { translate } from '@/locales/i18n';
 import { sampleAudioDefaultVoice } from '@/domain/entities/audio/sample-audio';
 import type { ThemeMode } from '@/domain/entities/local-profile/theme-mode';
@@ -139,6 +141,11 @@ export function useSettingsViewModel() {
   }
 
   return {
+    offlineTranslationAvailable: offlineTranslationModels.available,
+    pronunciationAvailable: pronunciationResources.nativeAvailable,
+    openOfflinePronunciation: () =>
+      navigation?.navigate('OfflinePronunciation'),
+    openOfflineTranslation: () => navigation?.navigate('OfflineTranslation'),
     openLearningContent: () => navigation?.navigate('Catalog'),
     preference,
     systemAppearanceKey,

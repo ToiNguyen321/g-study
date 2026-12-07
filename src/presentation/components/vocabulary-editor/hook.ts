@@ -319,12 +319,17 @@ export function useVocabularyEditor({
     setSuggestion(null);
   }
 
-  function applyDictionarySense(value: DictionarySense) {
+  function applyDictionarySense(
+    value: DictionarySense,
+    exampleTranslation?: string,
+  ) {
     if (pending.current) return;
     setSense(current => ({
       ...current,
       meaning: value.meaning,
       example: current.example || value.example || '',
+      exampleTranslation:
+        current.exampleTranslation || exampleTranslation || '',
       sourceAttribution: value.source,
     }));
     if (mode.kind === 'create' && !match)

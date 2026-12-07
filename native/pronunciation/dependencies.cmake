@@ -1,0 +1,26 @@
+# Prepared, pinned source only. This file never fetches or selects newer versions.
+if(NOT EXISTS "${GSTUDY_PRONUNCIATION_DEPS}/dependency-lock.json")
+  message(FATAL_ERROR "Run prepare-native-dependencies.py before configuring")
+endif()
+set(fbank "${GSTUDY_PRONUNCIATION_DEPS}/fbank")
+set(kissfft "${GSTUDY_PRONUNCIATION_DEPS}/kissfft")
+add_library(gstudy-pronunciation-kissfft STATIC "${kissfft}/kiss_fft.c" "${kissfft}/kiss_fftr.c")
+set_target_properties(gstudy-pronunciation-kissfft PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_include_directories(gstudy-pronunciation-kissfft PUBLIC "${kissfft}")
+# Both sherpa and speech playback may already contain FFT code. Prefix the
+# private copy's public C symbols and its knf C++ namespace consistently.
+foreach(symbol kiss_fft kiss_fft_alloc kiss_fft_cleanup kiss_fft_next_fast_size kiss_fft_stride
+    kiss_fftr kiss_fftr_alloc kiss_fftri)
+  target_compile_definitions(gstudy-pronunciation-kissfft PUBLIC "${symbol}=gstudy_pronunciation_${symbol}")
+endforeach()
+set(fbank_sources feature-fbank feature-functions feature-window kaldi-math mel-computations online-feature rfft)
+set(fbank_paths)
+foreach(name IN LISTS fbank_sources)
+  list(APPEND fbank_paths "${fbank}/kaldi-native-fbank/csrc/${name}.cc")
+endforeach()
+add_library(gstudy-pronunciation-fbank STATIC ${fbank_paths})
+set_target_properties(gstudy-pronunciation-fbank PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_compile_features(gstudy-pronunciation-fbank PUBLIC cxx_std_17)
+target_compile_definitions(gstudy-pronunciation-fbank PUBLIC knf=gstudy_pronunciation_knf)
+target_include_directories(gstudy-pronunciation-fbank PUBLIC "${fbank}")
+target_link_libraries(gstudy-pronunciation-fbank PUBLIC gstudy-pronunciation-kissfft)

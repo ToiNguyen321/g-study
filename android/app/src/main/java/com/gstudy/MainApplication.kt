@@ -18,6 +18,8 @@ class MainApplication : Application(), ReactApplication {
         PackageList(this).packages.apply {
           add(GStudyGeminiPackage())
           add(GStudyMediaPackage())
+          add(GStudyTranslationPackage())
+        add(GStudyPronunciationPackage())
         },
     )
   }

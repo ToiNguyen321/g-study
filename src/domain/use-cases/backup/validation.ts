@@ -25,6 +25,7 @@ import {
 import { recordingMaxBytes } from '@/domain/entities/recording/recording';
 import { decodeFsrsState } from '@/domain/use-cases/review/fsrs';
 import { reviewRatings } from '@/domain/entities/review/review';
+import { normalizePronunciationBackup } from '@/domain/use-cases/pronunciation/backup';
 
 import { decodeUtf8Strict, sha256Hex } from './sha256';
 import type { ZipEntry } from './zip';
@@ -356,6 +357,17 @@ function validateData(
   if (parsedArrays.languageProfiles.length === 0) {
     return backupFailure('invalidData');
   }
+  const pronunciation = normalizePronunciationBackup(
+    {
+      assessments: parsedArrays.assessments,
+      practiceAttempts: parsedArrays.practiceAttempts,
+      audioAssets: parsedArrays.audioAssets,
+    },
+    schemaVersion,
+    ownerId,
+  );
+  if (pronunciation.kind === 'left') return backupFailure(pronunciation.code);
+  parsedArrays.assessments = pronunciation.assessments;
   if (!validLearningBackup(parsedArrays)) return backupFailure('invalidData');
   if (!validAnalyticsBackup(parsedArrays, ownerId, manifest.exportedAt))
     return backupFailure('invalidData');

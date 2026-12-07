@@ -422,6 +422,8 @@ const tableColumns = {
     'corrected_text',
     'transcript',
     'suggestions',
+    'pronunciation_job_id',
+    'pronunciation_details',
   ],
   mistakes: [
     'id',

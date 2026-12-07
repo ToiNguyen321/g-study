@@ -1,0 +1,420 @@
+{
+  "ranking": {
+    "status": "development-diagnostics-not-acceptance",
+    "runtime": {
+      "runtime": "1.30.0",
+      "loadMs": 42.8799,
+      "inputCount": 3
+    },
+    "modelBytes": 23026053,
+    "supportBytes": 709923,
+    "fixtures": 12,
+    "draftAgreement": 12,
+    "lexicalDraftAgreement": 5,
+    "warmHost": {
+      "n": 30,
+      "p50Ms": 0.885833,
+      "p95Ms": 0.942458,
+      "maxMs": 0.960083,
+      "maxRssBytes": 82100224
+    },
+    "cases": [
+      {
+        "id": "bank-river",
+        "predicted": 1,
+        "proposedExpected": 1,
+        "draftAgreement": true,
+        "lexicalDraftAgreement": true,
+        "internalSimilarities": [
+          0.1893734139858675,
+          0.2652768191354257
+        ]
+      },
+      {
+        "id": "bank-money",
+        "predicted": 1,
+        "proposedExpected": 1,
+        "draftAgreement": true,
+        "lexicalDraftAgreement": false,
+        "internalSimilarities": [
+          0.17816494252639073,
+          0.4036437933036434
+        ]
+      },
+      {
+        "id": "bat-animal",
+        "predicted": 1,
+        "proposedExpected": 1,
+        "draftAgreement": true,
+        "lexicalDraftAgreement": true,
+        "internalSimilarities": [
+          0.131946761117232,
+          0.44988919155366147
+        ]
+      },
+      {
+        "id": "bat-sport",
+        "predicted": 1,
+        "proposedExpected": 1,
+        "draftAgreement": true,
+        "lexicalDraftAgreement": true,
+        "internalSimilarities": [
+          0.19978263200938318,
+          0.4392826976935152
+        ]
+      },
+      {
+        "id": "plant-factory",
+        "predicted": 1,
+        "proposedExpected": 1,
+        "draftAgreement": true,
+        "lexicalDraftAgreement": false,
+        "internalSimilarities": [
+          0.15447549041677902,
+          0.43028059927687917
+        ]
+      },
+      {
+        "id": "plant-green",
+        "predicted": 1,
+        "proposedExpected": 1,
+        "draftAgreement": true,
+        "lexicalDraftAgreement": true,
+        "internalSimilarities": [
+          0.010941926471186107,
+          0.38922350825437135
+        ]
+      },
+      {
+        "id": "crane-machine",
+        "predicted": 1,
+        "proposedExpected": 1,
+        "draftAgreement": true,
+        "lexicalDraftAgreement": false,
+        "internalSimilarities": [
+          0.12115053797119077,
+          0.43462066781983183
+        ]
+      },
+      {
+        "id": "crane-bird",
+        "predicted": 1,
+        "proposedExpected": 1,
+        "draftAgreement": true,
+        "lexicalDraftAgreement": false,
+        "internalSimilarities": [
+          0.09289107717127165,
+          0.2579269674968808
+        ]
+      },
+      {
+        "id": "seal-animal",
+        "predicted": 1,
+        "proposedExpected": 1,
+        "draftAgreement": true,
+        "lexicalDraftAgreement": false,
+        "internalSimilarities": [
+          0.19611538645963558,
+          0.2812933424170857
+        ]
+      },
+      {
+        "id": "seal-closure",
+        "predicted": 1,
+        "proposedExpected": 1,
+        "draftAgreement": true,
+        "lexicalDraftAgreement": false,
+        "internalSimilarities": [
+          0.14397838593916784,
+          0.5239637633024748
+        ]
+      },
+      {
+        "id": "spring-season",
+        "predicted": 1,
+        "proposedExpected": 1,
+        "draftAgreement": true,
+        "lexicalDraftAgreement": true,
+        "internalSimilarities": [
+          0.01990993656012992,
+          0.5544307865919342
+        ]
+      },
+      {
+        "id": "spring-metal",
+        "predicted": 1,
+        "proposedExpected": 1,
+        "draftAgreement": true,
+        "lexicalDraftAgreement": false,
+        "internalSimilarities": [
+          0.24415313915596643,
+          0.25758891758437363
+        ]
+      }
+    ],
+    "limitations": [
+      "Original English fixtures lack two-reviewer bilingual adjudication.",
+      "English gloss ranking does not prove Vietnamese dictionary sense selection.",
+      "No grammar or translation evaluator, grade, mistake or confidence is produced.",
+      "Mac Catalyst CPU only; iOS device/RN bridge/Android/battery/lifecycle and held-out quality NOT RUN.",
+      "No production activation or new native runtime."
+    ]
+  },
+  "grammar": {
+    "status": "development-diagnostics-not-acceptance",
+    "modelBytes": 14057598,
+    "runtime": {
+      "runtime": "1.30.0",
+      "loadMs": 45.0988,
+      "inputCount": 3
+    },
+    "proposedThresholdFromUpstream": 0.92,
+    "nPairs": 12,
+    "draftFalsePositives": 0,
+    "draftDetected": 10,
+    "warmHost": {
+      "n": 30,
+      "p50Ms": 2.21646,
+      "p95Ms": 2.32096,
+      "maxMs": 2.36925,
+      "maxRssBytes": 77840384
+    },
+    "checks": [
+      {
+        "id": "grammar-dev-1",
+        "correctSentenceMaxHypothesizedErrorProbability": 0.007533002944110026,
+        "incorrectSentenceMaxHypothesizedErrorProbability": 0.9287814407405147,
+        "draftFalsePositive": false,
+        "draftDetected": true
+      },
+      {
+        "id": "grammar-dev-2",
+        "correctSentenceMaxHypothesizedErrorProbability": 0.010189860391122602,
+        "incorrectSentenceMaxHypothesizedErrorProbability": 0.9666722783554184,
+        "draftFalsePositive": false,
+        "draftDetected": true
+      },
+      {
+        "id": "grammar-dev-3",
+        "correctSentenceMaxHypothesizedErrorProbability": 0.009651438422448427,
+        "incorrectSentenceMaxHypothesizedErrorProbability": 0.9593407512704549,
+        "draftFalsePositive": false,
+        "draftDetected": true
+      },
+      {
+        "id": "grammar-dev-4",
+        "correctSentenceMaxHypothesizedErrorProbability": 0.1498701308885209,
+        "incorrectSentenceMaxHypothesizedErrorProbability": 0.9255740866291724,
+        "draftFalsePositive": false,
+        "draftDetected": true
+      },
+      {
+        "id": "grammar-dev-5",
+        "correctSentenceMaxHypothesizedErrorProbability": 0.002394508281346199,
+        "incorrectSentenceMaxHypothesizedErrorProbability": 0.9617378223483941,
+        "draftFalsePositive": false,
+        "draftDetected": true
+      },
+      {
+        "id": "grammar-dev-6",
+        "correctSentenceMaxHypothesizedErrorProbability": 0.11132279761670363,
+        "incorrectSentenceMaxHypothesizedErrorProbability": 0.9066177811037358,
+        "draftFalsePositive": false,
+        "draftDetected": false
+      },
+      {
+        "id": "grammar-dev-7",
+        "correctSentenceMaxHypothesizedErrorProbability": 0.06285308758870953,
+        "incorrectSentenceMaxHypothesizedErrorProbability": 0.9431452215507852,
+        "draftFalsePositive": false,
+        "draftDetected": true
+      },
+      {
+        "id": "grammar-dev-8",
+        "correctSentenceMaxHypothesizedErrorProbability": 0.010666009257427946,
+        "incorrectSentenceMaxHypothesizedErrorProbability": 0.9357850648402736,
+        "draftFalsePositive": false,
+        "draftDetected": true
+      },
+      {
+        "id": "grammar-dev-9",
+        "correctSentenceMaxHypothesizedErrorProbability": 0.003038524781857977,
+        "incorrectSentenceMaxHypothesizedErrorProbability": 0.9913129769919461,
+        "draftFalsePositive": false,
+        "draftDetected": true
+      },
+      {
+        "id": "grammar-dev-10",
+        "correctSentenceMaxHypothesizedErrorProbability": 0.24262710693553388,
+        "incorrectSentenceMaxHypothesizedErrorProbability": 0.9247689584978033,
+        "draftFalsePositive": false,
+        "draftDetected": true
+      },
+      {
+        "id": "grammar-dev-11",
+        "correctSentenceMaxHypothesizedErrorProbability": 0.02504785970386926,
+        "incorrectSentenceMaxHypothesizedErrorProbability": 0.9743773019232929,
+        "draftFalsePositive": false,
+        "draftDetected": true
+      },
+      {
+        "id": "grammar-dev-12",
+        "correctSentenceMaxHypothesizedErrorProbability": 0.013417329580393846,
+        "incorrectSentenceMaxHypothesizedErrorProbability": 0.918182874455766,
+        "draftFalsePositive": false,
+        "draftDetected": false
+      }
+    ],
+    "limitations": [
+      "One raw logit per token; not correction, explanation or translation assessment.",
+      "Sigmoid error interpretation/threshold from sparse upstream metadata is not independent GStudy calibration.",
+      "Training/data provenance, label semantics and bilingual review remain unverified.",
+      "Only English original development pairs; not held-out precision/recall or safety proof.",
+      "Host Catalyst CPU only, no physical device/RN bridge/Android/energy acceptance."
+    ]
+  },
+  "nli": {
+    "reports": [
+      {
+        "variant": "int8",
+        "status": "development-diagnostics-not-acceptance",
+        "bytes": 26437902,
+        "runtime": {
+          "runtime": "1.30.0",
+          "loadMs": 123.068,
+          "inputCount": 3
+        },
+        "draftAgreement": 14,
+        "n": 16,
+        "predictions": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          2,
+          2,
+          2,
+          2,
+          1,
+          2,
+          1,
+          1,
+          1,
+          0
+        ],
+        "proposedExpected": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          1,
+          1,
+          1,
+          1
+        ],
+        "warmHost": {
+          "n": 30,
+          "p50Ms": 2.18546,
+          "p95Ms": 2.29862,
+          "maxMs": 2.31425,
+          "maxRssBytes": 96321536
+        }
+      },
+      {
+        "variant": "q4f16",
+        "status": "development-diagnostics-not-acceptance",
+        "bytes": 20954867,
+        "runtime": {
+          "runtime": "1.30.0",
+          "loadMs": 146.732,
+          "inputCount": 3
+        },
+        "draftAgreement": 14,
+        "n": 16,
+        "predictions": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          2,
+          2,
+          2,
+          2,
+          1,
+          2,
+          1,
+          1,
+          1,
+          0
+        ],
+        "proposedExpected": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          1,
+          1,
+          1,
+          1
+        ],
+        "warmHost": {
+          "n": 30,
+          "p50Ms": 4.80592,
+          "p95Ms": 5.54117,
+          "maxMs": 5.56246,
+          "maxRssBytes": 120438784
+        }
+      }
+    ],
+    "quantizationPredictionAgreement": 16,
+    "limitations": [
+      "Original English dev fixtures, not held-out bilingual quality.",
+      "NLI class prediction is not a translation grade/error or calibrated estimate of learning quality.",
+      "T25-mediated comparisons may erase translation errors; not accepted as a teacher.",
+      "License/training provenance unresolved, no production activation.",
+      "ASCII QA tokenizer only; no RN/iOS physical/Android/energy evidence."
+    ]
+  },
+  "status": "development-spike-only-no-production-profile-selected",
+  "quality": "NOT RUN: independently reviewed held-out EN-VI corpus and physical device/RN bridge tests absent",
+  "profileComparison": [
+    {
+      "id": "minilm-grammar",
+      "weightsBytes": 37083651,
+      "translationAssessment": "unsupported"
+    },
+    {
+      "id": "nli-int8-grammar",
+      "weightsBytes": 40495500,
+      "translationAssessment": "not validated; NLI is not a translation grade",
+      "license": "unresolved for NLI"
+    },
+    {
+      "id": "nli-q4f16-grammar",
+      "weightsBytes": 35012465,
+      "translationAssessment": "not validated",
+      "license": "unresolved for NLI",
+      "resourceFinding": "smaller than INT8 but slower and higher host peak RSS in this spike"
+    }
+  ]
+}

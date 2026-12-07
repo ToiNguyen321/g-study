@@ -12,17 +12,22 @@ const config = {
   resolver: {
     resolveRequest(context, moduleName, platform) {
       // Keep the debug provider out of the production dependency graph.
-      if (!context.dev && moduleName === '@/di/personal-gemini') {
+      const target = moduleName.startsWith('@/')
+        ? path.join(__dirname, 'src', moduleName.slice(2))
+        : moduleName.startsWith('.')
+        ? path.resolve(path.dirname(context.originModulePath), moduleName)
+        : moduleName;
+      const providerPath = path.join(__dirname, 'src/di/personal-gemini');
+      if (
+        !context.dev &&
+        (target === providerPath || target === `${providerPath}.ts`)
+      ) {
         return context.resolveRequest(
           context,
           path.join(__dirname, 'src/di/personal-gemini.release'),
           platform,
         );
       }
-      const target = moduleName.startsWith('@/')
-        ? path.join(__dirname, 'src', moduleName.slice(2))
-        : moduleName;
-
       return context.resolveRequest(context, target, platform);
     },
   },

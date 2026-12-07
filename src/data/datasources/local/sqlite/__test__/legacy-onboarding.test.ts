@@ -76,7 +76,7 @@ test('upgrades the observed pre-public T19 version-20 fingerprint atomically wit
     await migrateLocalDatabase(database);
     expect(
       (await database.execute('PRAGMA user_version')).rows[0].user_version,
-    ).toBe(30);
+    ).toBe(31);
     expect(
       (await database.execute('SELECT id FROM local_profiles')).rows[0].id,
     ).toBe(ids.profile.id);

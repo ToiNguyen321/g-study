@@ -3,8 +3,6 @@ import { createElement, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useLocalWorkspace } from '@/app/local-workspace-provider';
 import { localApp } from '@/di/local-app';
-import { personalGemini } from '@/di/personal-gemini';
-import type { AiMetadata } from '@/domain/entities/ai/ai';
 import type {
   Annotation,
   HighlightColor,
@@ -30,15 +28,13 @@ import { createReaderMarkLookup } from '@/domain/use-cases/vocabulary/reader-mar
 import { isSingleReaderWord } from '@/domain/use-cases/reader/selection';
 
 import { useReader } from '@/presentation/hooks/use-reader';
-import { useLearningSuggestion } from '@/presentation/hooks/use-learning-suggestion';
 import { useTranslation } from '@/presentation/hooks/use-translation';
 import { useTranslationEditorOverlay } from '@/presentation/components/translation-editor/overlay';
 import { translationErrorKey } from '@/presentation/components/translation-editor/labels';
 import type { SegmentTranslation } from '@/domain/entities/translation/translation';
-import { studyAiErrorKey } from '@/presentation/utils/study-ai-error';
 
 import { AnnotationSheet } from './components/annotation-sheet';
-import { runArticleTranslation } from './translate-all';
+import { useOfflineArticle } from './use-offline-article';
 
 export type ReaderSource = Pick<ReaderLocation, 'segmentId' | 'contentVersion'>;
 
@@ -47,21 +43,11 @@ export type ReaderTranslationMode = 'manual' | 'current' | 'notes' | 'all';
 export function useReaderViewModel(materialId: string, source?: ReaderSource) {
   const vocabulary = useVocabulary();
   const translation = useTranslation();
-  const ai = useLearningSuggestion();
   const showTranslationEditor = useTranslationEditorOverlay();
   const [translationMode, setMode] = useState<ReaderTranslationMode>('manual');
   const [visibilityOverrides, setVisibilityOverrides] = useState<
     Map<string, boolean>
   >(() => new Map());
-  const [translatingSegmentId, setTranslatingSegmentId] = useState<
-    string | null
-  >(null);
-  const [translatingAll, setTranslatingAll] = useState(false);
-  const [translateProgress, setTranslateProgress] = useState<{
-    done: number;
-    total: number;
-  } | null>(null);
-  const batchAbort = useRef<AbortController | null>(null);
   const [translated, setTranslated] = useState<{
     version: number;
     entries: Map<string, SegmentTranslation>;
@@ -128,7 +114,6 @@ export function useReaderViewModel(materialId: string, source?: ReaderSource) {
     mounted.current = true;
     return () => {
       mounted.current = false;
-      batchAbort.current?.abort();
       overlay.current?.dismiss();
     };
   }, []);
@@ -433,11 +418,12 @@ export function useReaderViewModel(materialId: string, source?: ReaderSource) {
     );
   }
 
-  function editTranslation(segment: ReaderSegment) {
+  function editTranslation(segment: ReaderSegment, requestSuggestion = false) {
     if (version === undefined || !translations || refreshing || saving) return;
     overlay.current = showTranslationEditor({
       location: { materialId, contentVersion: version, segmentId: segment.id },
       source: segment.text,
+      requestSuggestion,
       original: translations.get(segment.id) ?? null,
       onSaved: value => {
         if (!mounted.current) return;
@@ -569,169 +555,27 @@ export function useReaderViewModel(materialId: string, source?: ReaderSource) {
     );
   }
 
-  async function persistSegmentTranslation(
-    segmentId: string,
-    text: string,
-    meta: AiMetadata,
-  ) {
-    if (version === undefined) return false;
-    const saved = await translation.save({
-      materialId,
-      contentVersion: version,
-      segmentId,
-      origin: 'ai',
-      provider: meta.provider,
-      model: meta.model,
-      text,
-      original: translations?.get(segmentId) ?? null,
-    });
-    if (!mounted.current) {
-      return false;
-    }
-    if (saved.kind === 'left') {
-      showToast(translationErrorKey(saved.error), { tone: 'error' });
-      return false;
-    }
-    setTranslated(previous =>
-      previous?.version === version
-        ? {
-            version,
-            entries: new Map(previous.entries).set(
-              saved.value.segmentId,
-              saved.value,
-            ),
-          }
-        : previous,
-    );
-    return true;
-  }
+  const offlineArticle = useOfflineArticle({
+    document,
+    translations: translations ?? null,
+    locked: refreshing || saving,
+    onSaved: value => {
+      setTranslated(previous =>
+        previous?.version === value.contentVersion
+          ? {
+              version: previous.version,
+              entries: new Map(previous.entries).set(value.segmentId, value),
+            }
+          : previous,
+      );
+    },
+  });
 
-  function cancelTranslateAll() {
-    batchAbort.current?.abort();
-  }
-
-  async function translateAll(retranslateAll = false) {
-    if (
-      !document ||
-      version === undefined ||
-      !translations ||
-      refreshing ||
-      saving ||
-      translatingSegmentId !== null ||
-      translatingAll
-    ) {
-      return;
-    }
-    const targets = retranslateAll
-      ? document.segments
-      : document.segments.filter(item => !translations.has(item.id));
-    if (targets.length === 0) {
-      setVisibilityOverrides(new Map());
-      setMode('all');
-      return;
-    }
-
-    const controller = new AbortController();
-    batchAbort.current = controller;
-    setTranslatingAll(true);
-    setTranslateProgress({ done: 0, total: targets.length });
+  function translateAll(replace = false) {
     setVisibilityOverrides(new Map());
     setMode('all');
-
-    try {
-      const service = await personalGemini.service(profile.id);
-      if (controller.signal.aborted || !mounted.current) return;
-      if (!service) {
-        showToast(studyAiErrorKey('notConfigured'), { tone: 'error' });
-        return;
-      }
-
-      const outcome = await runArticleTranslation({
-        targets,
-        sourceLanguage: languageProfile.targetLanguage,
-        targetLanguage: languageProfile.explanationLanguage,
-        service,
-        signal: controller.signal,
-        persist: persistSegmentTranslation,
-        onProgress: (completed, total) => {
-          if (mounted.current) {
-            setTranslateProgress({ done: completed, total });
-          }
-        },
-      });
-
-      if (outcome.error && outcome.error !== 'cancelled' && mounted.current) {
-        showToast(studyAiErrorKey(outcome.error), { tone: 'error' });
-      } else if (
-        !controller.signal.aborted &&
-        mounted.current &&
-        outcome.completed === targets.length
-      ) {
-        showToast('reader.translateAllDone', { tone: 'success' });
-      }
-    } catch {
-      if (!controller.signal.aborted && mounted.current) {
-        showToast(studyAiErrorKey('unavailable'), { tone: 'error' });
-      }
-    } finally {
-      if (batchAbort.current === controller) {
-        batchAbort.current = null;
-      }
-      if (mounted.current) {
-        setTranslatingAll(false);
-        setTranslateProgress(null);
-      }
-    }
+    offlineArticle.translateAll(replace);
   }
-
-  async function quickTranslate(segment: ReaderSegment) {
-    if (
-      version === undefined ||
-      !translations ||
-      refreshing ||
-      saving ||
-      translatingSegmentId !== null ||
-      translatingAll
-    ) {
-      return;
-    }
-    setTranslatingSegmentId(segment.id);
-    try {
-      await ai.generate(
-        {
-          task: 'translate',
-          input: {
-            text: segment.text,
-            sourceLanguage: languageProfile.targetLanguage,
-            targetLanguage: languageProfile.explanationLanguage,
-          },
-        },
-        async response => {
-          const savedOk = await persistSegmentTranslation(
-            segment.id,
-            response.output.translatedText,
-            response.metadata,
-          );
-          if (savedOk && mounted.current) {
-            setVisibilityOverrides(previous =>
-              new Map(previous).set(segment.id, true),
-            );
-          }
-        },
-      );
-    } finally {
-      if (mounted.current) {
-        setTranslatingSegmentId(null);
-      }
-    }
-  }
-
-  useEffect(() => {
-    if (ai.error) {
-      showToast(studyAiErrorKey(ai.error), { tone: 'error' });
-      ai.setError(null);
-    }
-  }, [ai, showToast]);
 
   return {
     result,
@@ -739,12 +583,12 @@ export function useReaderViewModel(materialId: string, source?: ReaderSource) {
     setTranslationMode,
     translations,
     editTranslation,
-    quickTranslate,
+    quickTranslate: (segment: ReaderSegment) => editTranslation(segment, true),
     translateAll,
-    cancelTranslateAll,
-    translatingAll,
-    translateProgress,
-    translatingSegmentId,
+    cancelTranslateAll: offlineArticle.cancel,
+    translatingAll: offlineArticle.progress !== null,
+    translateProgress: offlineArticle.progress,
+    offlineTranslationAvailable: offlineArticle.available,
     isTranslationVisible,
     toggleTranslationVisibility,
     document,

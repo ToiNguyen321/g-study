@@ -1,0 +1,27 @@
+{
+  "status": "artifact-and-spike-approved-production-gated",
+  "repository": "NK590/daily-ibt-unified-encoder",
+  "revision": "194f660261be1fffa9e16adb524c03cafb0e3572",
+  "licenseClaim": "Apache-2.0 in upstream model card; training/data provenance unverified",
+  "model": {
+    "file": "writing_grammar_gec.onnx",
+    "bytes": 14057598,
+    "sha256": "e79a40d6c2ebb9fa61cfd3ad2c0c894c6528d36d0cc49bc2362d0cc45b2cc43f"
+  },
+  "supportFiles": [
+    "vocab.txt",
+    "unified_task_encoder.json",
+    "README.md"
+  ],
+  "supportBytesCap": 300000,
+  "exclude": [
+    "unified_task_encoder.onnx (110534596 bytes; not approved/not needed)"
+  ],
+  "scope": "isolated INT8 token grammar-detection spike with existing ORT; no production activation",
+  "limitations": [
+    "English detector only, not correction or EN-VI translation evaluator",
+    "Model-card threshold 0.92 is not accepted calibration for GStudy",
+    "Label mapping/operator compatibility, provenance, held-out false positives and grammar coverage must be inspected",
+    "No training/distillation/new dependency/runtime"
+  ]
+}

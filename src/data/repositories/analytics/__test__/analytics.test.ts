@@ -187,6 +187,17 @@ test('migration 27 rollback preserves schema 26 and retry succeeds without losin
     if (w.kind === 'left') throw w.error;
     await connection.database.execute('DROP TABLE study_segments');
     await connection.database.execute('DROP TABLE study_preferences');
+    // Reconstruct the historical Assessment schema too; lowering user_version
+    // on a current database otherwise makes migration 31 add existing columns.
+    await connection.database.execute(
+      'DROP INDEX assessments_pronunciation_job',
+    );
+    await connection.database.execute(
+      'ALTER TABLE assessments DROP COLUMN pronunciation_details',
+    );
+    await connection.database.execute(
+      'ALTER TABLE assessments DROP COLUMN pronunciation_job_id',
+    );
     await connection.database.execute('PRAGMA user_version=26');
     await connection.database.execute(
       'CREATE TABLE study_segments(conflict TEXT)',
@@ -207,7 +218,7 @@ test('migration 27 rollback preserves schema 26 and retry succeeds without losin
     await migrateLocalDatabase(connection.database);
     expect(
       (await connection.database.execute('PRAGMA user_version')).rows,
-    ).toEqual([{ user_version: 30 }]);
+    ).toEqual([{ user_version: 31 }]);
     expect(
       (await connection.database.execute('SELECT id FROM local_profiles')).rows,
     ).toEqual([{ id: w.value.profile.id }]);
@@ -247,6 +258,17 @@ test('migration 28 restores History on early schema 27 without rewriting existin
     await connection.database.execute(
       'ALTER TABLE study_segments DROP COLUMN attempt_id',
     );
+    // Reconstruct the historical Assessment schema too; lowering user_version
+    // on a current database otherwise makes migration 31 add existing columns.
+    await connection.database.execute(
+      'DROP INDEX assessments_pronunciation_job',
+    );
+    await connection.database.execute(
+      'ALTER TABLE assessments DROP COLUMN pronunciation_details',
+    );
+    await connection.database.execute(
+      'ALTER TABLE assessments DROP COLUMN pronunciation_job_id',
+    );
     await connection.database.execute('PRAGMA user_version = 27');
 
     await expect(repo.history(null, 'dictation', null, 7)).rejects.toThrow(
@@ -267,7 +289,7 @@ test('migration 28 restores History on early schema 27 without rewriting existin
     ).toEqual([]);
     expect(
       (await connection.database.execute('PRAGMA user_version')).rows,
-    ).toEqual([{ user_version: 30 }]);
+    ).toEqual([{ user_version: 31 }]);
   } finally {
     connection.close();
   }
@@ -304,6 +326,15 @@ test('migration 29 restores checkpoint writes on the early simulator schema', as
     await connection.database.execute('DROP INDEX study_segments_attempt');
     await connection.database.execute(
       'ALTER TABLE study_segments DROP COLUMN attempt_id',
+    );
+    await connection.database.execute(
+      'DROP INDEX assessments_pronunciation_job',
+    );
+    await connection.database.execute(
+      'ALTER TABLE assessments DROP COLUMN pronunciation_details',
+    );
+    await connection.database.execute(
+      'ALTER TABLE assessments DROP COLUMN pronunciation_job_id',
     );
     await connection.database.execute('PRAGMA user_version = 28');
     await expect(

@@ -30,6 +30,8 @@ export async function createNativeModelPackInstaller(
   catalog: readonly PinnedModelPack[],
   runtime: Runtime,
   headroomBytes = reservedBytes,
+  loadFileSystem: () => Promise<typeof import('react-native-fs')> = () =>
+    import('react-native-fs'),
 ) {
   const native = nativeMedia;
   if (
@@ -40,7 +42,7 @@ export async function createNativeModelPackInstaller(
     return null;
   }
   const root = await native.offlineModelRoot();
-  const fs = await import('react-native-fs');
+  const fs = await loadFileSystem();
   const path = (entry: string) => `${root}/${entry}`;
 
   const download: ModelPackStorage['download'] = async input => {
@@ -115,7 +117,7 @@ export async function createNativeModelPackInstaller(
   );
   return {
     install: createModelPackInstaller(catalog, storage, headroomBytes),
-    /** Read local metadata and file sizes without opening an inference runtime. */
+    /** Verify local bytes without opening an inference runtime or repairing via the network. */
     async read(id: string) {
       if (!catalog.some(pack => pack.id === id))
         return { kind: 'unsupported' } as const;
@@ -135,11 +137,19 @@ export async function createNativeModelPackInstaller(
         if (!pack) return { kind: 'unsupported' } as const;
         let bytes = Number(info.size);
         for (const file of pack.files) {
-          const stat = await fs.stat(`${rootPath}/${file.name}`);
-          if (!stat.isFile() || Number(stat.size) !== file.bytes)
+          const filename = `${rootPath}/${file.name}`;
+          const stat = await fs.stat(filename);
+          if (
+            !stat.isFile() ||
+            Number(stat.size) !== file.bytes ||
+            (await fs.hash(filename, 'sha256')) !== file.sha256
+          )
             return { kind: 'corrupt' } as const;
           bytes += file.bytes;
         }
+        // Verification yields to native I/O. Do not return a path removed/replaced meanwhile.
+        if ((await native.readOfflineModelGeneration(id)) !== generation)
+          return { kind: 'missing' } as const;
         return {
           kind: 'ready',
           generation,

@@ -1,3 +1,4 @@
+import { ContextMeaning } from '@/presentation/features/offline-language/context-meaning';
 import { isGeminiAvailable } from '@/app/feature-flags';
 import { FormLayout } from '@/presentation/components/form-layout';
 import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
@@ -15,6 +16,7 @@ import { Text } from '@/presentation/components/text';
 import { DictionarySuggestions } from '@/presentation/components/dictionary-suggestions';
 import { vocabularyErrorKey } from '@/presentation/components/vocabulary-editor/labels';
 import { studyAiErrorKey } from '@/presentation/utils/study-ai-error';
+import { OfflineTranslationPreview } from '@/presentation/features/offline-translation/preview';
 
 import { styles } from '../../styles';
 import { AnnotationActions } from './actions';
@@ -31,7 +33,7 @@ const colorLabelKeys = {
 
 export function AnnotationSheet(props: AnnotationSheetProps) {
   const model = useAnnotationSheet(props);
-  const { original } = props;
+  const { original, location, segment } = props;
   const busy = model.saving || model.savingKeyword || model.confirm !== null;
   const selectionMissing = model.selection === null;
   const selectionHint = model.hasSelectionGap
@@ -77,6 +79,17 @@ export function AnnotationSheet(props: AnnotationSheetProps) {
       }
     >
       <Block gap="md">
+        {model.selection && (
+          <OfflineTranslationPreview
+            key={`${model.selection.start}:${model.selection.end}`}
+            input={{
+              text: model.selection.text,
+              sourceLanguage: model.translationPair.sourceLanguage,
+              targetLanguage: model.translationPair.targetLanguage,
+            }}
+            testID="reader.selection.translation"
+          />
+        )}
         <Block gap="xs">
           <Text variant="label" t18n="reader.annotation.selection" />
           {model.selection ? (
@@ -167,10 +180,34 @@ export function AnnotationSheet(props: AnnotationSheetProps) {
               onLookup={() => {
                 void model.dictionary.lookup();
               }}
+              onLookupContext={
+                model.dictionary.contextualAvailable
+                  ? () => {
+                      void model.dictionary.lookupByContext();
+                    }
+                  : undefined
+              }
+              contextual={model.dictionary.contextual}
               onSelect={model.applyDictionarySense}
               testIDPrefix="reader.annotation.dictionary"
             />
           </Block>
+        )}
+        {model.canLookupDictionary && model.selection && (
+          <ContextMeaning
+            input={{
+              location,
+              request: {
+                term: model.selection.text,
+                context: segment.text,
+                start: model.selection.start,
+                end: model.selection.end,
+              },
+            }}
+            disabled={busy}
+            onSelect={model.applyDictionarySense}
+            testID="reader.annotation.contextMeaning"
+          />
         )}
         {model.canSaveWordNote && (
           <Pressable

@@ -294,7 +294,7 @@ test('migration 11 giữ metadata audio mẫu của schema 10 và rollback khi x
     await database.execute('DROP TABLE recording_drafts');
     await migrateLocalDatabase(database);
     expect((await database.execute('PRAGMA user_version')).rows).toEqual([
-      { user_version: 30 },
+      { user_version: 31 },
     ]);
     expect((await database.execute('SELECT * FROM audio_assets')).rows).toEqual(
       before,

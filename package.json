@@ -74,7 +74,9 @@
     "ios": {
       "modulesProvider": {
         "GStudyGemini": "GStudyGemini",
-        "GStudyMedia": "GStudyMedia"
+        "GStudyMedia": "GStudyMedia",
+        "GStudyTranslation": "GStudyTranslation",
+        "GStudyPronunciation": "GStudyPronunciation"
       }
     }
   },

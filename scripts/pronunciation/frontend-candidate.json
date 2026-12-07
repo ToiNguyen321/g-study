@@ -1,0 +1,44 @@
+{
+  "version": "en-frontend-v1",
+  "sourceRevision": "255fe7a5da6903eae9f94d690fcc77e9d1125cb7",
+  "sourceArchiveSha256": "7ba93d5e35bcde5939a0cb7d2d4774dda024f60ae1b3931baf1f0ec7dc60d8e1",
+  "files": [
+    {
+      "name": "CODE-LICENSE",
+      "bytes": 11358,
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+      "name": "LEXICON-LICENSE.txt",
+      "bytes": 3208,
+      "sha256": "7b354bbe02686386593a4f5bfe72e9968ac6c17d987011f9cb767d7221649638"
+    },
+    {
+      "name": "NOTICE",
+      "bytes": 5638,
+      "sha256": "fed5b24f2cb0cf394f7021e6461ef03a5c16b5672990cb94b40d163f9ccdcec5"
+    },
+    {
+      "name": "UPSTREAM-LICENSING.md",
+      "bytes": 24821,
+      "sha256": "7fe05e3aec250a667a2392733be603074c82868030cbb0696160ffec3c46c093"
+    },
+    {
+      "name": "en.lex.tsv",
+      "bytes": 3443388,
+      "sha256": "204ca59b5ed927da0ebf7335173db84151b605ea833110d6a1309b5b4acab546"
+    },
+    {
+      "name": "en.lts.tsv",
+      "bytes": 290562,
+      "sha256": "7de9d7556e3505757de4ef01005047c1f58b050f3603c9b78732db10f896ef5e"
+    },
+    {
+      "name": "en.rules.json",
+      "bytes": 4831,
+      "sha256": "d2dcd615506e35fa9345357fcd9ae63301575923c06511e99da1dbebc772ef48"
+    }
+  ],
+  "nativeEquivalence": "NOT RUN",
+  "distributionUrl": null
+}

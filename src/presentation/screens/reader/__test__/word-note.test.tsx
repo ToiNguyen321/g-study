@@ -192,13 +192,22 @@ test('offline dictionary suggestions preserve manual notes and apply only to the
   const sense = {
     id: 'qa-hello',
     meaning: 'xin chào',
+    example: 'Hello hello.',
     phonetic: '/həˈləʊ/',
     partOfSpeech: 'interjection',
     source: 'QA dictionary · https://example.test/ATTRIBUTION.md',
   };
   const lookup = jest.fn(async () => ({
     kind: 'match' as const,
-    senses: [sense],
+    senses: [
+      {
+        ...sense,
+        id: 'qa-unrelated',
+        meaning: 'nghĩa khác',
+        example: 'The clock stopped.',
+      },
+      sense,
+    ],
   }));
   const manager = jest.spyOn(localApp, 'offlineDictionary').mockResolvedValue({
     basic: null,
@@ -243,6 +252,18 @@ test('offline dictionary suggestions preserve manual notes and apply only to the
     await click('reader.annotation.dictionary.lookup');
     expect(lookup).toHaveBeenCalledWith('Hello', expect.any(AbortSignal));
     expect(note()).toBe('Ghi chú của tôi');
+    await click('reader.annotation.dictionary.context');
+    expect(
+      findNative(root, 'reader.annotation.dictionary.contextNotice'),
+    ).toHaveLength(1);
+    const meanings = findByRole(root, 'button').filter(button =>
+      [sense.meaning, 'nghĩa khác'].includes(button.props.accessibilityLabel),
+    );
+    expect(meanings.map(button => button.props.accessibilityLabel)).toEqual([
+      sense.meaning,
+      'nghĩa khác',
+    ]);
+    expect(note()).toBe('Ghi chú của tôi');
     // Equal text at another range must hide the old choices and keep its own draft.
     await click('reader.annotation.word.0');
     await click('reader.annotation.word.6');
@@ -283,6 +304,100 @@ test('offline dictionary suggestions preserve manual notes and apply only to the
     );
     expect(saved.rows).toEqual([
       { start_offset: 0, note: 'Ghi chú của tôi\nxin chào' },
+    ]);
+  } finally {
+    manager.mockRestore();
+  }
+});
+
+test('Reader contextual candidates fill the Vocabulary draft only after choice and save the exact occurrence', async () => {
+  const river = {
+    id: 'bank-river',
+    meaning: 'bờ sông',
+    example: 'I sat on the bank.',
+    source: 'QA dictionary',
+  };
+  const lookup = jest.fn(async () => ({
+    kind: 'match' as const,
+    senses: [
+      {
+        id: 'bank-money',
+        meaning: 'ngân hàng',
+        example: 'A financial institution.',
+        source: 'QA dictionary',
+      },
+      river,
+    ],
+  }));
+  const manager = jest.spyOn(localApp, 'offlineDictionary').mockResolvedValue({
+    basic: null,
+    activePack: () => 'basic',
+    descriptors: [],
+    installed: async () => null,
+    isReady: async () => true,
+    lookup: async () => ({ lookup, batchLookup: async () => [] }),
+    install: async () => ({ kind: 'unavailable' as const }),
+    remove: async () => {},
+  });
+  try {
+    const root = await render(<App />);
+    const click = async (id: string) => press(findNative(root, id)[0]);
+    const enter = async (id: string, value: string) => {
+      const input = root
+        .findAllByType(TextInput)
+        .find(node => node.props.testID === id);
+      expect(input).toBeDefined();
+      await act(async () => input!.props.onChangeText(value));
+    };
+    const skip = findNative(root, 'onboarding.skip')[0];
+    if (skip) await press(skip);
+    await press(
+      findByRole(root, 'tab').find(
+        tab => tab.props.accessibilityLabel === translate('library.title'),
+      )!,
+    );
+    await click('library.button.add');
+    await enter('library.editor.input.title', 'Contextual Vocabulary QA');
+    await enter('library.editor.input.source', 'I sat on the bank.');
+    await click('library.editor.save');
+    await click('library.preview.read');
+    await click('reader.select');
+    await click('reader.annotation.word.13');
+    await click('reader.annotation.vocabulary');
+    await click('vocabulary.dictionary.context');
+    const meaning = () =>
+      root
+        .findAllByType(TextInput)
+        .find(node => node.props.testID === 'vocabulary.editor.meaning')!.props
+        .value;
+    expect(meaning()).toBe('');
+    expect(
+      findNative(root, 'vocabulary.dictionary.contextNotice'),
+    ).toHaveLength(1);
+    await press(
+      findByRole(root, 'button').find(
+        button => button.props.accessibilityLabel === river.meaning,
+      )!,
+    );
+    expect(meaning()).toBe(river.meaning);
+    expect(
+      (
+        await mockConnection.database.execute(
+          "SELECT count(*) AS n FROM vocabulary_occurrences o JOIN materials m ON m.id=o.material_id WHERE m.title='Contextual Vocabulary QA'",
+        )
+      ).rows[0].n,
+    ).toBe(0);
+    await click('vocabulary.editor.save');
+    const saved = await mockConnection.database.execute(
+      'SELECT o.start_offset,s.meaning,s.source_attribution FROM vocabulary_occurrences o JOIN vocabulary_senses s ON s.id=o.sense_id JOIN materials m ON m.id=o.material_id WHERE m.title=?',
+      ['Contextual Vocabulary QA'],
+    );
+    expect(saved.rows).toEqual([
+      {
+        start_offset: 13,
+        meaning: river.meaning,
+        source_attribution: river.source,
+      },
     ]);
   } finally {
     manager.mockRestore();

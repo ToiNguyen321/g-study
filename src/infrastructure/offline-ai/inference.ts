@@ -7,6 +7,14 @@ const lease = createExclusiveOfflineJob(() => {
   return state == null || state === 'active';
 });
 
+// This coordinator lives for the application lifetime. Keep the fence subscribed
+// between inference and async file/DB publication, including a background/return
+// cycle after the native lease has already settled. No model is opened here.
+AppState.addEventListener('change', next => {
+  if (next !== 'active') lease.cancel();
+});
+AppState.addEventListener('memoryWarning', lease.cancel);
+
 let resident: { owner: string; release: () => Promise<void> } | undefined;
 
 /** Shares one inference slot across adapters. Cached playback never takes this lease. */
@@ -28,20 +36,10 @@ export const offlineInference = {
     owner?: string,
   ) {
     return lease.run(async activeSignal => {
-      const state = AppState.addEventListener('change', next => {
-        if (next !== 'active') lease.cancel();
-      });
-      const memory = AppState.addEventListener('memoryWarning', lease.cancel);
-      try {
-        const previous = resident;
-        if (previous && previous.owner !== owner) await previous.release();
-        if (activeSignal.aborted)
-          throw new Error('Offline inference canceled.');
-        return await work(activeSignal);
-      } finally {
-        state.remove();
-        memory.remove();
-      }
+      const previous = resident;
+      if (previous && previous.owner !== owner) await previous.release();
+      if (activeSignal.aborted) throw new Error('Offline inference canceled.');
+      return work(activeSignal);
     }, signal);
   },
 };

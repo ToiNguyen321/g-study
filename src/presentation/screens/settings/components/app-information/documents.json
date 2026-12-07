@@ -18,6 +18,11 @@
         "body": "Khi bạn yêu cầu tải tài nguyên, máy chủ cung cấp tài nguyên nhận thông tin cần thiết cho kết nối, chẳng hạn địa chỉ IP và tài nguyên được yêu cầu. Máy chủ phục vụ trang chính sách hoặc điều khoản cũng có thể nhận thông tin kỹ thuật như IP, thời điểm và đường dẫn truy cập để cung cấp và bảo vệ dịch vụ. Nhật ký kết nối, nếu có, phụ thuộc cấu hình và chính sách của đơn vị lưu trữ."
       },
       {
+        "title": "Dịch văn bản ngoại tuyến với ML Kit",
+        "body": "Khi bản cài đặt có chức năng dịch offline, Google Translate qua ML Kit xử lý văn bản và kết quả dịch trên thiết bị. Bạn chủ động tải mô hình; mặc định chỉ dùng Wi-Fi. Theo tài liệu Google, ML Kit có thể kết nối để nhận tài nguyên, cập nhật và gửi số liệu sử dụng, hiệu năng; nội dung và kết quả dịch không được gửi đến máy chủ Google. Chính sách quyền riêng tư Google áp dụng cho số liệu do SDK xử lý. Gỡ mô hình không xóa các bản dịch hoặc bài làm đã lưu trong GStudy.",
+        "requiresOfflineTranslation": true
+      },
+      {
         "title": "Khi bạn liên hệ hỗ trợ",
         "body": "GStudy nhận địa chỉ email, nội dung và tệp bạn chủ động gửi để xác minh yêu cầu, hỗ trợ hoặc giải quyết khiếu nại. Hộp thư Gmail chuyển và lưu thư cho mục đích này. Chỉ gửi thông tin cần thiết. Tránh gửi khóa API, hồ sơ sức khỏe, giấy tờ định danh hoặc thông tin riêng tư của trẻ. Nếu cần xác minh, GStudy có thể yêu cầu thông tin vừa đủ để xác nhận người yêu cầu hoặc quyền đại diện."
       },
@@ -74,6 +79,11 @@
         "body": "When you request a download, the resource server receives information needed for the connection, such as your IP address and the requested resource. The host serving the policy or terms pages may also receive technical information such as your IP address, request time and URL path to deliver and protect the service. Any connection log retention depends on the host’s configuration and policies."
       },
       {
+        "title": "Offline text translation with ML Kit",
+        "body": "When offline translation is available in your installation, Google Translate through ML Kit processes input text and translation results on the device. You explicitly download the model, using Wi-Fi by default. Google documentation states that ML Kit may connect for resources and updates and send usage/performance metrics, but does not send input text or translation results to Google servers. Google privacy policy applies to SDK metrics. Removing a model does not delete saved GStudy translations or attempts.",
+        "requiresOfflineTranslation": true
+      },
+      {
         "title": "When you contact support",
         "body": "GStudy receives the email address, message and files you choose to send to verify and handle requests, provide support or resolve complaints. The Gmail mailbox transmits and stores these messages. Share only the information needed. Avoid sending API keys, health records, identity documents or private information about a child. GStudy may ask for proportionate information to verify the requester or their authority to act."
       },
@@ -128,6 +138,11 @@
         "body": "Người học chưa thành niên sử dụng ứng dụng với sự hướng dẫn của cha mẹ hoặc người đại diện theo pháp luật phù hợp với độ tuổi. Người đại diện đồng ý hoặc thực hiện giao dịch thay mặt người học khi pháp luật yêu cầu. Người đại diện có thể xem Chính sách quyền riêng tư và liên hệ GStudy để hỗ trợ bảo vệ dữ liệu của trẻ."
       },
       {
+        "title": "Bản dịch máy Google Translate",
+        "body": "Bản dịch máy chỉ để tham khảo, có thể sai và không phải nội dung biên tập hay điểm đánh giá của GStudy. Google không bảo đảm độ chính xác, độ tin cậy, tính phù hợp hoặc việc không xâm phạm quyền đối với bản dịch. Bạn nên tự kiểm tra kết quả trước khi sử dụng.",
+        "requiresOfflineTranslation": true
+      },
+      {
         "title": "Quyền sử dụng và học liệu",
         "body": "Bạn được sử dụng ứng dụng và học liệu đi kèm cho mục đích học tập cá nhân trong phạm vi quyền được cấp. Mã, âm thanh, từ điển và học liệu có thể thuộc GStudy hoặc các bên có quyền. Giấy phép riêng và thông báo ghi công của từng tài nguyên vẫn áp dụng. Việc sao chép, phân phối hoặc sử dụng thương mại cần có quyền phù hợp. Các quyền sử dụng theo luật và theo giấy phép riêng vẫn được bảo lưu."
       },
@@ -165,6 +180,11 @@
       {
         "title": "Underage learners",
         "body": "Underage learners should use the app with age-appropriate guidance from a parent or legal representative. A legal representative consents or acts on the learner’s behalf where the law requires it. Representatives can read the Privacy Policy and contact GStudy for help protecting a child’s data."
+      },
+      {
+        "title": "Google Translate machine translations",
+        "body": "Machine translations are references, can be inaccurate, and are not editorial content or GStudy grades. Google provides no warranty of translation accuracy, reliability, fitness for purpose or non-infringement. Review results before using them.",
+        "requiresOfflineTranslation": true
       },
       {
         "title": "Permitted use and study materials",

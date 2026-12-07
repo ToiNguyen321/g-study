@@ -61,11 +61,13 @@ export function SkillStatistics({
                     } · ${translate(
                       skill.metric === 'textMatch'
                         ? 'listening.textMatch'
+                        : skill.metric === 'offlinePronunciation'
+                        ? 'pronunciation.estimatedOffline'
                         : 'analytics.aiEstimate',
                     )}`}
               </Text>
             )}
-            {skill.series.length > 1 &&
+            {(skill.series.length > 1 || skill.activity === 'speaking') &&
               skill.series.map(series => (
                 <Text
                   key={series.method}

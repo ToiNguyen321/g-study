@@ -1,3 +1,4 @@
+import { ContextMeaning } from '@/presentation/features/offline-language/context-meaning';
 import { isGeminiAvailable } from '@/app/feature-flags';
 import { FormLayout } from '@/presentation/components/form-layout';
 import { useState } from 'react';
@@ -26,7 +27,12 @@ export function VocabularyEditor(props: VocabularyEditorProps) {
   const compact = isSuggestedVocabulary(mode);
   const [showMore, setShowMore] = useState(false);
   const { languageProfile } = useLocalWorkspace();
-  const dictionary = useDictionaryLookup(model.term, languageProfile.id);
+  const dictionary = useDictionaryLookup(
+    model.term,
+    languageProfile.id,
+    '',
+    mode.kind === 'create' ? mode.context ?? '' : '',
+  );
   const locked = model.saving || model.confirmDiscard || model.ai.loading;
   const detailsExpanded = showMore || (!compact && model.appliedSuggestion);
   const archived = model.match?.archived === true;
@@ -127,6 +133,26 @@ export function VocabularyEditor(props: VocabularyEditorProps) {
       }
     >
       <Block gap="md">
+        {canEnterSense &&
+          mode.kind === 'create' &&
+          mode.source &&
+          mode.context &&
+          mode.source.text === model.term && (
+            <ContextMeaning
+              input={{
+                location: mode.source,
+                request: {
+                  term: model.term,
+                  context: mode.context,
+                  start: mode.source.start,
+                  end: mode.source.end,
+                },
+              }}
+              disabled={locked}
+              onSelect={model.applyDictionarySense}
+              testID="vocabulary.contextMeaning"
+            />
+          )}
         {compact && (
           <>
             <SuggestedWordSummary word={model.word} />
@@ -324,6 +350,14 @@ export function VocabularyEditor(props: VocabularyEditorProps) {
               onLookup={() => {
                 void dictionary.lookup();
               }}
+              onLookupContext={
+                dictionary.contextualAvailable
+                  ? () => {
+                      void dictionary.lookupByContext();
+                    }
+                  : undefined
+              }
+              contextual={dictionary.contextual}
               onSelect={sense => {
                 model.applyDictionarySense(sense);
                 dictionary.clear();

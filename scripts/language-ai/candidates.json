@@ -1,0 +1,39 @@
+{
+  "status": "superseded-historical-llm-spike-not-for-integration",
+  "runtime": {
+    "package": "llama.rn",
+    "version": "0.12.9",
+    "commit": "2a20c13e6665cc7278f68c6b2b5819899d0e84fd",
+    "integrity": "sha512-uRsTVARp1KnDkDg00FvOGIrN6SZfMqYVJfCOdxN9FSyGufLC+Aad6oFWZVEO8vmtNqu+JBlsCGevP4sJGifAvg==",
+    "license": "MIT",
+    "metadataUrl": "https://registry.npmjs.org/llama.rn/0.12.9"
+  },
+  "models": [
+    {
+      "repository": "unsloth/Qwen3-0.6B-GGUF",
+      "revision": "50968a4468ef4233ed78cd7c3de230dd1d61a56b",
+      "file": "Qwen3-0.6B-Q4_K_M.gguf",
+      "bytes": 396705472,
+      "sha256": "ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a",
+      "license": "Apache-2.0",
+      "metadataUrl": "https://huggingface.co/api/models/unsloth/Qwen3-0.6B-GGUF?blobs=true"
+    },
+    {
+      "repository": "ggml-org/Qwen3-1.7B-GGUF",
+      "revision": "daeb8e2d528a760970442092f6bf1e55c3b659eb",
+      "file": "Qwen3-1.7B-Q4_K_M.gguf",
+      "bytes": 1282439264,
+      "sha256": "d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5",
+      "license": "Apache-2.0",
+      "metadataUrl": "https://huggingface.co/api/models/ggml-org/Qwen3-1.7B-GGUF?blobs=true"
+    }
+  ],
+  "notes": [
+    "Historical metadata only. Owner replaced the LLM direction with specialized lightweight models. Spike stopped; no main app integration or further artifact download under this manifest.",
+    "0.12.9 is a stable candidate; npm latest is a release candidate. Native compatibility remains unverified.",
+    "Upstream podspec supports iOS 13 and requires New Architecture; project supports iOS 15.5/RN 0.88.1. Matching minimums do not prove ABI or device compatibility.",
+    "Model template, tokenizer, license notices, actual byte hashes and non-thinking JSON behavior must be inspected during the approved spike.",
+    "Quality, bilingual held-out review and physical device performance remain release gates. No model is recommended or enabled yet."
+  ],
+  "supersededBy": "app-docs/features/T28_OFFLINE_LANGUAGE_AI.md v0.2.0"
+}

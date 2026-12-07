@@ -1,6 +1,8 @@
 import { useNavigation } from '@react-navigation/native';
 
 import { isGeminiAvailable } from '@/app/feature-flags';
+import { useState } from 'react';
+import { PronunciationAssessmentPanel } from '@/presentation/features/pronunciation/assessment';
 import { Block } from '@/presentation/components/block';
 import { Button } from '@/presentation/components/button';
 import { Card } from '@/presentation/components/card';
@@ -18,10 +20,11 @@ import { useSpeakingResult } from './hook';
 
 export function SpeakingResultContent({ attemptId }: { attemptId: string }) {
   const model = useSpeakingResult(attemptId);
+  const [acousticBusy, setAcousticBusy] = useState(false);
   const mistakes = useAttemptMistakes(attemptId);
   const navigation = useNavigation();
   const snapshot = model.result?.kind === 'right' ? model.result.value : null;
-  const locked = model.busy || model.sampleBusy;
+  const locked = model.busy || model.sampleBusy || acousticBusy;
   const hasErrors =
     snapshot?.assessments.some(item => item.output.errors.length > 0) ?? false;
   return (
@@ -76,7 +79,7 @@ export function SpeakingResultContent({ attemptId }: { attemptId: string }) {
                 />
               </Block>
             </Card>
-            {!model.playing && !model.busy && (
+            {!model.playing && !model.busy && !acousticBusy && (
               <SampleAudioPlayer
                 source={{
                   ...snapshot.attempt,
@@ -151,53 +154,77 @@ export function SpeakingResultContent({ attemptId }: { attemptId: string }) {
                 accessibilityRole="alert"
               />
             )}
-            {snapshot.assessments.map(assessment => (
-              <Card key={assessment.id} testID="speaking.assessment">
-                <Block gap="sm">
-                  <Text variant="caption" tone="secondary">
-                    {new Date(assessment.createdAt).toLocaleString('vi-VN')}
-                  </Text>
-                  {assessment.output.score !== null && (
-                    <Block gap="xs">
-                      <Text t18n="translation.estimatedScore" variant="label" />
-                      <Text testID="speaking.score">{`${assessment.output.score}/100`}</Text>
-                    </Block>
-                  )}
-                  <Text>{assessment.output.summary}</Text>
-                  {assessment.output.transcript && (
-                    <Block gap="xs">
-                      <Text t18n="speaking.transcript" variant="label" />
-                      <Text>{assessment.output.transcript}</Text>
-                    </Block>
-                  )}
-                  {assessment.output.errors.map((issue, index) => (
-                    <FeedbackCard
-                      key={index}
-                      errorTypeKey={`translation.issue.${issue.type}`}
-                      original={issue.original}
-                      correctionLabelKey="translation.issue.correction"
-                      correction={issue.correction}
-                      explanation={issue.explanation}
-                      saved={mistakes.isSaved(assessment.id, index)}
-                      saving={mistakes.isSaving(assessment.id, index)}
-                      disabled={mistakes.saving || locked}
-                      onSave={() => mistakes.save(assessment.id, index)}
-                      saveTestID={`speaking.issue.save.${index}`}
-                    />
-                  ))}
-                  {assessment.output.suggestions.length > 0 && (
-                    <Block gap="xs">
-                      <Text t18n="translation.suggestions" variant="label" />
-                      {assessment.output.suggestions.map(
-                        (suggestion, index) => (
-                          <Text key={index}>{suggestion}</Text>
-                        ),
-                      )}
-                    </Block>
-                  )}
-                </Block>
-              </Card>
-            ))}
+            {!isGeminiAvailable() && model.error && (
+              <Text
+                t18n={speakingErrorKey(model.error)}
+                tone="error"
+                accessibilityRole="alert"
+              />
+            )}
+            <PronunciationAssessmentPanel
+              key={attemptId}
+              attemptId={attemptId}
+              disabled={model.busy || model.sampleBusy}
+              onActivityChange={setAcousticBusy}
+              referenceText={snapshot.attempt.referenceText}
+              playing={model.playing}
+              onPlayRecording={model.play}
+              onStopPreview={model.stopPreview}
+            />
+            {snapshot.assessments
+              .filter(
+                assessment => assessment.metadata.provider !== 'pronunciada',
+              )
+              .map(assessment => (
+                <Card key={assessment.id} testID="speaking.assessment">
+                  <Block gap="sm">
+                    <Text variant="caption" tone="secondary">
+                      {new Date(assessment.createdAt).toLocaleString('vi-VN')}
+                    </Text>
+                    {assessment.output.score !== null && (
+                      <Block gap="xs">
+                        <Text
+                          t18n="translation.estimatedScore"
+                          variant="label"
+                        />
+                        <Text testID="speaking.score">{`${assessment.output.score}/100`}</Text>
+                      </Block>
+                    )}
+                    <Text>{assessment.output.summary}</Text>
+                    {assessment.output.transcript && (
+                      <Block gap="xs">
+                        <Text t18n="speaking.transcript" variant="label" />
+                        <Text>{assessment.output.transcript}</Text>
+                      </Block>
+                    )}
+                    {assessment.output.errors.map((issue, index) => (
+                      <FeedbackCard
+                        key={index}
+                        errorTypeKey={`translation.issue.${issue.type}`}
+                        original={issue.original}
+                        correctionLabelKey="translation.issue.correction"
+                        correction={issue.correction}
+                        explanation={issue.explanation}
+                        saved={mistakes.isSaved(assessment.id, index)}
+                        saving={mistakes.isSaving(assessment.id, index)}
+                        disabled={mistakes.saving || locked}
+                        onSave={() => mistakes.save(assessment.id, index)}
+                        saveTestID={`speaking.issue.save.${index}`}
+                      />
+                    ))}
+                    {assessment.output.suggestions.length > 0 && (
+                      <Block gap="xs">
+                        <Text t18n="translation.suggestions" variant="label" />
+                        {assessment.output.suggestions.map(
+                          (suggestion, index) => (
+                            <Text key={index}>{suggestion}</Text>
+                          ),
+                        )}
+                      </Block>
+                    )}
+                  </Block>
+                </Card>
+              ))}
             {hasErrors && (
               <Button
                 t18n="mistakes.open"

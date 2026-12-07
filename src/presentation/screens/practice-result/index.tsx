@@ -1,3 +1,4 @@
+import { OfflineTranslationPreview } from '@/presentation/features/offline-translation/preview';
 import { useNavigation } from '@react-navigation/native';
 import type { StaticScreenProps } from '@react-navigation/native';
 import { View } from 'react-native';
@@ -15,6 +16,7 @@ import { Loading } from '@/presentation/components/loading';
 import { ScreenWrapper } from '@/presentation/components/screen-wrapper';
 import { Text } from '@/presentation/components/text';
 import { translationErrorKey } from '@/presentation/components/translation-editor/labels';
+import { TranslationSelfCheck } from '@/presentation/features/offline-language/translation-self-check';
 import { useAttemptMistakes } from '@/presentation/hooks/use-attempt-mistakes';
 
 import { dictationErrorKeys } from '@/presentation/utils/dictation-error';
@@ -198,6 +200,19 @@ function PracticeResultContent({ attemptId }: { attemptId: string }) {
                 />
               </Block>
             </Card>
+            <OfflineTranslationPreview
+              key={model.result.value.attempt.id}
+              input={{
+                text: model.result.value.attempt.referenceText,
+                sourceLanguage: model.result.value.attempt.sourceLanguage,
+                targetLanguage: model.result.value.attempt.targetLanguage,
+              }}
+              testID="translation.result.reference"
+            />
+            <TranslationSelfCheck
+              key={model.result.value.attempt.id}
+              attempt={model.result.value.attempt}
+            />
             {(isGeminiAvailable() ||
               model.result.value.assessments.length > 0) && (
               <Text t18n="translation.assessmentTitle" variant="sectionTitle" />

@@ -27,6 +27,8 @@ import { MistakesScreen } from '@/presentation/screens/mistakes';
 import { OfflineLessonAudioScreen } from '@/presentation/screens/offline-lesson-audio';
 import { OfflineVoiceScreen } from '@/presentation/screens/offline-voice';
 import { OfflineDictionaryScreen } from '@/presentation/screens/offline-dictionary';
+import { OfflineTranslationScreen } from '@/presentation/screens/offline-translation';
+import { OfflinePronunciationScreen } from '@/presentation/screens/offline-pronunciation';
 import { PracticeScreen } from '@/presentation/screens/practice';
 import { PracticeResultScreen } from '@/presentation/screens/practice-result';
 import { ProgressScreen } from '@/presentation/screens/progress';
@@ -146,6 +148,8 @@ const AppStack = createNativeStackNavigator({
     GeminiSettings: { screen: GeminiSettingsScreen, if: isGeminiAvailable },
     OfflineVoice: OfflineVoiceScreen,
     OfflineDictionary: OfflineDictionaryScreen,
+    OfflineTranslation: OfflineTranslationScreen,
+    OfflinePronunciation: OfflinePronunciationScreen,
     OfflineLessonAudio: OfflineLessonAudioScreen,
     BackupRestore: BackupRestoreScreen,
     Reader: ReaderScreen,

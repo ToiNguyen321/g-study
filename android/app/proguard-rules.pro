@@ -10,3 +10,5 @@
 # Add any project specific keep options here:
 # JNI looks up sherpa API classes by their stable names.
 -keep class com.k2fsa.sherpa.onnx.** { *; }
+# JNI names are intentionally stable across Release shrinking.
+-keep class com.gstudy.PronunciationNativeCore { *; }

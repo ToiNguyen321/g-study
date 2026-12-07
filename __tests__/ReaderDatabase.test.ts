@@ -95,8 +95,20 @@ test('lưu ghi chú từ giữ nghĩa đã liên kết và rollback khi từ đa
     );
     const saved = value(await vocabulary.get(id));
     expect(saved.personalNote).toBe('First note');
-    expect(saved.senses).toEqual(existing.senses);
-    expect(saved.occurrences).toEqual(existing.occurrences);
+    // The current Reader contract saves the note as an occurrence-specific
+    // meaning while retaining the pre-existing meaning used elsewhere.
+    expect(saved.senses).toEqual(expect.arrayContaining(existing.senses));
+    const noteSense = saved.senses.find(
+      sense => sense.meaning === 'First note',
+    );
+    expect(noteSense).toBeDefined();
+    expect(saved.occurrences).toHaveLength(existing.occurrences.length);
+    expect(saved.occurrences[0]).toMatchObject({
+      id: existing.occurrences[0].id,
+      senseId: noteSense?.id,
+      materialId: source.materialId,
+      segmentId: source.segmentId,
+    });
 
     value(await vocabulary.setArchived(saved, true));
     expect(
@@ -440,7 +452,7 @@ test('migration 4 rollback khi không tạo được bảng và giữ cấu hìn
       autoSaveHighlightedVocabulary: true,
     });
     expect((await database.execute('PRAGMA user_version')).rows).toEqual([
-      { user_version: 30 },
+      { user_version: 31 },
     ]);
     expect(
       (await database.execute('PRAGMA table_info(app_settings)')).rows,

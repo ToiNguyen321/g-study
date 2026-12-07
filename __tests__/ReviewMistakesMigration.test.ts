@@ -1,3 +1,4 @@
+import { seedLegacyVocabulary } from '../test-utils/seed-legacy-vocabulary';
 import type { ResultState } from '@/core/result-state';
 import { migrateLocalDatabase } from '@/data/datasources/local/sqlite/migrate';
 import { localProfileMigration } from '@/data/datasources/local/sqlite/migrations/001-local-profile';
@@ -68,23 +69,12 @@ test('migration 12 → 13 giữ từ vựng và thẻ ôn hiện có; rollback t
       createSqliteVocabularyRepository(database, scope, 'vi', now),
       englishLanguageProcessor,
     );
-    const wordId = value(
-      await vocabulary.save({
-        word: {
-          surfaceForm: 'habit',
-          type: 'word',
-          personalNote: '',
-        },
-        sense: {
-          kind: 'new',
-          draft: {
-            meaning: 'thói quen',
-            definition: '',
-            example: '',
-            exampleTranslation: '',
-          },
-        },
-      }),
+    const wordId = await seedLegacyVocabulary(
+      database,
+      scope,
+      now,
+      'habit',
+      'thói quen',
     );
 
     await database.execute('CREATE TABLE review_logs (fixture TEXT)');
@@ -103,7 +93,7 @@ test('migration 12 → 13 giữ từ vựng và thẻ ôn hiện có; rollback t
     await database.execute('DROP TABLE review_logs');
     await migrateLocalDatabase(database);
     expect((await database.execute('PRAGMA user_version')).rows).toEqual([
-      { user_version: 30 },
+      { user_version: 31 },
     ]);
     expect(value(await vocabulary.get(wordId)).senses).toHaveLength(1);
     expect(

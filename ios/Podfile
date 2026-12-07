@@ -21,6 +21,10 @@ target 'GStudy' do
   pod 'onnxruntime-c', :podspec => 'podspecs/onnxruntime-c.podspec'
   # Run node scripts/prepare-audio-alignment.mjs before pod install on a clean checkout.
   pod 'GStudyAlignment', :path => '../vendor/audio-alignment'
+  # T25 SDK-managed on-device EN/VI models; no model weights bundled in the app.
+  pod 'GoogleMLKit/Translate', '9.0.0'
+  # Reproducible source transforms in scripts/pronunciation; reuses the ORT pod above.
+  pod 'GStudyPronunciationCore', :path => '../vendor/pronunciation'
 
   use_react_native!(
     :path => config[:reactNativePath],

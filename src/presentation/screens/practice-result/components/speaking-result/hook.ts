@@ -1,5 +1,5 @@
 import { useIsFocused, useNavigation } from '@react-navigation/native';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { useLocalWorkspace } from '@/app/local-workspace-provider';
 import { composeRecording } from '@/di/recording';
@@ -45,6 +45,20 @@ export function useSpeakingResult(attemptId: string) {
     controller: AbortController;
     pending: boolean;
   } | null>(null);
+  const stopPreview = useCallback(() => {
+    const active = session.current;
+    if (!active || active.pending) return;
+    void player
+      .stop(active.id)
+      .then(() => {
+        if (session.current === active && !active.controller.signal.aborted)
+          setPlaying(false);
+      })
+      .catch(() => {
+        if (session.current === active && !active.controller.signal.aborted)
+          setError({ code: 'missing' });
+      });
+  }, [player]);
   useEffect(() => {
     const listener = AppState.addEventListener('change', state => {
       if (state !== 'active') session.current?.controller.abort();
@@ -216,6 +230,7 @@ export function useSpeakingResult(attemptId: string) {
     cancelGrade: () => setConfirm(false),
     grade,
     play,
+    stopPreview,
     canRepeat: position >= 0,
     repeat: () => {
       if (attempt) open(attempt.segmentId);

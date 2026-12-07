@@ -34,6 +34,7 @@ import { learningAnalyticsMigration } from './migrations/027-learning-analytics'
 import { studySegmentContentVersionMigration } from './migrations/028-study-segment-content-version';
 import { studySegmentCheckpointMetadataMigration } from './migrations/029-study-segment-checkpoint-metadata';
 import { studySegmentAttemptMigration } from './migrations/030-study-segment-attempt';
+import { pronunciationDetailsMigration } from './migrations/031-pronunciation-details';
 
 const migrations = [
   localProfileMigration,
@@ -66,6 +67,7 @@ const migrations = [
   studySegmentContentVersionMigration,
   studySegmentCheckpointMetadataMigration,
   studySegmentAttemptMigration,
+  pronunciationDetailsMigration,
 ];
 
 /** Enables connection constraints and upgrades to the current schema without dropping data. */

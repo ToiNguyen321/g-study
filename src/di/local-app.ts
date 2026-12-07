@@ -14,6 +14,9 @@ import type { ImportApproval } from '@/domain/use-cases/vocabulary/import-confli
 import { createSqliteBackupRepository } from '@/data/repositories/backup/sqlite-backup-repository';
 import { createSqliteDashboardRepository } from '@/data/repositories/dashboard/sqlite-dashboard-repository';
 import { createSqliteSpeaking } from '@/data/repositories/speaking/sqlite-speaking';
+import { createSqlitePronunciation } from '@/data/repositories/speaking/sqlite-pronunciation';
+import { createPronunciationAssessment } from '@/domain/use-cases/pronunciation/assessment';
+import type { PronunciationRuntime } from '@/domain/services/pronunciation';
 import { createSqliteMistakeRepository } from '@/data/repositories/mistake/sqlite-mistake-repository';
 import { createSqliteReviewRepository } from '@/data/repositories/review/sqlite-review-repository';
 import { createSqliteStudyRepository } from '@/data/repositories/review/sqlite-study-repository';
@@ -526,6 +529,16 @@ export function createLocalApp(
         createSqliteTranslationRepository(database, scope, now),
         pair,
         loadAi,
+      );
+    },
+    pronunciation(scope: MaterialScope, runtime: PronunciationRuntime) {
+      if (database === undefined)
+        throw new Error('The local database has not been initialized.');
+      return createPronunciationAssessment(
+        scope,
+        createSqlitePronunciation(database, scope, now),
+        runtime,
+        offlineInference.publicationGuard,
       );
     },
     speaking(

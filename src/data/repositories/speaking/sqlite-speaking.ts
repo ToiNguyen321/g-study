@@ -1,17 +1,14 @@
 import type {
   SqliteDatabase,
   SqliteExecutor,
-  SqliteRow,
 } from '@/data/datasources/local/sqlite/database';
-import { readerInteger, readerText } from '@/data/mappers/reader/reader-mapper';
+import { readerText } from '@/data/mappers/reader/reader-mapper';
 import { mapTranslationAssessment } from '@/data/mappers/translation/translation-mapper';
+import { mapSpeakingAttempt as mapAttempt } from '@/data/mappers/speaking/speaking-mapper';
+import { speakingSnapshotQuery } from './snapshot-query';
 import type { MaterialScope } from '@/domain/entities/material/material';
-import {
-  speakingFailure,
-  speakingModes,
-} from '@/domain/entities/speaking/speaking';
+import { speakingFailure } from '@/domain/entities/speaking/speaking';
 import type {
-  SpeakingAttempt,
   SpeakingRepository,
   SpeakingResult,
 } from '@/domain/entities/speaking/speaking';
@@ -20,41 +17,13 @@ function success<T>(value: T) {
   return { kind: 'right', value } as const;
 }
 
-function mapAttempt(row: SqliteRow): SpeakingAttempt {
-  const mode = speakingModes.find(value => value === row.speaking_mode);
-  if (!mode || row.relative_path !== `recordings/${row.recording_asset_id}.m4a`)
-    throw new Error('Invalid speaking snapshot.');
-  return {
-    id: readerText(row, 'id'),
-    materialId: readerText(row, 'material_id'),
-    segmentId: readerText(row, 'segment_id'),
-    contentVersion: readerInteger(row, 'content_version'),
-    referenceText: readerText(row, 'reference_text'),
-    locale: readerText(row, 'source_language'),
-    mode,
-    createdAt: readerText(row, 'created_at'),
-    asset: {
-      fileId: readerText(row, 'recording_asset_id'),
-      checksum: readerText(row, 'checksum'),
-      byteLength: readerInteger(row, 'byte_length'),
-      durationMs: readerInteger(row, 'duration_ms'),
-    },
-  };
-}
-
 /** Atomically consumes the draft pointer and retains its file metadata for immutable history. */
 export function createSqliteSpeaking(
   database: SqliteDatabase,
   { ownerId, languageProfileId }: MaterialScope,
   now: () => Date,
 ): SpeakingRepository {
-  const select = `SELECT p.id, p.material_id, p.segment_id, p.content_version, p.reference_text,
-    p.source_language, p.speaking_mode, p.recording_asset_id, p.created_at,
-    a.relative_path, a.checksum, a.byte_length, a.duration_ms
-    FROM practice_attempts p JOIN practice_sessions s ON s.owner_id = p.owner_id AND s.id = p.session_id
-    JOIN audio_assets a ON a.owner_id = p.owner_id AND a.id = p.recording_asset_id
-    WHERE p.owner_id = ? AND s.language_profile_id = ? AND p.type = 'speaking'
-      AND p.status = 'submitted' AND p.deleted_at IS NULL AND a.kind = 'recording'`;
+  const select = speakingSnapshotQuery;
   async function transact<T>(
     work: (tx: SqliteExecutor) => Promise<SpeakingResult<T>>,
   ): Promise<SpeakingResult<T>> {

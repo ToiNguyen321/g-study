@@ -92,6 +92,7 @@ export function useAnnotationSheet({
     canLookupDictionary ? selection?.text ?? '' : '',
     languageProfile.id,
     `${location.materialId}:${location.contentVersion}:${segment.id}:${selectionKey}`,
+    segment.text,
   );
   const matchingAnnotations = selection
     ? sentenceAnnotations.filter(
@@ -336,6 +337,10 @@ export function useAnnotationSheet({
   }
 
   return {
+    translationPair: {
+      sourceLanguage: languageProfile.targetLanguage,
+      targetLanguage: languageProfile.explanationLanguage,
+    },
     words,
     annotation,
     note,

@@ -4,7 +4,7 @@
 ```json
 {
   "featureId": "T27",
-  "specVersion": "0.1.0",
+  "specVersion": "0.1.1",
   "ownerTasks": [
     "T27"
   ],
@@ -60,6 +60,13 @@ Unscored, missing model, assessing, cancel pending, canceled, insufficient audio
 ## 4. Dữ liệu và tích hợp
 T26 owns pronunciationDetails schema; T27 consumes typed validated data only. Guidance asset nhỏ JSON/TS stable IPA key + locale + version + source/license + steps/examples; bundle target ≤250 KiB, validate no invalid glyphs/links/scripts, no dynamic execution. Don't copy entire guidance into each Assessment unless necessary for historical snapshot; saved Mistake keeps relevant explanation snapshot, preserve source ID/version. Existing F07 error type pronunciation/fluency, extend only if schema requires typed phoneme context; no new scheduler table. Assessment errors stable index, map exact offsets/source attempt/owner. T20 queries bounded aggregate by mode/method/version, no audio/large JSON scans for Home. Backup includes durable assessment details and mistakes, excludes guidance asset/model/cache. Migration additive only if necessary, preserve old backup and historical Gemini labels/scale.
 
+### Mapping hiện thực v0.1.1
+- T26 details v1 được đọc theo reference snapshot của attempt; lựa chọn từ dùng `(assessmentId, wordIndex)` và offset UTF-16, chỉ một panel được chọn. Điểm từ/âm mang semantics xác suất chấp nhận của engine, khác expert overall/accuracy; không suy ra observed phone hoặc loại lỗi từ ngưỡng.
+- F07 dùng chỉ số âm vị flatten trong thứ tự words/phones của cùng Assessment làm `error_index` ổn định tương đương. Chỉ save khi kind omission hoặc substitution có observed và score có dữ liệu; matched/unknown không tạo Mistake. Các trường hiện có giữ snapshot từ, IPA kỳ vọng/ghi nhận, span, engine/artifact/scoringVersion/locale trong explanation. Không sửa Assessment, không migration mới hoặc tạo thẻ SRS.
+- Hướng dẫn là asset original draft của dự án, versioned và review flag; UI chỉ dùng entry approved, draft/missing hiện chưa có hướng dẫn. Quyết định bật asset sau review và quyết định ngưỡng hiển thị ghi riêng ở status; không lấy code draft làm bằng chứng chuyên môn.
+- Audio player bản ghi hiện chỉ có load/control/stop, chưa có native clip bounds cho AAC/M4A. T27 dùng nút nghe cả bản ghi với nhãn fallback rõ, không dùng timer JS để giả clip; audio mẫu câu reuse player có sẵn. Chuyển từ/Back dừng preview. Luyện lại dùng route Recording hiện có khi material/segment/version còn hợp lệ; nguồn cũ giữ history và không mở sai phiên bản.
+- T20 giữ query latest theo provider/model/scoring config/schema/locale cho Nói, distinct attempt denominator để retry/đa phương pháp không tăng số bài. Điểm của nhiều method không gộp mean. Aggregates không đọc audio/details JSON ở Home; nhóm lỗi acoustic chưa suy ra khi T26 không có phân loại trực tiếp.
+
 ## 5. Thiết kế kỹ thuật
 ### Component và state
 Reuse PracticeResult VM + route, isolate pronunciation-result component, word-evidence panel, phoneme-guidance view, audio preview controller only where existing contract not sufficient; avoid monolithic component or shared generic score component if semantics differ. Pure projection from T26 validated evidence, test threshold/unknown. Selected word local state, no global rerender per playback tick; use existing media controls/native timestamps. T20 aggregate via existing repo, F07 save via existing use case; no direct SQL/UI side effects in components. Test flow in each screen `__test__/`, shared pure logic tests at owner.
@@ -83,4 +90,4 @@ No native inference on mount/history. Lazy load selected attempt details, bounde
 - AC-06 — UI/native/performance. Kiểm thử: device Release complete flow, screen reader/font lớn/dark, 320/390/430dp, result p95, T20 fixture, audio lifecycle, 100 history items, no leak; report actual/not run. Engine quality gate T26 must pass before release.
 
 ## 8. Quyết định và giới hạn
-Đề xuất P0 phản hồi phát âm có metric thật theo từ/âm vị, không nói tự do. Ngưỡng chất lượng và asset hướng dẫn cần chủ dự án duyệt; T26 phải No-Go nếu thiếu evidence cốt lõi, không tạo điểm bằng styling hay transcript. Delta F06/PRACTICE/T20 chỉ kích hoạt khi duyệt. Không thêm tab/chatbot/scheduler/paywall. Rollback tắt CTA/engine mới, giữ attempt, kết quả và lỗi đã lưu đọc được. Chưa xem source; tên component cần map theo repo.
+Đề xuất P0 phản hồi phát âm có metric thật theo từ/âm vị, không nói tự do. Ngưỡng chất lượng và asset hướng dẫn cần chủ dự án duyệt; T26 phải No-Go nếu thiếu evidence cốt lõi, không tạo điểm bằng styling hay transcript. Delta F06/PRACTICE/T20 chỉ kích hoạt khi duyệt. Không thêm tab/chatbot/scheduler/paywall. Rollback tắt CTA/engine mới, giữ attempt, kết quả và lỗi đã lưu đọc được. Đã đối chiếu source ở lượt triển khai 07/12/2026; bằng chứng hiện thực, phê duyệt và gate nằm tại status tổng.

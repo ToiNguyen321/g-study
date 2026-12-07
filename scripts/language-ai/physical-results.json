@@ -1,0 +1,250 @@
+{
+  "status": "physical-development-diagnostics-not-production-acceptance",
+  "device": "iPhone 15 Pro Max",
+  "os": "iOS 26.0",
+  "runtime": "ONNX Runtime C 1.30.0",
+  "execution": "CPU 2 intra-op / 1 inter-op; isolated Release UIKit host",
+  "reports": [
+    {
+      "kind": "minilm",
+      "modelBytes": 23026053,
+      "sha256": "4278337fd0ff3c68bfb6291042cad8ab363e1d9fbc43dcb499fe91c871902474",
+      "inputSha256": "2ec9f5ecfcb54bd41d9020807df8ee6fbed90dc6e0ca247ff64bb957b7d3f2ca",
+      "processSessionLoads": 30,
+      "loadMs": {
+        "n": 30,
+        "p50": 73.1912,
+        "p95": 76.6142,
+        "max": 85.1158
+      },
+      "repeatedSingleRequestWarmMs": {
+        "n": 900,
+        "p50": 1.09829,
+        "p95": 1.88,
+        "max": 3.00471
+      },
+      "processMaxRssBytes": {
+        "n": 30,
+        "p50": 110739456,
+        "p95": 110903296,
+        "max": 110919680
+      },
+      "physicalFootprintBeforeBytes": {
+        "n": 30,
+        "p50": 5456552,
+        "p95": 5571288,
+        "max": 5685928
+      },
+      "physicalFootprintAfterReleaseBytes": {
+        "n": 30,
+        "p50": 56230640,
+        "p95": 56410864,
+        "max": 56427224
+      },
+      "thermalStates": [
+        0
+      ],
+      "diagnostic": {
+        "predictions": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "draftAgreement": 12,
+        "n": 12
+      }
+    },
+    {
+      "kind": "grammar",
+      "modelBytes": 14057598,
+      "sha256": "e79a40d6c2ebb9fa61cfd3ad2c0c894c6528d36d0cc49bc2362d0cc45b2cc43f",
+      "inputSha256": "cd34b05562c6f7133227b4fcd4196bcdc0682534311c153317ae53ada63105e8",
+      "processSessionLoads": 30,
+      "loadMs": {
+        "n": 30,
+        "p50": 74.887,
+        "p95": 78.0534,
+        "max": 78.6463
+      },
+      "repeatedSingleRequestWarmMs": {
+        "n": 900,
+        "p50": 3.35842,
+        "p95": 4.07158,
+        "max": 6.22992
+      },
+      "processMaxRssBytes": {
+        "n": 30,
+        "p50": 106610688,
+        "p95": 106905600,
+        "max": 106905600
+      },
+      "physicalFootprintBeforeBytes": {
+        "n": 30,
+        "p50": 5456528,
+        "p95": 5587624,
+        "max": 5604008
+      },
+      "physicalFootprintAfterReleaseBytes": {
+        "n": 30,
+        "p50": 52216536,
+        "p95": 52478680,
+        "max": 52544216
+      },
+      "thermalStates": [
+        0,
+        1
+      ],
+      "diagnostic": {
+        "draftDetected": 10,
+        "draftFalsePositives": 0,
+        "nPairs": 12,
+        "upstreamHypothesisThreshold": 0.92
+      }
+    },
+    {
+      "kind": "nli-int8",
+      "modelBytes": 26437902,
+      "sha256": "48fd803f69f0ab11e4d7048af25ff575bc31c34041bd33f300dc48cbe5302407",
+      "inputSha256": "765db514ad3a28044161eec5e4752b2691faa45a2ad07b90b9a7343834c5ab59",
+      "processSessionLoads": 30,
+      "loadMs": {
+        "n": 30,
+        "p50": 154.043,
+        "p95": 160.592,
+        "max": 169.117
+      },
+      "repeatedSingleRequestWarmMs": {
+        "n": 900,
+        "p50": 3.44979,
+        "p95": 4.06854,
+        "max": 5.96696
+      },
+      "processMaxRssBytes": {
+        "n": 30,
+        "p50": 121946112,
+        "p95": 124403712,
+        "max": 124567552
+      },
+      "physicalFootprintBeforeBytes": {
+        "n": 30,
+        "p50": 5456528,
+        "p95": 5538472,
+        "max": 5571240
+      },
+      "physicalFootprintAfterReleaseBytes": {
+        "n": 30,
+        "p50": 50332376,
+        "p95": 50512648,
+        "max": 50676488
+      },
+      "thermalStates": [
+        1
+      ],
+      "diagnostic": {
+        "predictions": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          2,
+          2,
+          2,
+          2,
+          1,
+          2,
+          1,
+          1,
+          1,
+          0
+        ],
+        "draftAgreement": 14,
+        "n": 16
+      }
+    },
+    {
+      "kind": "nli-q4f16",
+      "modelBytes": 20954867,
+      "sha256": "1027d49b34e4780b63602fd642961e9ba6f9fb7fc8c3bbf92d5d0256d49bd027",
+      "inputSha256": "765db514ad3a28044161eec5e4752b2691faa45a2ad07b90b9a7343834c5ab59",
+      "processSessionLoads": 30,
+      "loadMs": {
+        "n": 30,
+        "p50": 193.242,
+        "p95": 198.675,
+        "max": 199.713
+      },
+      "repeatedSingleRequestWarmMs": {
+        "n": 900,
+        "p50": 6.88292,
+        "p95": 8.17608,
+        "max": 12.7843
+      },
+      "processMaxRssBytes": {
+        "n": 30,
+        "p50": 137822208,
+        "p95": 138149888,
+        "max": 138215424
+      },
+      "physicalFootprintBeforeBytes": {
+        "n": 30,
+        "p50": 5456552,
+        "p95": 5603984,
+        "max": 5669568
+      },
+      "physicalFootprintAfterReleaseBytes": {
+        "n": 30,
+        "p50": 53756632,
+        "p95": 54100744,
+        "max": 54133512
+      },
+      "thermalStates": [
+        1,
+        2
+      ],
+      "diagnostic": {
+        "predictions": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          2,
+          2,
+          2,
+          2,
+          1,
+          2,
+          1,
+          1,
+          1,
+          0
+        ],
+        "draftAgreement": 14,
+        "n": 16
+      }
+    }
+  ],
+  "limitations": [
+    "Original exposed English dev fixtures, not bilingual held-out quality.",
+    "Fresh process/session loads retain OS file caches, not reboot-cold end-to-end startup.",
+    "Warm sample repeats one short request; does not characterize broad input lengths.",
+    "RSS is total process high-water mark, not incremental peak physical footprint.",
+    "After-release footprint is sampled immediately, not settled idle/leak acceptance.",
+    "No RN bridge/UI, T25 pipeline, cancel/background/core coexistence or low-tier/Android acceptance.",
+    "USB-connected device; no battery/energy acceptance, thermal endpoint samples only.",
+    "Model rights, full tokenizer parity and evaluator capability remain independently gated."
+  ],
+  "productionEligible": false
+}

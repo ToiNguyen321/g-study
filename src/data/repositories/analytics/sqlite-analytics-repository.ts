@@ -282,14 +282,19 @@ export function createSqliteAnalyticsRepository(
           [...args, start.toISOString(), end.toISOString()],
         );
         result.uniqueScheduledCards = Number(unique.total);
+        // Speaking methods/calibrations keep separate latest results. No details JSON
+        // or recording data is scanned to build the aggregate read model.
+        const latestScore = `NOT EXISTS(SELECT 1 FROM assessments newer WHERE newer.owner_id=s.owner_id AND newer.attempt_id=s.attempt_id AND (a.type<>'speaking' OR (newer.provider=s.provider AND newer.model=s.model AND newer.prompt_version=s.prompt_version AND newer.schema_version=s.schema_version)) AND (newer.created_at>s.created_at OR(newer.created_at=s.created_at AND newer.id>s.id)))`;
         const { rows: scoreRows } = await tx.execute(
-          `SELECT a.type,s.provider,s.model,s.prompt_version,s.schema_version,count(*) AS assessed,count(s.score) AS scored,avg(s.score) AS mean_score FROM practice_attempts a JOIN practice_sessions p ON p.owner_id=a.owner_id AND p.id=a.session_id JOIN assessments s ON s.owner_id=a.owner_id AND s.attempt_id=a.id WHERE a.owner_id=? AND p.language_profile_id=? AND a.status='submitted' AND a.deleted_at IS NULL AND a.updated_at>=? AND a.updated_at<=? AND NOT EXISTS(SELECT 1 FROM assessments newer WHERE newer.owner_id=s.owner_id AND newer.attempt_id=s.attempt_id AND (newer.created_at>s.created_at OR(newer.created_at=s.created_at AND newer.id>s.id))) GROUP BY a.type,s.provider,s.model,s.prompt_version,s.schema_version`,
+          `SELECT a.type,a.source_language,s.provider,s.model,s.prompt_version,s.schema_version,count(*) AS assessed,count(s.score) AS scored,avg(s.score) AS mean_score FROM practice_attempts a JOIN practice_sessions p ON p.owner_id=a.owner_id AND p.id=a.session_id JOIN assessments s ON s.owner_id=a.owner_id AND s.attempt_id=a.id WHERE a.owner_id=? AND p.language_profile_id=? AND a.status='submitted' AND a.deleted_at IS NULL AND a.updated_at>=? AND a.updated_at<=? AND ${latestScore} GROUP BY a.type,a.source_language,s.provider,s.model,s.prompt_version,s.schema_version`,
           [...args, start.toISOString(), end.toISOString()],
         );
         for (const row of scoreRows) {
           const skill = result.skills.find(item => item.activity === row.type);
           if (!skill || !Number(row.scored)) continue;
-          const method = `${row.provider}/${row.model}/${row.prompt_version}/v${row.schema_version}`;
+          const method = `${row.provider}/${row.model}/${row.prompt_version}/v${
+            row.schema_version
+          }${row.type === 'speaking' ? `/${row.source_language}` : ''}`;
           skill.scored += Number(row.scored);
           skill.series.push({
             method,
@@ -297,14 +302,32 @@ export function createSqliteAnalyticsRepository(
             meanScore: Number(row.mean_score),
           });
         }
+        const {
+          rows: [speakingScored],
+        } = await tx.execute(
+          `SELECT count(DISTINCT a.id) AS total FROM practice_attempts a JOIN practice_sessions p ON p.owner_id=a.owner_id AND p.id=a.session_id JOIN assessments s ON s.owner_id=a.owner_id AND s.attempt_id=a.id WHERE a.owner_id=? AND p.language_profile_id=? AND a.type='speaking' AND a.status='submitted' AND a.deleted_at IS NULL AND a.updated_at>=? AND a.updated_at<=? AND s.score IS NOT NULL AND ${latestScore}`,
+          [...args, start.toISOString(), end.toISOString()],
+        );
+        const speakingSkill = result.skills.find(
+          skill => skill.activity === 'speaking',
+        );
+        if (speakingSkill) speakingSkill.scored = Number(speakingScored.total);
         for (const skill of result.skills)
           if (skill.series.length === 1) {
             skill.meanScore = skill.series[0].meanScore;
             skill.metric =
-              skill.activity === 'dictation' ? 'textMatch' : 'aiEstimate';
+              skill.activity === 'dictation'
+                ? 'textMatch'
+                : skill.series[0].method.startsWith('pronunciada/')
+                ? 'offlinePronunciation'
+                : 'aiEstimate';
           }
         const { rows: errorRows } = await tx.execute(
-          `SELECT a.type AS activity,json_extract(j.value,'$.type') AS type,count(*) AS total,count(DISTINCT a.id) AS attempts FROM practice_attempts a JOIN practice_sessions p ON p.owner_id=a.owner_id AND p.id=a.session_id JOIN assessments s ON s.owner_id=a.owner_id AND s.attempt_id=a.id JOIN json_each(s.errors) j WHERE a.owner_id=? AND p.language_profile_id=? AND a.status='submitted' AND a.deleted_at IS NULL AND a.updated_at>=? AND a.updated_at<=? AND s.provider<>'local' AND NOT EXISTS(SELECT 1 FROM assessments newer WHERE newer.owner_id=s.owner_id AND newer.attempt_id=s.attempt_id AND (newer.created_at>s.created_at OR(newer.created_at=s.created_at AND newer.id>s.id))) GROUP BY a.type,json_extract(j.value,'$.type')`,
+          `SELECT a.type AS activity,json_extract(j.value,'$.type') AS type,count(*) AS total,count(DISTINCT a.id) AS attempts FROM practice_attempts a JOIN practice_sessions p ON p.owner_id=a.owner_id AND p.id=a.session_id JOIN assessments s ON s.owner_id=a.owner_id AND s.attempt_id=a.id JOIN json_each(s.errors) j WHERE a.owner_id=? AND p.language_profile_id=? AND a.status='submitted' AND a.deleted_at IS NULL AND a.updated_at>=? AND a.updated_at<=? AND s.provider NOT IN ('local','pronunciada') AND NOT EXISTS(SELECT 1 FROM assessments newer WHERE newer.provider<>'pronunciada' AND newer.owner_id=s.owner_id AND newer.attempt_id=s.attempt_id AND (newer.created_at>s.created_at OR(newer.created_at=s.created_at AND newer.id>s.id))) GROUP BY a.type,json_extract(j.value,'$.type')`,
+          [...args, start.toISOString(), end.toISOString()],
+        );
+        const { rows: legacyAssessed } = await tx.execute(
+          `SELECT a.type,count(DISTINCT a.id) AS total FROM practice_attempts a JOIN practice_sessions p ON p.owner_id=a.owner_id AND p.id=a.session_id JOIN assessments s ON s.owner_id=a.owner_id AND s.attempt_id=a.id WHERE a.owner_id=? AND p.language_profile_id=? AND a.status='submitted' AND a.deleted_at IS NULL AND a.updated_at>=? AND a.updated_at<=? AND s.provider NOT IN ('local','pronunciada') AND NOT EXISTS(SELECT 1 FROM assessments newer WHERE newer.provider<>'pronunciada' AND newer.owner_id=s.owner_id AND newer.attempt_id=s.attempt_id AND (newer.created_at>s.created_at OR(newer.created_at=s.created_at AND newer.id>s.id))) GROUP BY a.type`,
           [...args, start.toISOString(), end.toISOString()],
         );
         result.errorGroups = errorRows.flatMap(row => {
@@ -316,12 +339,10 @@ export function createSqliteAnalyticsRepository(
               activity: row.activity as StudyActivity,
               count: Number(row.total),
               attempts: Number(row.attempts),
-              assessed: scoreRows
-                .filter(
-                  score =>
-                    score.type === row.activity && score.provider !== 'local',
-                )
-                .reduce((sum, score) => sum + Number(score.assessed), 0),
+              assessed: Number(
+                legacyAssessed.find(value => value.type === row.activity)
+                  ?.total ?? 0,
+              ),
             },
           ];
         });

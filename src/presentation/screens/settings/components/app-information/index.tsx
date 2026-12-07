@@ -4,6 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import { Linking, View } from 'react-native';
 
 import { isGeminiAvailable } from '@/app/feature-flags';
+import { offlineTranslationModels } from '@/di/offline-translation';
 import { useAppBuildInfo } from '@/app/app-build-info';
 import { translate } from '@/locales/i18n';
 import type { TranslationKey } from '@/locales/i18n';
@@ -212,9 +213,13 @@ function LegalDocument({
     title: string;
     body: string;
     requiresGemini?: boolean;
+    requiresOfflineTranslation?: boolean;
   }> = documents[kind].vi;
   const visibleSections = sections.filter(
-    section => geminiAvailable || !section.requiresGemini,
+    section =>
+      (geminiAvailable || !section.requiresGemini) &&
+      (offlineTranslationModels.available ||
+        !section.requiresOfflineTranslation),
   );
   return (
     <InformationScreen title={title} testID={`settings.${kind}.screen`}>
@@ -231,6 +236,18 @@ function LegalDocument({
           label="settings.appInfo.geminiTerms"
           url="https://ai.google.dev/gemini-api/terms"
         />
+      )}
+      {offlineTranslationModels.available && (
+        <>
+          <ExternalDocumentLink
+            label="offlineTranslation.terms"
+            url="https://developers.google.com/ml-kit/terms"
+          />
+          <ExternalDocumentLink
+            label="offlineTranslation.privacy"
+            url="https://policies.google.com/privacy"
+          />
+        </>
       )}
       <Contact />
       {publicUrl && (

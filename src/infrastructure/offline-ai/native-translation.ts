@@ -1,0 +1,276 @@
+import { AppState, Platform } from 'react-native';
+
+import {
+  offlineTranslationFailure,
+  offlineTranslationInputLimit,
+  offlineTranslationOutputLimit,
+  offlineTranslationPair,
+} from '@/domain/services/offline-translation';
+import type {
+  OfflineTranslationError,
+  OfflineTranslationRuntime,
+  OfflineTranslationStatus,
+} from '@/domain/services/offline-translation';
+import nativeTranslation from '@/specs/NativeGStudyTranslation';
+import type { Spec } from '@/specs/NativeGStudyTranslation';
+
+import { offlineInference } from './inference';
+import { offlineModelDownloads } from './model-pack';
+
+const owner = 'mlkit-translation';
+const success = <T>(value: T) => ({ kind: 'right', value } as const);
+const sdkErrors: readonly OfflineTranslationError['code'][] = [
+  'unsupported',
+  'modelMissing',
+  'busy',
+  'invalidInput',
+  'tooLong',
+  'invalidResponse',
+];
+
+function failure(error: unknown, fallback: OfflineTranslationError['code']) {
+  const code =
+    error && typeof error === 'object' && 'code' in error ? error.code : null;
+  return offlineTranslationFailure(
+    sdkErrors.find(value => value === code) ?? fallback,
+  );
+}
+
+function leaseFailure(kind: 'busy' | 'canceled') {
+  return offlineTranslationFailure(kind === 'canceled' ? 'cancelled' : 'busy');
+}
+
+/** Maps SDK lifecycle and serializes local inference. Interactive requests take the next
+ * sentence boundary ahead of article work. SDK downloads cannot be canceled reliably,
+ * so they keep the shared transfer slot until their real completion callback.
+ */
+export function createNativeTranslationRuntime(
+  native: Spec | null,
+): OfflineTranslationRuntime {
+  let generation = 0;
+  let managing = false;
+  let operation: 'downloading' | 'removing' | null = null;
+  const listeners = new Set<() => void>();
+  function setOperation(next: typeof operation) {
+    operation = next;
+    listeners.forEach(listener => listener());
+  }
+  let running = false;
+  const interactive: (() => Promise<void>)[] = [];
+  const article: (() => Promise<void>)[] = [];
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let unregister: (() => void) | undefined;
+  let memory: ReturnType<typeof AppState.addEventListener> | undefined;
+  let closing: Promise<void> | undefined;
+
+  async function close() {
+    if (closing) return closing;
+    clearTimeout(timer);
+    timer = undefined;
+    closing = Promise.resolve().then(() => native?.close());
+    try {
+      await closing;
+      unregister?.();
+      unregister = undefined;
+      memory?.remove();
+      memory = undefined;
+    } finally {
+      closing = undefined;
+    }
+  }
+
+  function retain() {
+    unregister ??= offlineInference.retain(owner, close);
+    memory ??= AppState.addEventListener('memoryWarning', () => {
+      // Active work is fenced by the coordinator and closes in its finally block.
+      if (!running) void close().catch(() => {});
+    });
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (!running) void close().catch(() => {});
+    }, 30_000);
+  }
+
+  async function drain() {
+    if (running) return;
+    running = true;
+    try {
+      let next = interactive.shift() ?? article.shift();
+      while (next) {
+        clearTimeout(timer);
+        await next();
+        next = interactive.shift() ?? article.shift();
+      }
+    } finally {
+      running = false;
+    }
+  }
+
+  const runtime: OfflineTranslationRuntime = {
+    available: !!native && (Platform.OS === 'ios' || Platform.OS === 'android'),
+    operation: () => operation,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    cacheGeneration: () => generation,
+    async status() {
+      if (!native || !runtime.available)
+        return success({ supported: false, ready: false, model: null });
+      try {
+        const json = await native.status();
+        if (json.length > 1024)
+          return offlineTranslationFailure('invalidResponse');
+        const value: unknown = JSON.parse(json);
+        if (
+          !value ||
+          typeof value !== 'object' ||
+          !('supported' in value) ||
+          typeof value.supported !== 'boolean' ||
+          !('ready' in value) ||
+          typeof value.ready !== 'boolean' ||
+          !('model' in value) ||
+          !(
+            value.model === null ||
+            (typeof value.model === 'string' &&
+              value.model.length > 0 &&
+              value.model.length <= 256)
+          ) ||
+          (value.ready && (!value.supported || !value.model))
+        ) {
+          return offlineTranslationFailure('invalidResponse');
+        }
+        const status: OfflineTranslationStatus = {
+          supported: value.supported,
+          ready: value.ready,
+          model: value.model,
+        };
+        return success(status);
+      } catch (error) {
+        return failure(error, 'modelError');
+      }
+    },
+    async download(allowCellular) {
+      if (!native || !runtime.available)
+        return offlineTranslationFailure('unsupported');
+      if (managing || running) return offlineTranslationFailure('busy');
+      managing = true;
+      generation++;
+      setOperation('downloading');
+      try {
+        const result = await offlineModelDownloads.run(async () => {
+          await close();
+          await native.download(allowCellular);
+        });
+        return result.kind === 'completed'
+          ? success(undefined)
+          : leaseFailure(result.kind);
+      } catch (error) {
+        return failure(error, 'downloadFailed');
+      } finally {
+        managing = false;
+        generation++;
+        setOperation(null);
+      }
+    },
+    async remove() {
+      if (!native || !runtime.available)
+        return offlineTranslationFailure('unsupported');
+      if (managing || running) return offlineTranslationFailure('busy');
+      managing = true;
+      generation++;
+      setOperation('removing');
+      try {
+        const transfer = await offlineModelDownloads.run(() =>
+          offlineInference.run(
+            async () => {
+              await close();
+              await native.remove();
+            },
+            undefined,
+            owner,
+          ),
+        );
+        if (transfer.kind !== 'completed') return leaseFailure(transfer.kind);
+        return transfer.value.kind === 'completed'
+          ? success(undefined)
+          : leaseFailure(transfer.value.kind);
+      } catch (error) {
+        return failure(error, 'modelError');
+      } finally {
+        managing = false;
+        generation++;
+        setOperation(null);
+      }
+    },
+    translate(input, signal, priority) {
+      if (!native || !runtime.available)
+        return Promise.resolve(offlineTranslationFailure('unsupported'));
+      const pair = offlineTranslationPair(input);
+      const sourceText = input.text;
+      if (!pair || !sourceText.trim())
+        return Promise.resolve(offlineTranslationFailure('invalidInput'));
+      if (sourceText.length > offlineTranslationInputLimit)
+        return Promise.resolve(offlineTranslationFailure('tooLong'));
+      if (managing || interactive.length + article.length >= 32)
+        return Promise.resolve(offlineTranslationFailure('busy'));
+      return new Promise(resolve => {
+        const queue = priority === 'article' ? article : interactive;
+        queue.push(async () => {
+          if (signal.aborted) {
+            resolve(offlineTranslationFailure('cancelled'));
+            return;
+          }
+          try {
+            const result = await offlineInference.run(
+              async active => {
+                try {
+                  await closing;
+                  const status = await runtime.status();
+                  if (active.aborted)
+                    return offlineTranslationFailure('cancelled');
+                  if (status.kind === 'left') return status;
+                  if (!status.value.ready)
+                    return offlineTranslationFailure('modelMissing');
+                  // Native repeats this check. Never invoke downloadModelIfNeeded here.
+                  const text = await native.translate(
+                    sourceText,
+                    pair.sourceLanguage,
+                    pair.targetLanguage,
+                  );
+                  if (
+                    !text.trim() ||
+                    text.length > offlineTranslationOutputLimit
+                  )
+                    return offlineTranslationFailure('invalidResponse');
+                  return success(text);
+                } finally {
+                  if (active.aborted) await close();
+                  else retain();
+                }
+              },
+              signal,
+              owner,
+            );
+            resolve(
+              result.kind === 'completed'
+                ? result.value
+                : leaseFailure(result.kind),
+            );
+          } catch (error) {
+            resolve(failure(error, 'modelError'));
+          }
+        });
+        void drain();
+      });
+    },
+  };
+  return runtime;
+}
+
+/** Optional native module: importing this composition never queries status or initializes ML Kit. */
+export const nativeTranslationRuntime = createNativeTranslationRuntime(
+  nativeTranslation ?? null,
+);

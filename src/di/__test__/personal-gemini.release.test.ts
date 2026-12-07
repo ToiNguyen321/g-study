@@ -1,6 +1,6 @@
 import { personalGemini } from '../personal-gemini.release';
 
-const mockDigest = jest.fn(async () => 'local-hash');
+const mockDigest = jest.fn<Promise<string>, [string]>(async () => 'local-hash');
 const mockRequest = jest.fn();
 const mockRemoveKey = jest.fn();
 

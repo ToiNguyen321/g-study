@@ -45,3 +45,9 @@ export async function press(node: ReactTestInstance) {
     node.props.onClick({ currentTarget: 1, target: 1, nativeEvent: {} });
   });
 }
+
+/** Explicitly leaves first-run onboarding when a flow starts in the study tabs. */
+export async function skipOnboarding(root: ReactTestInstance) {
+  const skip = findNative(root, 'onboarding.skip')[0];
+  if (skip) await press(skip);
+}

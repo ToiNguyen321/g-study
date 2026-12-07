@@ -25,6 +25,8 @@ import type {
 } from '@/domain/entities/mistake/mistake';
 import { speakingModes } from '@/domain/entities/speaking/speaking';
 import type { MistakeRepository } from '@/domain/repositories/mistake-repository';
+import { parsePronunciationDetails } from '@/domain/use-cases/pronunciation/validation';
+import { pronunciationMistake } from '@/domain/use-cases/pronunciation/feedback';
 
 function success<T>(value: T) {
   return { kind: 'right', value } as const;
@@ -257,11 +259,13 @@ export function createSqliteMistakeRepository(
         const {
           rows: [source],
         } = await tx.execute(
-          `SELECT a.errors, p.id AS attempt_id, p.type AS practice_type, p.material_id,
+          `SELECT a.errors, a.provider, a.model, a.prompt_version, a.pronunciation_details,
+                  audio.duration_ms, p.id AS attempt_id, p.type AS practice_type, p.material_id,
                   p.segment_id, p.content_version, p.reference_text, p.user_answer
            FROM assessments a
            JOIN practice_attempts p ON p.owner_id = a.owner_id AND p.id = a.attempt_id
            JOIN practice_sessions s ON s.owner_id = p.owner_id AND s.id = p.session_id
+           LEFT JOIN audio_assets audio ON audio.owner_id=p.owner_id AND audio.id=p.recording_asset_id
            WHERE a.owner_id = ? AND s.language_profile_id = ? AND a.id = ?
              AND p.status = 'submitted' AND p.deleted_at IS NULL`,
           [ownerId, languageProfileId, assessmentId],
@@ -270,11 +274,31 @@ export function createSqliteMistakeRepository(
           return mistakeFailure('notFound');
         }
         const practiceType = parsePracticeType(source.practice_type);
-        const extracted = extractErrorFromAssessment(
-          practiceType,
-          readerText(source, 'errors'),
-          errorIndex,
-        );
+        // Acoustic errors use a stable flattened phone ordinal within immutable
+        // details; Gemini/dictation keep their existing errors[] index contract.
+        // Low probability alone is insufficient evidence to create a Mistake.
+        const details =
+          source.provider === 'pronunciada' &&
+          practiceType === 'speaking' &&
+          typeof source.pronunciation_details === 'string'
+            ? parsePronunciationDetails(
+                JSON.parse(source.pronunciation_details),
+                readerText(source, 'reference_text'),
+                Number(source.duration_ms),
+              )
+            : null;
+        const extracted =
+          source.provider === 'pronunciada'
+            ? details &&
+              source.model === details.artifactVersion &&
+              source.prompt_version === details.scoringVersion
+              ? pronunciationMistake(details, errorIndex)
+              : null
+            : extractErrorFromAssessment(
+                practiceType,
+                readerText(source, 'errors'),
+                errorIndex,
+              );
         if (!extracted) {
           return mistakeFailure('notFound');
         }

@@ -1,0 +1,78 @@
+{
+  "id": "pronunciation-en",
+  "version": "pronunciada-en-568fda17cd00",
+  "engineRevision": "255fe7a5da6903eae9f94d690fcc77e9d1125cb7",
+  "modelRepositoryRevision": "568fda17cd0064dc49fd4ded480e5dd7c002e3a0",
+  "source": {
+    "url": "https://huggingface.co/kimitonatsu/pronunciada/resolve/568fda17cd0064dc49fd4ded480e5dd7c002e3a0/browser/pronunciada-browser.zip",
+    "bytes": 93220293,
+    "sha256": "b096f9a2c54b58a880e90b74bf75db7d4f27e513a7391f87c6e2eff82cd6bfa8"
+  },
+  "files": [
+    {
+      "name": "model.onnx",
+      "bytes": 52323977,
+      "sha256": "b1daf6225cd93a792c7ea2b7159eb8fed11945a38a0af4deaabea06884228308",
+      "sourceMember": "pronunciada-browser/models/model.onnx"
+    },
+    {
+      "name": "pronunciada-en.bin",
+      "bytes": 9588664,
+      "sha256": "888f856719675ac5055059d9512ca2d1405c14a74640eaa2696257c85d4f3805",
+      "sourceMember": "pronunciada-browser/models/pronunciada-en.bin"
+    },
+    {
+      "name": "CODE-LICENSE",
+      "bytes": 11358,
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "sourceMember": "approved English frontend transform"
+    },
+    {
+      "name": "LEXICON-LICENSE.txt",
+      "bytes": 3208,
+      "sha256": "7b354bbe02686386593a4f5bfe72e9968ac6c17d987011f9cb767d7221649638",
+      "sourceMember": "approved English frontend transform"
+    },
+    {
+      "name": "NOTICE",
+      "bytes": 5638,
+      "sha256": "fed5b24f2cb0cf394f7021e6461ef03a5c16b5672990cb94b40d163f9ccdcec5",
+      "sourceMember": "approved English frontend transform"
+    },
+    {
+      "name": "UPSTREAM-LICENSING.md",
+      "bytes": 24821,
+      "sha256": "7fe05e3aec250a667a2392733be603074c82868030cbb0696160ffec3c46c093",
+      "sourceMember": "approved English frontend transform"
+    },
+    {
+      "name": "en.lex.tsv",
+      "bytes": 3443388,
+      "sha256": "204ca59b5ed927da0ebf7335173db84151b605ea833110d6a1309b5b4acab546",
+      "sourceMember": "approved English frontend transform"
+    },
+    {
+      "name": "en.lts.tsv",
+      "bytes": 290562,
+      "sha256": "7de9d7556e3505757de4ef01005047c1f58b050f3603c9b78732db10f896ef5e",
+      "sourceMember": "approved English frontend transform"
+    },
+    {
+      "name": "en.rules.json",
+      "bytes": 4831,
+      "sha256": "d2dcd615506e35fa9345357fcd9ae63301575923c06511e99da1dbebc772ef48",
+      "sourceMember": "approved English frontend transform"
+    }
+  ],
+  "installedModelBytes": 61912641,
+  "installedPackBytes": 65696447,
+  "frontendVersion": "en-frontend-v1",
+  "distributionUrl": null,
+  "requiredBeforeActivation": [
+    "license review and notices",
+    "native model/bundle equivalence",
+    "on-device text frontend or exact pinned targets",
+    "held-out quality and device benchmarks"
+  ],
+  "changes": "Extracted only the speech graph and English language bundle. No browser/WASM, other languages, demo targets or audio included."
+}

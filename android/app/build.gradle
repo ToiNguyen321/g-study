@@ -78,6 +78,9 @@ android {
     compileSdk rootProject.ext.compileSdkVersion
 
     namespace "com.gstudy"
+    externalNativeBuild {
+        cmake { path file('../../native/pronunciation/android/CMakeLists.txt') }
+    }
     defaultConfig {
         applicationId "com.danik.gstudy"
         minSdkVersion rootProject.ext.minSdkVersion
@@ -108,6 +111,8 @@ android {
 }
 
 dependencies {
+    // T25 downloads model data explicitly; translate() never initiates a transfer.
+    implementation("com.google.mlkit:translate:17.0.3")
     implementation files('../../vendor/audio-alignment/android/sherpa-onnx-2.0.3.jar')
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
@@ -122,3 +127,11 @@ dependencies {
 // Generated, pinned build-time artifacts; never downloaded by the running app.
 android.sourceSets.main.assets.srcDirs += [file('../../vendor/audio-alignment/assets'), file('../../resources')]
 android.sourceSets.main.jniLibs.srcDirs += [file('../../vendor/audio-alignment/android/jniLibs')]
+
+// Reuse the headers/shared library extracted by the existing RN ORT package.
+// This adds no AAR, runtime version override or duplicate-library pickFirst rule.
+tasks.configureEach { task ->
+    if (task.name.startsWith('configureCMake') || task.name.startsWith('buildCMake')) {
+        task.dependsOn(':onnxruntime-react-native:extractLibs')
+    }
+}

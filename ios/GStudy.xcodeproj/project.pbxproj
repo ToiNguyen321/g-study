@@ -31,6 +31,8 @@
 		A1B2010C2DF0000100112233 /* ActivityKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2000B2DF0000100112233 /* ActivityKit.framework */; settings = {ATTRIBUTES = (Weak, ); }; };
 		A1B2010D2DF0000100112233 /* GStudyWidgetExtension.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = A1B200082DF0000100112233 /* GStudyWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		D18000012DF0000100112233 /* dictionary in Resources */ = {isa = PBXBuildFile; fileRef = D18000022DF0000100112233 /* dictionary */; };
+		D25000022DF0000100112233 /* GStudyTranslation.mm in Sources */ = {isa = PBXBuildFile; fileRef = D25000012DF0000100112233 /* GStudyTranslation.mm */; };
+		D26000022DF0000100112233 /* GStudyPronunciation.mm in Sources */ = {isa = PBXBuildFile; fileRef = D26000012DF0000100112233 /* GStudyPronunciation.mm */; };
 		EDD91BB90677AD94D0D7A56D /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
@@ -88,6 +90,8 @@
 		A1B2000B2DF0000100112233 /* ActivityKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ActivityKit.framework; path = System/Library/Frameworks/ActivityKit.framework; sourceTree = SDKROOT; };
 		A1B2000C2DF0000100112233 /* GStudyWidgetExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = GStudyWidgetExtension.entitlements; path = GStudyWidgetExtension/GStudyWidgetExtension.entitlements; sourceTree = "<group>"; };
 		D18000022DF0000100112233 /* dictionary */ = {isa = PBXFileReference; lastKnownFileType = folder; name = dictionary; path = ../resources/dictionary; sourceTree = SOURCE_ROOT; };
+		D25000012DF0000100112233 /* GStudyTranslation.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = GStudyTranslation.mm; path = GStudy/GStudyTranslation.mm; sourceTree = "<group>"; };
+		D26000012DF0000100112233 /* GStudyPronunciation.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = GStudyPronunciation.mm; path = GStudy/GStudyPronunciation.mm; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -124,6 +128,8 @@
 				13B07FB51A68108700A75B9A /* Images.xcassets */,
 				761780EC2CA45674006654EE /* AppDelegate.swift */,
 				761780FC2CA45674006654FA /* GStudyGemini.mm */,
+				D25000012DF0000100112233 /* GStudyTranslation.mm */,
+				D26000012DF0000100112233 /* GStudyPronunciation.mm */,
 				761780AE2CA45674006654AA /* GStudyMedia.mm */,
 				761780EE2CA45674006654EF /* SceneDelegate.swift */,
 				A1B200022DF0000100112233 /* GStudyWidgetBridge.swift */,
@@ -389,6 +395,8 @@
 			files = (
 				761780ED2CA45674006654EE /* AppDelegate.swift in Sources */,
 				761780FD2CA45674006654FA /* GStudyGemini.mm in Sources */,
+				D25000022DF0000100112233 /* GStudyTranslation.mm in Sources */,
+				D26000022DF0000100112233 /* GStudyPronunciation.mm in Sources */,
 				761780AF2CA45674006654AA /* GStudyMedia.mm in Sources */,
 				761780EF2CA45674006654EF /* SceneDelegate.swift in Sources */,
 				A1B201012DF0000100112233 /* StudyWidgetTypes.swift in Sources */,

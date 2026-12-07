@@ -1,0 +1,52 @@
+{
+  "status": "spike-approved-license-and-quality-gated",
+  "repository": "Xenova/mobilebert-uncased-mnli",
+  "revision": "8b0ea66ab7b190bba77418ba03b67d69cfc9a1ee",
+  "licenseStatus": "Model and base fine-tune card do not declare a license; provenance/rights unresolved, no production redistribution clearance",
+  "models": [
+    {
+      "file": "onnx/model_int8.onnx",
+      "bytes": 26437902,
+      "sha256": "48fd803f69f0ab11e4d7048af25ff575bc31c34041bd33f300dc48cbe5302407"
+    },
+    {
+      "file": "onnx/model_q4f16.onnx",
+      "bytes": 20954867,
+      "sha256": "1027d49b34e4780b63602fd642961e9ba6f9fb7fc8c3bbf92d5d0256d49bd027"
+    }
+  ],
+  "supportFiles": [
+    "config.json",
+    "tokenizer.json",
+    "tokenizer_config.json",
+    "special_tokens_map.json",
+    "vocab.txt",
+    "README.md"
+  ],
+  "supportBytesCap": 1000000,
+  "scope": "isolated NLI INT8 vs Q4/FP16 mixed precision smoke; not grade/score/correction",
+  "profiles": [
+    {
+      "name": "MiniLM+grammar",
+      "weightsBytes": 37083651,
+      "limitation": "No translation evaluator"
+    },
+    {
+      "name": "MobileBERT-INT8+grammar",
+      "weightsBytes": 40495500,
+      "limitation": "Potential shared NLI ranking/contradiction signals, not proven assessment or VI capability"
+    },
+    {
+      "name": "MobileBERT-Q4FP16+grammar",
+      "weightsBytes": 35012465,
+      "limitation": "Mobile kernel support and quality unverified"
+    }
+  ],
+  "constraints": [
+    "Existing ORT only; no train/distill/dependency/native runtime change",
+    "Compare one loaded context at a time; no production pack of every candidate",
+    "No raw NLI or similarity probability is a translation grade",
+    "EN-only; T25-mediated EN comparison is a hypothesis requiring EN-VI quality evidence",
+    "Unresolved license and review prevent production activation"
+  ]
+}
