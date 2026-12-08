@@ -19,21 +19,14 @@ export type TranslationEditorInput = {
   source: string;
   original: SegmentTranslation | null;
   onSaved: (translation: SegmentTranslation) => void;
-  requestSuggestion?: boolean;
 };
 
-/** Owns the editable draft and explicit machine-preview application. requestSuggestion
- * is set only by a Reader action; generation never saves or replaces the draft itself.
+/** Owns manual editing and explicit machine-preview application. Reader's direct
+ * translation action is separate; opening this editor never starts inference.
  * The F04 repository arbitrates source/revision conflicts at the eventual save.
  */
 export function useTranslationEditor(
-  {
-    location,
-    source,
-    original,
-    onSaved,
-    requestSuggestion,
-  }: TranslationEditorInput,
+  { location, source, original, onSaved }: TranslationEditorInput,
   dismiss: () => void,
   registerClose: (close: () => void) => void,
 ) {
@@ -41,7 +34,6 @@ export function useTranslationEditor(
   const catalogReference = useCatalogTranslationReference(location, source);
   const { languageProfile } = useLocalWorkspace();
   const ai = useOfflineTranslation();
-  const requested = useRef(false);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -117,13 +109,6 @@ export function useTranslationEditor(
       setSuggestion,
     );
   }
-
-  useEffect(() => {
-    if (requestSuggestion && ai.available && !requested.current) {
-      requested.current = true;
-      void suggest();
-    }
-  });
 
   async function apply(saveImmediately: boolean) {
     if (!suggestion || !mounted.current) return;

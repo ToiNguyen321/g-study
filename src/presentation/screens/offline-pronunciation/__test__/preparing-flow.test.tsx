@@ -21,6 +21,16 @@ jest.mock('@/specs/NativeGStudyPronunciation', () => ({
   createJobId: async () => '00000000-0000-4000-8000-000000000001',
   validatePack: async () => {},
 }));
+// Keep coverage for a build with no published catalog, independent of production catalog updates.
+jest.mock('@/infrastructure/offline-ai/pronunciation-models', () => {
+  const actual = jest.requireActual<
+    typeof import('@/infrastructure/offline-ai/pronunciation-models')
+  >('@/infrastructure/offline-ai/pronunciation-models');
+  return {
+    ...actual,
+    pronunciationModels: actual.createPronunciationModels([], false),
+  };
+});
 afterAll(() => mockConnection.close());
 
 test('Settings opens preparing pronunciation resources without offering a fake download or loading a recording', async () => {

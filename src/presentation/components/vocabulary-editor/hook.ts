@@ -1,12 +1,6 @@
 import type { ImportItem } from '@/domain/use-cases/vocabulary/import-parser';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { useLocalWorkspace } from '@/app/local-workspace-provider';
-import type { DictionarySense } from '@/domain/services/offline-dictionary';
-import type { AiOutputs } from '@/domain/entities/ai/ai';
-import { englishLanguageProcessor } from '@/domain/services/english-language-processor';
-import { useLearningSuggestion } from '@/presentation/hooks/use-learning-suggestion';
-import { readerWords } from '@/domain/use-cases/reader/selection';
 import type {
   SenseDraft,
   VocabularyDetail,
@@ -18,6 +12,9 @@ import type {
   SenseChoice,
   VocabularyError,
 } from '@/domain/repositories/vocabulary-repository';
+import { englishLanguageProcessor } from '@/domain/services/english-language-processor';
+import type { DictionarySense } from '@/domain/services/offline-dictionary';
+import { readerWords } from '@/domain/use-cases/reader/selection';
 import { useVocabulary } from '@/presentation/hooks/use-vocabulary';
 
 export type VocabularyEditorMode =
@@ -87,11 +84,6 @@ export function useVocabularyEditor({
   onSaved,
 }: VocabularyEditorProps) {
   const vocabulary = useVocabulary();
-  const { languageProfile } = useLocalWorkspace();
-  const ai = useLearningSuggestion();
-  const [suggestion, setSuggestion] = useState<
-    AiOutputs['explainVocabulary'] | null
-  >(null);
   const [appliedSuggestion, setAppliedSuggestion] = useState(false);
   const [baselineWord] = useState(() => initialWord(mode));
   const [baselineSense] = useState<SenseDraft>(() =>
@@ -181,7 +173,6 @@ export function useVocabularyEditor({
   const needsDuplicateChoice =
     mode.kind === 'create' && !!match && !compact && !choice;
   const saveBlocked =
-    ai.loading ||
     !!match?.archived ||
     checkingSuggestion ||
     suggestionAlreadySaved ||
@@ -205,8 +196,6 @@ export function useVocabularyEditor({
         setSense(current => ({ ...current, sourceAttribution: undefined }));
       setChoice(null);
       setLookupResult(null);
-      setSuggestion(null);
-      ai.setError(null);
     }
     setWord(current => ({ ...current, [key]: value }));
   }
@@ -281,44 +270,6 @@ export function useVocabularyEditor({
 
   const term = mode.kind === 'sense' ? mode.term : surfaceForm;
 
-  function suggest() {
-    setSuggestion(null);
-    return ai.generate(
-      {
-        task: 'explainVocabulary',
-        input: {
-          term,
-          context: mode.kind === 'create' ? mode.context ?? '' : '',
-          sourceLanguage: languageProfile.targetLanguage,
-          explanationLanguage: languageProfile.explanationLanguage,
-        },
-      },
-      result => setSuggestion(result.output),
-    );
-  }
-
-  function applySuggestion() {
-    if (!suggestion || pending.current) return;
-    setSense(current => ({
-      ...current,
-      meaning: suggestion.meaning,
-      sourceAttribution: undefined,
-      example: suggestion.example ?? current.example,
-      exampleTranslation:
-        suggestion.exampleTranslation ?? current.exampleTranslation,
-    }));
-    if (mode.kind === 'create' && !match) {
-      setWord(current => ({
-        ...current,
-        phonetic: suggestion.phonetic ?? current.phonetic,
-        partOfSpeech: suggestion.partOfSpeech ?? current.partOfSpeech,
-      }));
-    }
-    setError(null);
-    setAppliedSuggestion(true);
-    setSuggestion(null);
-  }
-
   function applyDictionarySense(
     value: DictionarySense,
     exampleTranslation?: string,
@@ -329,7 +280,12 @@ export function useVocabularyEditor({
       meaning: value.meaning,
       example: current.example || value.example || '',
       exampleTranslation:
-        current.exampleTranslation || exampleTranslation || '',
+        current.exampleTranslation ||
+        // A preserved manual example cannot borrow the translation of a
+        // different catalog example, even when the selected meaning matches.
+        (!current.example || current.example === value.example
+          ? exampleTranslation ?? ''
+          : ''),
       sourceAttribution: value.source,
     }));
     if (mode.kind === 'create' && !match)
@@ -345,13 +301,8 @@ export function useVocabularyEditor({
 
   return {
     applyDictionarySense,
-    ai,
     term,
-    suggestion,
-    suggest,
     appliedSuggestion,
-    applySuggestion,
-    dismissSuggestion: () => setSuggestion(null),
     word,
     sense,
     match,

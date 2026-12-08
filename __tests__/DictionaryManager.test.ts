@@ -1,10 +1,10 @@
-import { createDictionaryManager } from '@/infrastructure/storage/dictionary-manager';
-import type { DictionaryRegistry } from '@/infrastructure/storage/dictionary-manager';
+import type { DictionaryLookup } from '@/domain/services/offline-dictionary';
 import type {
   DictionaryDescriptor,
   DictionaryInstallerPort,
 } from '@/domain/use-cases/dictionary/install';
-import type { DictionaryLookup } from '@/domain/services/offline-dictionary';
+import type { DictionaryRegistry } from '@/infrastructure/storage/dictionary-manager';
+import { createDictionaryManager } from '@/infrastructure/storage/dictionary-manager';
 
 const mockOpen = jest.fn();
 jest.mock('@/infrastructure/storage/open-dictionary', () => ({
@@ -70,7 +70,12 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-function fixture(installed = true, corrupt = false) {
+function fixture(
+  installed = true,
+  corrupt = false,
+  download: DictionaryInstallerPort['download'] = async () =>
+    '/qa/staging.sqlite',
+) {
   let record: Awaited<ReturnType<DictionaryRegistry['read']>> = installed
     ? {
         id: full.id,
@@ -88,7 +93,7 @@ function fixture(installed = true, corrupt = false) {
     removeFile: jest.fn(async () => {}),
   };
   const port: DictionaryInstallerPort = {
-    download: async () => '/qa/staging.sqlite',
+    download,
     freeBytes: async () => 1000,
     size: async () => 100,
     hash: async path =>
@@ -195,4 +200,65 @@ test('Full install waits for an in-flight query lease before closing the databas
   await query;
   expect(await install).toEqual({ kind: 'ready' });
   expect(openCount).toBe(0);
+});
+
+test('Basic stays queryable during Full download and a canceled download preserves its active handle', async () => {
+  let cancelDownload!: () => void;
+  let started!: () => void;
+  const downloading = new Promise<void>(resolve => {
+    started = resolve;
+  });
+  const { manager } = fixture(false, false, async () => {
+    started();
+    await new Promise<void>(resolve => {
+      cancelDownload = resolve;
+    });
+    return '/qa/staging.sqlite';
+  });
+  const basicLookup = await manager.lookup();
+  const controller = new AbortController();
+  const installation = manager.install(full.id, () => {}, controller.signal);
+  await downloading;
+  expect(await (await manager.lookup()).lookup('habit')).toEqual(basicResult);
+  expect(manager.activePack()).toBe('basic');
+  controller.abort();
+  cancelDownload();
+  expect(await installation).toEqual({ kind: 'canceled' });
+  expect(await basicLookup.lookup('habit')).toEqual(basicResult);
+  expect(maxOpenCount).toBe(1);
+});
+
+test('an update keeps Full lookup available during download and closes it only before SQLite verification', async () => {
+  let finishDownload!: () => void;
+  let started!: () => void;
+  const downloading = new Promise<void>(resolve => {
+    started = resolve;
+  });
+  const { manager, port } = fixture(true, false, async () => {
+    started();
+    await new Promise<void>(resolve => {
+      finishDownload = resolve;
+    });
+    return '/qa/staging.sqlite';
+  });
+  const previous = await manager.lookup();
+  const verification = jest
+    .spyOn(port, 'verify')
+    .mockImplementation(async () => {
+      expect(openCount).toBe(0);
+      expect(await previous.lookup('habit')).toEqual({ kind: 'unavailable' });
+      return true;
+    });
+  const installation = manager.install(
+    full.id,
+    () => {},
+    new AbortController().signal,
+  );
+  await downloading;
+  expect(await previous.lookup('habit')).toEqual(fullResult);
+  expect(openCount).toBe(1);
+  finishDownload();
+  expect(await installation).toEqual({ kind: 'ready' });
+  expect(verification).toHaveBeenCalledTimes(1);
+  expect(maxOpenCount).toBe(1);
 });

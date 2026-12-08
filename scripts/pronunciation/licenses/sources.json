@@ -1,0 +1,28 @@
+{
+  "files": [
+    {
+      "name": "CC-BY-4.0.txt",
+      "url": "https://creativecommons.org/licenses/by/4.0/legalcode.txt",
+      "bytes": 18657,
+      "sha256": "9ba9550ad48438d0836ddab3da480b3b69ffa0aac7b7878b5a0039e7ab429411"
+    },
+    {
+      "name": "CC-BY-SA-4.0.txt",
+      "url": "https://creativecommons.org/licenses/by-sa/4.0/legalcode.txt",
+      "bytes": 20138,
+      "sha256": "28a9529c7d0bb4dc51f4bf5c116a3d16ef247a052f7591466768ddf563fd1cf5"
+    },
+    {
+      "name": "CMUDICT.txt",
+      "url": "https://raw.githubusercontent.com/cmusphinx/cmudict/74790861f652b15e4ac49015a90074ad62a27690/LICENSE",
+      "bytes": 1754,
+      "sha256": "bd4ce8e44170a5f9f481310ca85c51de3c4f851a65e679b40e603b143bd3542a"
+    },
+    {
+      "name": "PANPHON-MIT.txt",
+      "url": "https://api.github.com/repos/dmort27/panphon/git/blobs/9342337974d3775f1e1295ab95dde96f47a4450f",
+      "bytes": 1070,
+      "sha256": "3b1fb30693f359509d028738dd6d19b131256a125604e9021a6512f098445523"
+    }
+  ]
+}

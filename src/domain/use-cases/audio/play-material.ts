@@ -1,9 +1,9 @@
-import { audioFailure } from '@/domain/entities/audio/sample-audio';
 import type {
   AudioResult,
   SampleAudioAsset,
   SampleAudioSource,
 } from '@/domain/entities/audio/sample-audio';
+import { audioFailure } from '@/domain/entities/audio/sample-audio';
 import type { SampleAudioPlayer } from '@/domain/services/audio-ports';
 
 type AudioSource = {
@@ -24,7 +24,7 @@ export type MaterialAudioProgress = {
   preparing: boolean;
   positionMs?: number;
   durationMs?: number;
-  /** Optional foreground sentence projection inside an unchanged Gemini paragraph WAV. */
+  /** Optional foreground sentence projection inside an unchanged paragraph WAV. */
   playbackSegmentId?: string;
 };
 

@@ -1,26 +1,24 @@
 /// <reference types="node" />
-import { createHash as mockCreateHash } from 'node:crypto';
 import { AccessibilityInfo, TextInput } from 'react-native';
-import { act } from 'react-test-renderer';
 import type { ReactTestInstance } from 'react-test-renderer';
+import { act } from 'react-test-renderer';
 
 import { translate } from '@/locales/i18n';
 
 import App from '../App';
 import { openTestDatabase } from '../test-utils/open-test-database';
-import { findByRole, findNative, press, render } from '../test-utils/render';
+import {
+  findByRole,
+  findNative,
+  press,
+  render,
+  skipOnboarding,
+} from '../test-utils/render';
 
 const mockConnection = openTestDatabase();
 
 jest.mock('@/infrastructure/storage/open-local-database', () => ({
   openLocalDatabase: async () => mockConnection.database,
-}));
-jest.mock('@/specs/NativeGStudyGemini', () => ({
-  configurationId: async () => null,
-  digest: async (text: string) =>
-    mockCreateHash('sha256').update(text).digest('hex'),
-  request: jest.fn(),
-  cancel: jest.fn(),
 }));
 
 afterAll(() => mockConnection.close());
@@ -55,22 +53,23 @@ test('S13 ôn thẻ ẩn đáp án trước reveal, ghi review log và S12/S14/S
     .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
     .mockResolvedValue(true);
   const root = await render(<App />);
+  await skipOnboarding(root);
 
   // Empty review state first.
-  await openTab(root, 'vocabulary.title');
-  await click(root, 'vocabulary.review');
-  expect(
-    findNative(root, 'review.start')[0].props.accessibilityState.disabled,
-  ).toBe(true);
+  await openTab(root, 'practice.title');
+  await click(root, 'practice.mode.review');
+  expect(findNative(root, 'review.setup.emptyReason')).toHaveLength(1);
+  expect(findNative(root, 'review.start')).toHaveLength(0);
   await click(root, 'review.header.back');
 
   // Create a word with a meaning so a due card exists immediately.
+  await openTab(root, 'vocabulary.title');
   await click(root, 'vocabulary.add');
   await enter(root, 'vocabulary.editor.term', 'focus');
   await enter(root, 'vocabulary.editor.meaning', 'tập trung');
   await click(root, 'vocabulary.editor.save');
 
-  await click(root, 'vocabulary.review');
+  await click(root, 'vocabulary.studyList');
   await click(root, 'review.deck.open');
   expect(findNative(root, 'review.deck.tab.material')).toHaveLength(1);
   expect(findNative(root, 'review.deck.tab.topic')).toHaveLength(1);
@@ -101,7 +100,7 @@ test('S13 ôn thẻ ẩn đáp án trước reveal, ghi review log và S12/S14/S
       .rows,
   ).toEqual([{ rating: 'again' }]);
   await click(root, 'review.finish');
-  expect(findNative(root, 'vocabulary.review')).toHaveLength(1);
+  expect(findNative(root, 'vocabulary.studyList')).toHaveLength(1);
 
   // Practice dictation with a missing word, save mistake from S12, resolve/reopen in S14/S15.
   await openTab(root, 'library.title');

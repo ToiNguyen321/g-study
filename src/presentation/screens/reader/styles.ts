@@ -176,13 +176,6 @@ export const styles = StyleSheet.create(
       alignItems: 'center',
       justifyContent: 'center',
     },
-    sentenceToolsRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      flexWrap: 'wrap',
-      gap: spacing.xs,
-    },
-    sentenceStatus: { flexShrink: 1 },
     annotationChip: {
       flexDirection: 'row',
       alignItems: 'center',

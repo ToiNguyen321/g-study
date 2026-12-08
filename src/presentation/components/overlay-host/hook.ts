@@ -119,11 +119,9 @@ export function useOverlayEntries() {
     if (toast === null) {
       return;
     }
-    const { durationMs = toast.options.tone === 'error' ? null : 5000 } =
-      toast.options;
-    if (durationMs === null) {
-      return;
-    }
+    // Errors are transient toasts too. Persistent recovery belongs in the screen,
+    // not a notification that waits forever for the user to close it.
+    const durationMs = toast.options.durationMs ?? 5000;
     const timer = setTimeout(toast.handle.dismiss, durationMs);
     return () => clearTimeout(timer);
   }, [toast]);

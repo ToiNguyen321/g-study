@@ -54,28 +54,6 @@ class GStudyMediaModule(private val context: ReactApplicationContext) :
   private var pendingSeek: Int? = null
   private var focused = false
   @Volatile private var foreground = true
-  private val alignmentIo = Executors.newSingleThreadExecutor()
-  private val audioAlignment by lazy { GStudyAudioAlignment(context) }
-
-  override fun alignReferenceAudio(fileId: String, checksum: String, sentencesJson: String, promise: Promise) {
-    alignmentIo.execute {
-      try {
-        if (!Regex("[a-f0-9-]{36}").matches(fileId)) { promise.resolve("[]"); return@execute }
-        val file = File(directory, "$fileId.wav")
-        // Android may alias the app's data root. Reject the child symlink itself,
-        // while comparing ownership against the canonical sandbox parent.
-        if (file.canonicalFile.parentFile != directory.canonicalFile || OsConstants.S_ISLNK(Os.lstat(file.absolutePath).st_mode)) {
-          if (BuildConfig.DEBUG) android.util.Log.d("GStudyAlignment", "Managed path rejected")
-          promise.resolve("[]"); return@execute
-        }
-        promise.resolve(audioAlignment.align(file, checksum, sentencesJson) { foreground })
-      } catch (error: Throwable) {
-        if (BuildConfig.DEBUG) android.util.Log.w("GStudyAlignment", "Optional analysis unavailable: ${error.javaClass.simpleName}")
-        promise.resolve("[]")
-      }
-    }
-  }
-
   private data class Capture(
     val session: String, val id: String, val temporary: File,
     val startedAt: Long, var recorder: MediaRecorder?,
@@ -718,17 +696,23 @@ class GStudyMediaModule(private val context: ReactApplicationContext) :
   }
 
   override fun isManagedDictionaryPath(path: String, promise: Promise) {
-    try {
-      val roots = listOf(File(context.filesDir, "gstudy-dictionary"), File(context.cacheDir, "gstudy-dictionary-basic"))
-      val candidate = File(path)
-      val valid = roots.any { root ->
-        val validRoot = root.absoluteFile == root.canonicalFile && root.isDirectory
-        candidate.absolutePath == path && validRoot &&
-          (candidate.absoluteFile == root.absoluteFile || (candidate.parentFile?.absoluteFile == root.absoluteFile && candidate.absoluteFile == candidate.canonicalFile && candidate.isFile))
-      }
-      promise.resolve(valid)
-    } catch (_: Exception) { promise.resolve(false) }
+    promise.resolve(
+      dictionaryPathAllowed(context.filesDir, "gstudy-dictionary", path, false) ||
+        dictionaryPathAllowed(context.cacheDir, "gstudy-dictionary-basic", path, false)
+    )
   }
+
+  // Android exposes an app directory through /data/user/0 and /data/data.
+  // Canonicalize only the Context-owned parent; still lstat every leaf, including
+  // a missing staging path, so dangling symlinks cannot masquerade as new files.
+  private fun dictionaryPathAllowed(parent: File, name: String, path: String, allowMissing: Boolean): Boolean =
+    ManagedDictionaryPaths.allows(parent, name, path, allowMissing) { candidate ->
+      try { OsConstants.S_ISLNK(Os.lstat(candidate.path).st_mode) }
+      catch (error: android.system.ErrnoException) {
+        if (error.errno == OsConstants.ENOENT) false
+        else throw java.io.IOException("Cannot inspect dictionary path", error)
+      }
+    }
 
   private fun dictionaryHttps(url: java.net.URL): Boolean =
     url.protocol == "https" && url.userInfo == null && url.ref == null && (url.port == -1 || url.port == 443)
@@ -809,12 +793,14 @@ class GStudyMediaModule(private val context: ReactApplicationContext) :
   override fun downloadDictionary(url: String, destination: String, maxBytes: Double, promise: Promise) {
     val cap = maxBytes.toLong()
     val directory = File(context.filesDir, "gstudy-dictionary")
-    if (directory.absoluteFile != directory.canonicalFile || !directory.isDirectory) { promise.reject("invalid", "Invalid dictionary directory"); return }
-    val expected = File(directory, "download-stage.sqlite").absoluteFile
-    if (expected != expected.canonicalFile) { promise.reject("invalid", "Invalid dictionary staging file"); return }
+    if (!dictionaryPathAllowed(context.filesDir, "gstudy-dictionary", directory.absolutePath, false)) { promise.reject("invalid", "Invalid dictionary directory"); return }
+    val expected = File(directory.canonicalFile, "download-stage.sqlite")
+    if (!dictionaryPathAllowed(context.filesDir, "gstudy-dictionary", destination, true)) { promise.reject("invalid", "Invalid dictionary staging file"); return }
     val target = File(destination).canonicalFile
-    val parsed = try { java.net.URL(url) } catch (_: Exception) { null }
-    if (parsed == null || !dictionaryRelease(parsed) || cap <= 0 || cap.toDouble() != maxBytes || cap > 20L * 1024 * 1024 || target != expected || !expected.path.startsWith(context.filesDir.canonicalPath + File.separator)) {
+    val parsed = try { java.net.URL(url) } catch (_: Exception) {
+      promise.reject("invalid", "Invalid dictionary download"); return
+    }
+    if (!dictionaryRelease(parsed) || cap <= 0 || cap.toDouble() != maxBytes || cap > 20L * 1024 * 1024 || target != expected || !expected.path.startsWith(context.filesDir.canonicalPath + File.separator)) {
       promise.reject("invalid", "Invalid dictionary download"); return
     }
     synchronized(this) {
@@ -825,6 +811,7 @@ class GStudyMediaModule(private val context: ReactApplicationContext) :
     try { dictionaryIo.execute {
       var connection: HttpsURLConnection? = null
       val deadline = SystemClock.elapsedRealtime() + 180000
+      var succeeded = false
       try {
         var current = parsed
         var redirects = 0
@@ -868,15 +855,18 @@ class GStudyMediaModule(private val context: ReactApplicationContext) :
           output.fd.sync()
         } }
         check(!dictionaryCanceled)
-        promise.resolve(null)
+        succeeded = true
       } catch (_: Exception) {
         target.delete()
-        promise.reject("storage", "Dictionary download failed")
       } finally {
         connection?.disconnect()
         dictionaryConnection = null
         dictionaryBusy = false
       }
+      // JS starts extraction as soon as this promise settles. Release the
+      // transfer slot first so that continuation cannot observe a stale busy flag.
+      if (succeeded) promise.resolve(null)
+      else promise.reject("storage", "Dictionary download failed")
     } } catch (_: java.util.concurrent.RejectedExecutionException) {
       dictionaryBusy = false
       promise.reject("unavailable", "Download is unavailable")
@@ -889,9 +879,11 @@ class GStudyMediaModule(private val context: ReactApplicationContext) :
     val input = File(source)
     val output = File(destination)
     try {
-      check(directory.isDirectory && directory.absoluteFile == directory.canonicalFile)
+      check(dictionaryPathAllowed(context.filesDir, "gstudy-dictionary", directory.absolutePath, false))
+      check(dictionaryPathAllowed(context.filesDir, "gstudy-dictionary", source, false))
       check(input.canonicalFile == File(directory, "download-stage.sqlite").canonicalFile && input.isFile && !OsConstants.S_ISLNK(Os.lstat(source).st_mode))
-      check(output.absoluteFile == File(directory, "extract-stage.sqlite").absoluteFile && output.absoluteFile == output.canonicalFile && !output.exists())
+      check(dictionaryPathAllowed(context.filesDir, "gstudy-dictionary", destination, true))
+      check(output.canonicalFile == File(directory.canonicalFile, "extract-stage.sqlite") && !output.exists())
       check(cap > 0 && cap.toDouble() == maxBytes && cap <= 50L * 1024 * 1024)
     } catch (_: Exception) { promise.reject("invalid", "Invalid dictionary extraction"); return }
     synchronized(this) {
@@ -900,6 +892,7 @@ class GStudyMediaModule(private val context: ReactApplicationContext) :
       dictionaryBusy = true
     }
     try { dictionaryIo.execute {
+      var succeeded = false
       try {
         input.inputStream().buffered().use { raw ->
           raw.mark(2)
@@ -921,11 +914,12 @@ class GStudyMediaModule(private val context: ReactApplicationContext) :
             target.fd.sync()
           } }
         }
-        promise.resolve(null)
+        succeeded = true
       } catch (_: Exception) {
         output.delete()
-        promise.reject("invalid", "Dictionary gzip extraction failed")
       } finally { dictionaryBusy = false }
+      if (succeeded) promise.resolve(null)
+      else promise.reject("invalid", "Dictionary gzip extraction failed")
     } } catch (_: java.util.concurrent.RejectedExecutionException) {
       dictionaryBusy = false
       promise.reject("unavailable", "Dictionary extraction unavailable")

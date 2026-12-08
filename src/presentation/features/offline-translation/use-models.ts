@@ -16,7 +16,6 @@ export function useTranslationModels() {
   const [status, setStatus] = useState<OfflineTranslationStatus | null>(null);
   const [error, setError] = useState<OfflineTranslationError | null>(null);
   const [operation, setOperation] = useState(models.operation());
-  const [allowCellular, setAllowCellular] = useState(false);
   const [retry, setRetry] = useState(0);
   const mounted = useRef(false);
   const request = useRef(0);
@@ -40,15 +39,24 @@ export function useTranslationModels() {
       if (next === 'active') void refresh();
     });
     void refresh();
+    // SDK operations outlive this screen; reopening attaches to their current native progress.
+    const timer = setInterval(() => {
+      if (
+        models.operation() === 'downloading' &&
+        AppState.currentState === 'active'
+      )
+        void refresh();
+    }, 500);
     return () => {
       mounted.current = false;
+      clearInterval(timer);
       requestVersion.current++;
       unsubscribe();
       state.remove();
     };
   }, [models, retry]);
 
-  async function mutate(kind: 'download' | 'remove') {
+  async function mutate(kind: 'download' | 'remove', allowCellular = false) {
     if (!mounted.current || models.operation()) return;
     const result =
       kind === 'download'
@@ -73,8 +81,6 @@ export function useTranslationModels() {
     status,
     error,
     operation,
-    allowCellular,
-    toggleCellular: () => setAllowCellular(value => !value),
     retry: () => {
       setStatus(null);
       setError(null);
@@ -84,17 +90,19 @@ export function useTranslationModels() {
       if (models.operation()) return;
       Alert.alert(
         translate('offlineTranslation.download'),
-        translate(
-          allowCellular
-            ? 'offlineTranslation.confirmCellular'
-            : 'offlineTranslation.confirmWifi',
-        ),
+        translate('offlineTranslation.confirmNetwork'),
         [
           { text: translate('common.cancel'), style: 'cancel' },
           {
-            text: translate('offlineTranslation.download'),
+            text: translate('offlineTranslation.wifiOnly'),
             onPress: () => {
-              void mutate('download');
+              void mutate('download', false);
+            },
+          },
+          {
+            text: translate('offlineTranslation.useCellular'),
+            onPress: () => {
+              void mutate('download', true);
             },
           },
         ],

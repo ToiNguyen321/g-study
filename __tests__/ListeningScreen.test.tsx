@@ -1,28 +1,26 @@
 /// <reference types="node" />
 
-import { createHash as mockCreateHash } from 'node:crypto';
 import { TextInput } from 'react-native';
-import { act } from 'react-test-renderer';
 import type { ReactTestInstance } from 'react-test-renderer';
+import { act } from 'react-test-renderer';
 
 import { translate } from '@/locales/i18n';
 
 import App from '../App';
 import { openTestDatabase } from '../test-utils/open-test-database';
-import { findByRole, findNative, press, render } from '../test-utils/render';
+import {
+  findByRole,
+  findNative,
+  press,
+  render,
+  skipOnboarding,
+} from '../test-utils/render';
 
 const mockConnection = openTestDatabase();
 const mockNetworkRequest = jest.fn();
 
 jest.mock('@/infrastructure/storage/open-local-database', () => ({
   openLocalDatabase: async () => mockConnection.database,
-}));
-jest.mock('@/specs/NativeGStudyGemini', () => ({
-  configurationId: async () => null,
-  digest: async (text: string) =>
-    mockCreateHash('sha256').update(text).digest('hex'),
-  request: (...args: unknown[]) => mockNetworkRequest(...args),
-  cancel: jest.fn(),
 }));
 
 afterAll(() => mockConnection.close());
@@ -47,6 +45,7 @@ async function enter(root: ReactTestInstance, id: string, text: string) {
 
 test('mở S10 từ Reader, ẩn câu gốc, giữ nháp, chấm offline và mở S12 theo bài', async () => {
   const root = await render(<App />);
+  await skipOnboarding(root);
   const library = findByRole(root, 'tab').find(
     tab => tab.props.accessibilityLabel === translate('library.title'),
   )!;

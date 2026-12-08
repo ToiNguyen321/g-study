@@ -153,6 +153,60 @@ test('shows a custom toast over a modal and expires only the toast', async () =>
   }
 });
 
+test.each(['info', 'success', 'error'] as const)(
+  '%s toast stays for 5 seconds then dismisses automatically',
+  async tone => {
+    jest.useFakeTimers();
+    try {
+      const { root, actions } = await mountOverlays();
+      await act(() => {
+        actions.showToast('common.retry', { tone });
+      });
+      await act(() => {
+        jest.advanceTimersByTime(4999);
+      });
+      expect(findNative(root, 'app.feedback.message')).toHaveLength(1);
+      await act(() => {
+        jest.advanceTimersByTime(1);
+      });
+      expect(findNative(root, 'app.feedback.message')).toHaveLength(0);
+    } finally {
+      jest.useRealTimers();
+    }
+  },
+);
+
+test('manual dismissal and replacement clear old toast deadlines', async () => {
+  jest.useFakeTimers();
+  try {
+    const { root, actions } = await mountOverlays();
+    await act(() => {
+      actions.showToast('common.retry', { tone: 'error', durationMs: null });
+    });
+    await press(findNative(root, 'app.feedback.dismiss')[0]);
+    expect(findNative(root, 'app.feedback.message')).toHaveLength(0);
+    await act(() => {
+      actions.showToast('common.retry', { tone: 'error' });
+    });
+    await act(() => {
+      jest.advanceTimersByTime(4000);
+    });
+    await act(() => {
+      actions.showToast('common.retry', { tone: 'success' });
+    });
+    await act(() => {
+      jest.advanceTimersByTime(1000);
+    });
+    expect(findNative(root, 'app.feedback.message')).toHaveLength(1);
+    await act(() => {
+      jest.advanceTimersByTime(4000);
+    });
+    expect(findNative(root, 'app.feedback.message')).toHaveLength(0);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
 test('leaves list screens unscrolled and exposes localized header actions', async () => {
   const onBack = jest.fn();
   const root = await render(

@@ -1,6 +1,6 @@
 import { useUnistyles } from 'react-native-unistyles';
 import type { ComponentRef, ReactNode, Ref } from 'react';
-import { ActivityIndicator, Pressable } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import { translate } from '@/locales/i18n';
 import type { TranslationKey } from '@/locales/i18n';
@@ -22,6 +22,8 @@ type ButtonProps = {
   disabled?: boolean;
   selected?: boolean;
   loading?: boolean;
+  /** Left alignment wraps list choices and keeps their content inset stable across variants. */
+  align?: 'left' | 'center';
   testID?: string;
   pressableRef?: Ref<ComponentRef<typeof Pressable>>;
 } & (
@@ -37,6 +39,7 @@ export function Button({
   disabled = false,
   selected,
   loading = false,
+  align = 'center',
   icon,
   iconOnly = false,
   testID,
@@ -47,6 +50,15 @@ export function Button({
   const { theme } = useUnistyles();
   const inactive = disabled || loading;
   const label = t18n === undefined ? text : translate(t18n);
+  const labelContent = (
+    <Text
+      variant="label"
+      tone={inactive ? 'disabled' : labelTones[variant]}
+      align={align === 'left' ? 'left' : undefined}
+    >
+      {label}
+    </Text>
+  );
 
   return (
     <Pressable
@@ -59,6 +71,11 @@ export function Button({
       testID={testID}
       style={({ pressed }) => [
         styles.button,
+        align === 'left' && styles.leftAligned,
+        align === 'left' &&
+          variant !== 'outline' &&
+          variant !== 'destructive' &&
+          styles.leftBorderless,
         styles[variant],
         iconOnly && styles.iconOnly,
         inactive && styles.inactive,
@@ -75,14 +92,12 @@ export function Button({
       ) : (
         icon
       )}
-      {!iconOnly && (
-        <Text
-          variant="label"
-          tone={inactive ? 'disabled' : labelTones[variant]}
-        >
-          {label}
-        </Text>
-      )}
+      {!iconOnly &&
+        (align === 'left' ? (
+          <View style={styles.leftLabel}>{labelContent}</View>
+        ) : (
+          labelContent
+        ))}
     </Pressable>
   );
 }

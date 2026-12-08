@@ -78,3 +78,44 @@ test('silence is insufficient input even when upstream supplies a zero score', (
     }),
   ).toEqual({ kind: 'left', error: { code: 'insufficientAudio' } });
 });
+
+test('an unaligned zero-duration phone keeps its evidence without an invented timestamp', () => {
+  const result = map(
+    {
+      scores: { total: 0.8, accuracy: 0.6 },
+      warnings: [],
+      words: [
+        { ...word, phones: [{ ipa: 'h', prob: 0.5, start: 0.6, end: 0.6 }] },
+      ],
+    },
+    'Hi',
+    [[0, 2]],
+  );
+  expect(result.kind).toBe('right');
+  if (result.kind === 'left') throw result.error;
+  expect(result.value.words[0].phones[0]).toEqual({
+    expected: 'h',
+    score: 50,
+    rawProbability: 0.5,
+    kind: 'unknown',
+  });
+  expect(result.value.limitations).toContain('unalignedPhoneTiming');
+});
+
+test.each([
+  { start: 0.4, end: 0.6 }, // A real interval outside the word is still invalid.
+  { start: 0.6, end: 0.5 },
+  { start: 2, end: 2 }, // Even an unaligned location must be inside the audio.
+])('rejects malformed phone timing rather than clamping it', timing => {
+  expect(
+    map(
+      {
+        scores: { total: 0.8, accuracy: 0.6 },
+        warnings: [],
+        words: [{ ...word, phones: [{ ipa: 'h', prob: 0.5, ...timing }] }],
+      },
+      'Hi',
+      [[0, 2]],
+    ),
+  ).toEqual({ kind: 'left', error: { code: 'invalidResult' } });
+});

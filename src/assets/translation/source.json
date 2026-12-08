@@ -2,5 +2,6 @@
   "source": "https://docs.cloud.google.com/static/translate/images/google-translate-attribution.zip",
   "usageRequirements": "https://docs.cloud.google.com/translate/attribution",
   "owner": "Google",
-  "changes": "Unmodified official PNG badges; color and white regular variants at original densities."
+  "changes": "Unmodified official PNG badges; color and white regular/short variants at original densities.",
+  "display": "Official short 1x badge: 122 × 16 dp; no additional downscaling. Attribution page does not specify a numeric minimum."
 }

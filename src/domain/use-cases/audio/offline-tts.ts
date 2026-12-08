@@ -9,17 +9,11 @@ import type {
   OfflineProgress,
   OfflineVoiceId,
 } from '@/domain/entities/audio/offline-tts';
-import {
-  audioFailure,
-  sampleAudioModel,
-  sampleAudioPrompt,
-  sampleAudioVoicePreviewText,
-} from '@/domain/entities/audio/sample-audio';
 import type {
   AudioResult,
   SampleAudioSource,
-  SampleAudioVoice,
 } from '@/domain/entities/audio/sample-audio';
+import { audioFailure } from '@/domain/entities/audio/sample-audio';
 import type { SampleAudioFiles } from '@/domain/services/audio-ports';
 import type {
   OfflineSpeechProvider,
@@ -28,7 +22,6 @@ import type {
 import { encodeUtf8, sha256Hex } from '@/domain/use-cases/backup/sha256';
 
 import { wavDuration } from './wav';
-import { geminiTrialText, splitGeminiTrialWav } from './gemini-article-trial';
 
 const right = <T>(value: T) => ({ kind: 'right', value } as const);
 const pipelineVersion = 'kitten-rn-1.2.0-model-0.8-wav24-v1';
@@ -301,118 +294,6 @@ export function createOfflineTts(
         return deleted.kind === 'left' ? deleted : collect();
       }),
     generateClip,
-    /** Prepares an isolated preview playlist without publishing the estimated cuts as study audio. */
-    async prepareGeminiArticleTrial(
-      sources: readonly SampleAudioSource[],
-      options: {
-        voice: string;
-        locale: string;
-        signal: AbortSignal;
-        cacheOnly: boolean;
-        synthesize: (text: string) => Promise<AudioResult<Uint8Array>>;
-      },
-    ) {
-      const { voice, locale, signal, cacheOnly, synthesize } = options;
-      const text = geminiTrialText(sources);
-      if (!text) return audioFailure('offlineInvalidText');
-      if (maintenance) return audioFailure('offlineBusy');
-      const first = sources[0];
-      const prefix = sha256Hex(
-        encodeUtf8(
-          JSON.stringify([
-            'gemini-article-pause-trial-v1',
-            sampleAudioModel,
-            sampleAudioPrompt,
-            first.materialId,
-            first.contentVersion,
-            voice,
-            locale,
-            text,
-          ]),
-        ),
-      );
-      binding++;
-      try {
-        const keys = sources.map(source =>
-          sha256Hex(encodeUtf8(`${prefix}:${source.segmentId}`)),
-        );
-        const assets: (OfflineAsset | null)[] = [];
-        for (const [index, source] of sources.entries()) {
-          if (signal.aborted) return audioFailure('cancelled');
-          if (
-            source.materialId !== first.materialId ||
-            source.contentVersion !== first.contentVersion
-          )
-            return audioFailure('stale');
-          const current = await repository.currentSource(source);
-          if (current.kind === 'left') return current;
-          const asset = await cached(keys[index]);
-          if (asset.kind === 'left') return asset;
-          assets.push(asset.value);
-        }
-        if (assets.every(asset => asset !== null)) return right(assets);
-        if (cacheOnly) return audioFailure('missing');
-        if (signal.aborted) return audioFailure('cancelled');
-        const result = await synthesize(text);
-        if (result.kind === 'left') return result;
-        if (signal.aborted) return audioFailure('cancelled');
-        const clips = splitGeminiTrialWav(result.value, sources.length);
-        if (!clips) return audioFailure('trialBoundaries');
-        // A replacement must not combine clips from two separate Gemini takes.
-        for (const asset of assets) {
-          if (!asset) continue;
-          const removed = await repository.markMissing(asset);
-          if (removed.kind === 'left') return removed;
-        }
-        const saved: OfflineAsset[] = [];
-        for (const [index, source] of sources.entries()) {
-          const asset = await generatedClip(
-            {
-              kind: 'sentence',
-              ref: `${source.materialId}:${source.segmentId}`,
-              text: source.text,
-            },
-            keys[index],
-            signal,
-            async () => right(clips[index]),
-            source,
-          );
-          if (asset.kind === 'left') return asset;
-          saved.push(asset.value);
-        }
-        return right(saved);
-      } finally {
-        binding--;
-      }
-    },
-    /** Stores the fixed Gemini sample separately from KittenTTS and lesson audio. */
-    generateGeminiPreview(
-      voice: SampleAudioVoice,
-      signal: AbortSignal,
-      synthesize: SynthesizeClip,
-    ) {
-      const key = sha256Hex(
-        encodeUtf8(
-          JSON.stringify([
-            'gemini-voice-preview',
-            sampleAudioModel,
-            sampleAudioPrompt,
-            voice,
-            sampleAudioVoicePreviewText,
-          ]),
-        ),
-      );
-      return generatedClip(
-        {
-          kind: 'preview',
-          ref: `gemini:${voice}`,
-          text: sampleAudioVoicePreviewText,
-        },
-        key,
-        signal,
-        synthesize,
-      );
-    },
     async generateSentence(
       source: SampleAudioSource,
       config: OfflineConfig,

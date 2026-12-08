@@ -1,0 +1,602 @@
+[
+  {
+    "id": "npm:@babel/runtime@7.29.16",
+    "title": "@babel/runtime 7.29.16",
+    "source": "https://github.com/babel/babel.git",
+    "sha256": "e36f1fb1bf09c14d668a6b6e0687642252e5fd591684c9c4b107767828109e41"
+  },
+  {
+    "id": "npm:@dr.pogodin/react-native-fs@2.41.0",
+    "title": "@dr.pogodin/react-native-fs 2.41.0",
+    "source": "git+https://github.com/birdofpreyru/react-native-fs.git",
+    "sha256": "5a480f045e9e32edbd4de532a7fc3af647801ce12fd59b923f1f4a41e607c9e4"
+  },
+  {
+    "id": "npm:@fortawesome/fontawesome-svg-core@7.3.1",
+    "title": "@fortawesome/fontawesome-svg-core 7.3.1",
+    "source": "https://github.com/FortAwesome/Font-Awesome",
+    "sha256": "5755f60ffe9fb8bcaa6620ba8f811533234a05dbaadcc9827031efd63bd93928"
+  },
+  {
+    "id": "npm:@fortawesome/free-solid-svg-icons@7.3.1",
+    "title": "@fortawesome/free-solid-svg-icons 7.3.1",
+    "source": "https://github.com/FortAwesome/Font-Awesome",
+    "sha256": "ed5e86f411c2a080c62ee03ce89330f4e6a961501f05edcf878ae661fe7de1a1"
+  },
+  {
+    "id": "npm:@fortawesome/react-native-fontawesome@1.0.0",
+    "title": "@fortawesome/react-native-fontawesome 1.0.0",
+    "source": "git+https://github.com/FortAwesome/react-native-fontawesome.git",
+    "sha256": "c7211107d8b678065563f83435cb35e47eb8a86e8e8d8849eaf29675482a5ead"
+  },
+  {
+    "id": "npm:@gorhom/bottom-sheet@5.2.14",
+    "title": "@gorhom/bottom-sheet 5.2.14",
+    "source": "https://github.com/gorhom/react-native-bottom-sheet",
+    "sha256": "757747b933c4e6eccbd97aeef7a3f8030f476550c0bb11bb05182f7bbdf78ab2"
+  },
+  {
+    "id": "npm:@gorhom/portal@1.0.14",
+    "title": "@gorhom/portal 1.0.14",
+    "source": "https://github.com/gorhom/react-native-portal",
+    "sha256": "ec37a0c32c67b1ecc076c0ef054048d9c9c92afe225c8fbdc66bafe3ca00c618"
+  },
+  {
+    "id": "npm:@kittentts/react-native@1.2.0",
+    "title": "@kittentts/react-native 1.2.0",
+    "source": "https://github.com/KittenML/kittentts-react-native",
+    "sha256": "1d6a274f75b0a217fbd60e68c0a039c8751afbc82ed3a2243c206d3f2c835191"
+  },
+  {
+    "id": "npm:@op-engineering/op-sqlite@19.0.4",
+    "title": "@op-engineering/op-sqlite 19.0.4",
+    "source": "git+https://github.com/OP-Engineering/op-sqlite.git",
+    "sha256": "1f53adfdd10d8c7f133a588978aac33e0e5967754f02618b57b6551b6caaa6af"
+  },
+  {
+    "id": "npm:@react-native/asset-utils@0.88.1",
+    "title": "@react-native/asset-utils 0.88.1",
+    "source": "git+https://github.com/react/react-native.git",
+    "sha256": "68cb851fac383960fd9977508f3eb46fd3ea57d69671aae1f30204248a9822e2"
+  },
+  {
+    "id": "npm:@react-native/js-polyfills@0.88.1",
+    "title": "@react-native/js-polyfills 0.88.1",
+    "source": "git+https://github.com/react/react-native.git",
+    "sha256": "d00f7ed02c0023ca40a8a12fb6a6f81c5354b7dcad6dceee60f3ab3c152d7b44"
+  },
+  {
+    "id": "npm:@react-native/normalize-colors@0.88.1",
+    "title": "@react-native/normalize-colors 0.88.1",
+    "source": "git+https://github.com/react/react-native.git",
+    "sha256": "d7bbe7a15f98c9264b03e18b07dac07af57b3e346daa708ba72824ce05371af4"
+  },
+  {
+    "id": "npm:@react-native/virtualized-lists@0.88.1",
+    "title": "@react-native/virtualized-lists 0.88.1",
+    "source": "git+https://github.com/react/react-native.git",
+    "sha256": "dd37c22a9ba9bc7f13b969befd29e86d81a8bc16c5393f5ca7c3d98a91c7c168"
+  },
+  {
+    "id": "npm:@react-navigation/bottom-tabs@7.22.0",
+    "title": "@react-navigation/bottom-tabs 7.22.0",
+    "source": "https://github.com/react-navigation/react-navigation.git",
+    "sha256": "b9d9115dc7905ac4bd64b9ad74bc48a21f3d697961580955b010c8a13bd5f377"
+  },
+  {
+    "id": "npm:@react-navigation/core@7.25.0",
+    "title": "@react-navigation/core 7.25.0",
+    "source": "https://github.com/react-navigation/react-navigation.git",
+    "sha256": "a13c3d933a79284f2ed6cb031ca33ad8f23ce653919a6b70beb98b8df4f24d8c"
+  },
+  {
+    "id": "npm:@react-navigation/elements@2.9.46",
+    "title": "@react-navigation/elements 2.9.46",
+    "source": "https://github.com/react-navigation/react-navigation.git",
+    "sha256": "6b2bb417d0f46086e960fd53b8c813f00ebd56549d71a11cd79f4b438a53a70a"
+  },
+  {
+    "id": "npm:@react-navigation/native@7.5.2",
+    "title": "@react-navigation/native 7.5.2",
+    "source": "https://github.com/react-navigation/react-navigation.git",
+    "sha256": "65f9c70686a6ac36c7a904aa35fe5725929539c081fa799123b0ab14ae092043"
+  },
+  {
+    "id": "npm:@react-navigation/native-stack@7.21.1",
+    "title": "@react-navigation/native-stack 7.21.1",
+    "source": "https://github.com/react-navigation/react-navigation.git",
+    "sha256": "580e156d1d4ad8b66f97ec0821101c1ac220c201176cf5a8bfcc3dae603e15c9"
+  },
+  {
+    "id": "npm:@react-navigation/routers@7.6.6",
+    "title": "@react-navigation/routers 7.6.6",
+    "source": "https://github.com/react-navigation/react-navigation.git",
+    "sha256": "6066bcd41e217a637f9b940b70c4f855a69a00f65023f17baebe799818c98222"
+  },
+  {
+    "id": "npm:ansi-styles@5.2.0",
+    "title": "ansi-styles 5.2.0",
+    "source": "chalk/ansi-styles",
+    "sha256": "7cbafb19b705969cad1c4dcf3d72d1472ab71076c33a9d01e7e8bc23573a80b5"
+  },
+  {
+    "id": "npm:base64-js@1.5.1",
+    "title": "base64-js 1.5.1",
+    "source": "git://github.com/beatgammit/base64-js.git",
+    "sha256": "22e9c0bfa03bce4ec364dfb0d48b346cab1cceb6603bdf72a7888f86cb7da0f7"
+  },
+  {
+    "id": "npm:buffer@6.0.3",
+    "title": "buffer 6.0.3",
+    "source": "git://github.com/feross/buffer.git",
+    "sha256": "5e2889a2960a13b0a4ca8b9a26b0d8dc081093303c37058f7035e84981f465d8"
+  },
+  {
+    "id": "resource:cmudict",
+    "title": "CMUdict · Carnegie Mellon University",
+    "source": "https://github.com/cmusphinx/cmudict",
+    "sha256": "bd4ce8e44170a5f9f481310ca85c51de3c4f851a65e679b40e603b143bd3542a"
+  },
+  {
+    "id": "npm:color@4.2.3",
+    "title": "color 4.2.3",
+    "source": "Qix-/color",
+    "sha256": "f63ddde83ac0b38ecaa80534ac0a2a378e49fdb39deda9f8c2cefcf0dfb9001b"
+  },
+  {
+    "id": "npm:color-convert@2.0.1",
+    "title": "color-convert 2.0.1",
+    "source": "Qix-/color-convert",
+    "sha256": "5b4411d681f487b2bd50d6650604bd321abebbd8b7a02fd7533cd330392a9be9"
+  },
+  {
+    "id": "npm:color-name@1.1.4",
+    "title": "color-name 1.1.4",
+    "source": "git@github.com:colorjs/color-name.git",
+    "sha256": "664779e0ac8253ba1efa9736bdcce83c0f7532b3ca174962ab904c9d41520ea6"
+  },
+  {
+    "id": "npm:color-string@1.9.1",
+    "title": "color-string 1.9.1",
+    "source": "Qix-/color-string",
+    "sha256": "fba12eb151136f7d402702e1fef9ed898c5a6861e442556d4513abf6b8ddc80e"
+  },
+  {
+    "id": "npm:escape-string-regexp@4.0.0",
+    "title": "escape-string-regexp 4.0.0",
+    "source": "sindresorhus/escape-string-regexp",
+    "sha256": "022f4b414fe2c70553d2392157789a0b7b39f1a9c204bc60e69396a57e466990"
+  },
+  {
+    "id": "resource:espeak-data",
+    "title": "eSpeak NG · English pronunciation rules and word list",
+    "source": "https://github.com/espeak-ng/espeak-ng/tree/59eb19938f12e30881c81d86ce4a7de25414c9f4",
+    "sha256": "c32f9d9be51b278d39099effaf15857e180e873cd56461fc2fabe5d7abf3772e"
+  },
+  {
+    "id": "npm:fast-deep-equal@3.1.3",
+    "title": "fast-deep-equal 3.1.3",
+    "source": "git+https://github.com/epoberezkin/fast-deep-equal.git",
+    "sha256": "590e5bc5d7d32bfee85a7cb3c7cd791b1d56cd8079669ba7f5eb65d8011b6a85"
+  },
+  {
+    "id": "resource:google-translate",
+    "title": "Google Translate · ML Kit",
+    "source": "https://developers.google.com/ml-kit/terms",
+    "sha256": "633954e61f29a30ad9be4bbbea8b828d545260ca547cf73ddbcaf19aa285ab09"
+  },
+  {
+    "id": "pod:GoogleDataTransport",
+    "title": "GoogleDataTransport · iOS",
+    "source": "CocoaPods acknowledgements · Podfile.lock",
+    "sha256": "50e6751797c50dedd75ef1b8a0d9e42f5f8472e9fbce91f34718e9f97b0c780a"
+  },
+  {
+    "id": "pod:GoogleMLKit",
+    "title": "GoogleMLKit · iOS",
+    "source": "CocoaPods acknowledgements · Podfile.lock",
+    "sha256": "1d66ca76428c273530048d7af6c01c2e44a37ab376a49753d3c581f04f537d15"
+  },
+  {
+    "id": "pod:GoogleToolboxForMac",
+    "title": "GoogleToolboxForMac · iOS",
+    "source": "CocoaPods acknowledgements · Podfile.lock",
+    "sha256": "50e6751797c50dedd75ef1b8a0d9e42f5f8472e9fbce91f34718e9f97b0c780a"
+  },
+  {
+    "id": "pod:GoogleUtilities",
+    "title": "GoogleUtilities · iOS",
+    "source": "CocoaPods acknowledgements · Podfile.lock",
+    "sha256": "dec3f425a1c79a7b9b041869a1d276b4a564eecfb2b824b664b83d5eb0b68184"
+  },
+  {
+    "id": "pod:GStudyPronunciationCore",
+    "title": "GStudyPronunciationCore · iOS",
+    "source": "CocoaPods acknowledgements · Podfile.lock",
+    "sha256": "50e6751797c50dedd75ef1b8a0d9e42f5f8472e9fbce91f34718e9f97b0c780a"
+  },
+  {
+    "id": "pod:GTMSessionFetcher",
+    "title": "GTMSessionFetcher · iOS",
+    "source": "CocoaPods acknowledgements · Podfile.lock",
+    "sha256": "50e6751797c50dedd75ef1b8a0d9e42f5f8472e9fbce91f34718e9f97b0c780a"
+  },
+  {
+    "id": "pod:hermes-engine",
+    "title": "hermes-engine · iOS",
+    "source": "CocoaPods acknowledgements · Podfile.lock",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  {
+    "id": "npm:http-status-codes@2.3.0",
+    "title": "http-status-codes 2.3.0",
+    "source": "https://github.com/prettymuchbryce/http-status-codes.git",
+    "sha256": "70b8aff7c9bfb851850894c4ecd5bdc631bf280ecb70557ba42a457a3d67fada"
+  },
+  {
+    "id": "npm:humps@2.0.1",
+    "title": "humps 2.0.1",
+    "source": "git://github.com/domchristie/humps.git",
+    "sha256": "e48b0138593edc2ee9c502ee0bb442efe753f31c25a7fa2013c3244ac31a7f33"
+  },
+  {
+    "id": "npm:ieee754@1.2.1",
+    "title": "ieee754 1.2.1",
+    "source": "git://github.com/feross/ieee754.git",
+    "sha256": "a1747083fce6a9bfd87c4f3cd51e67f6b33ce9400c1d6401a7e11d79feb9750c"
+  },
+  {
+    "id": "npm:invariant@2.2.4",
+    "title": "invariant 2.2.4",
+    "source": "https://github.com/zertosh/invariant",
+    "sha256": "a94b933c64233b3a6f710752129315044f7f68f8dd4ae6d031f08b69e9065aec"
+  },
+  {
+    "id": "npm:is-arrayish@0.3.4",
+    "title": "is-arrayish 0.3.4",
+    "source": "https://github.com/qix-/node-is-arrayish.git",
+    "sha256": "bad822994f2dc30e3167093e1c08bd45073b47ad36ea2965be8d7527910ef7c8"
+  },
+  {
+    "id": "resource:fbank",
+    "title": "kaldi-native-fbank",
+    "source": "https://github.com/csukuangfj/kaldi-native-fbank",
+    "sha256": "9bd878c2f129458f9d0b39ba883a9406b8778745594ec75be824d9e916608004"
+  },
+  {
+    "id": "resource:kissfft",
+    "title": "KISS FFT · Mark Borgerding",
+    "source": "https://github.com/mborgerding/kissfft",
+    "sha256": "231f53b7393b384435777f3f276b878042b07e95c0f00b0f3f7e532ad7f72bc4"
+  },
+  {
+    "id": "resource:kitten-models",
+    "title": "KittenML · Kitten TTS 0.8 models",
+    "source": "https://huggingface.co/KittenML",
+    "sha256": "033202f2ce2037c471bcde87d94ee024d7b921cb8eedbb23f090cc68df908fab"
+  },
+  {
+    "id": "npm:memoize-one@5.2.1",
+    "title": "memoize-one 5.2.1",
+    "source": "https://github.com/alexreardon/memoize-one.git",
+    "sha256": "bda2e8dadc7d66a12d3937d4952b4aaa88c81648844abc98d94c18c7de594e0c"
+  },
+  {
+    "id": "npm:metro-runtime@0.87.3",
+    "title": "metro-runtime 0.87.3",
+    "source": "git+https://github.com/react/metro.git",
+    "sha256": "061a437a52cb8d444a463a04dc66746611e4a17a13f5ff758bedffcfd913c3c6"
+  },
+  {
+    "id": "pod:MLKitCommon",
+    "title": "MLKitCommon · iOS",
+    "source": "CocoaPods acknowledgements · Podfile.lock",
+    "sha256": "1d66ca76428c273530048d7af6c01c2e44a37ab376a49753d3c581f04f537d15"
+  },
+  {
+    "id": "pod:MLKitNaturalLanguage",
+    "title": "MLKitNaturalLanguage · iOS",
+    "source": "CocoaPods acknowledgements · Podfile.lock",
+    "sha256": "1d66ca76428c273530048d7af6c01c2e44a37ab376a49753d3c581f04f537d15"
+  },
+  {
+    "id": "pod:MLKitTranslate",
+    "title": "MLKitTranslate · iOS",
+    "source": "CocoaPods acknowledgements · Podfile.lock",
+    "sha256": "1d66ca76428c273530048d7af6c01c2e44a37ab376a49753d3c581f04f537d15"
+  },
+  {
+    "id": "npm:nanoid@3.3.20",
+    "title": "nanoid 3.3.20",
+    "source": "ai/nanoid",
+    "sha256": "ee21d73d75d7cfd2ae84f8aa38ff25a70fe59e23ea53c348625e0a144d52aba2"
+  },
+  {
+    "id": "pod:nanopb",
+    "title": "nanopb · iOS",
+    "source": "CocoaPods acknowledgements · Podfile.lock",
+    "sha256": "e2f2fc8fe3faa7dcb09dbe995db48c6ec5c1f72705db915101e4a83fed44f66d"
+  },
+  {
+    "id": "npm:nitro-core@0.37.2",
+    "title": "nitro-core 0.37.2",
+    "source": "git+https://github.com/margelo/nitro.git",
+    "sha256": "a795604a5cd49ebc5fde8401c4ff26798491b22a62a00fa9e0a1f32d913a377e"
+  },
+  {
+    "id": "pod:NitroModules",
+    "title": "NitroModules · iOS",
+    "source": "CocoaPods acknowledgements · Podfile.lock",
+    "sha256": "833ee7046f3908173364391ad4a2028560029503faf3a29e8acb77506dfe52ea"
+  },
+  {
+    "id": "npm:nullthrows@1.1.1",
+    "title": "nullthrows 1.1.1",
+    "source": "https://github.com/zertosh/nullthrows",
+    "sha256": "a769c2f96b4eb8367ea81544b1e47de78f1f9d8b40f7f0cb8246b3ebb900be2c"
+  },
+  {
+    "id": "pod:onnxruntime-c",
+    "title": "onnxruntime-c · iOS",
+    "source": "CocoaPods acknowledgements · Podfile.lock",
+    "sha256": "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c"
+  },
+  {
+    "id": "npm:onnxruntime-common@1.24.3",
+    "title": "onnxruntime-common 1.24.3",
+    "source": "https://github.com/Microsoft/onnxruntime.git",
+    "sha256": "90675f8143b69e65b70d3adf99c245c302b630c7b20b3763ec69107576ced423"
+  },
+  {
+    "id": "npm:onnxruntime-react-native@1.24.3",
+    "title": "onnxruntime-react-native 1.24.3",
+    "source": "https://github.com/Microsoft/onnxruntime.git",
+    "sha256": "69404265e36a58df6c0c5c767c42c23741f51d4741501fb2b4efeb7135d9ad78"
+  },
+  {
+    "id": "pod:op-sqlite",
+    "title": "op-sqlite · iOS",
+    "source": "CocoaPods acknowledgements · Podfile.lock",
+    "sha256": "caf1d2368ee83f49025b88fd19fc1ef8609946b8517a6d1fd459c0425ee7d118"
+  },
+  {
+    "id": "npm:pako@2.2.0",
+    "title": "pako 2.2.0",
+    "source": "nodeca/pako",
+    "sha256": "a9442a18201a3f5dbc7b984efc31e4bc5c4cb0cf272a043bae1cd288c249fb08"
+  },
+  {
+    "id": "npm:pretty-format@29.7.0",
+    "title": "pretty-format 29.7.0",
+    "source": "https://github.com/jestjs/jest.git",
+    "sha256": "cff138eadfb77a4829d155080af6541973472bd183647a21836c14e52c8c98a0"
+  },
+  {
+    "id": "npm:promise@8.3.0",
+    "title": "promise 8.3.0",
+    "source": "https://github.com/then/promise.git",
+    "sha256": "422d36040f1e81ef96a86369c9b99f62d090dfc8cfb28aa603b5577061c6aa4f"
+  },
+  {
+    "id": "pod:PromisesObjC",
+    "title": "PromisesObjC · iOS",
+    "source": "CocoaPods acknowledgements · Podfile.lock",
+    "sha256": "50e6751797c50dedd75ef1b8a0d9e42f5f8472e9fbce91f34718e9f97b0c780a"
+  },
+  {
+    "id": "resource:pronunciation-en",
+    "title": "Pronunciation EN v1.0.0 · Pronunciada / ZIPA",
+    "source": "https://github.com/moglearn/pronunciada/tree/255fe7a5da6903eae9f94d690fcc77e9d1125cb7",
+    "sha256": "95d9e53d2f81469a5283a34d7ea876aee72568c18b6643c9f53ef29d1b8fbcc7"
+  },
+  {
+    "id": "npm:react@19.3.0",
+    "title": "react 19.3.0",
+    "source": "https://github.com/react/react.git",
+    "sha256": "83babba039c95e7816b86b6b43c0176eba4994ec2d632dbaf91bc836ca35fb2d"
+  },
+  {
+    "id": "pod:React",
+    "title": "React · iOS",
+    "source": "CocoaPods acknowledgements · Podfile.lock",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+  },
+  {
+    "id": "npm:react-freeze@1.0.4",
+    "title": "react-freeze 1.0.4",
+    "source": "software-mansion/react-freeze",
+    "sha256": "d810d8c583f8145b6a9e22f67882fb82c2374184d796aeb7851b1dc2f28a7a0c"
+  },
+  {
+    "id": "npm:react-is@18.3.1",
+    "title": "react-is 18.3.1",
+    "source": "https://github.com/facebook/react.git",
+    "sha256": "9c42cfa5d2952fab77521f5c29ecf333dcbce2f03dcc6c4edb2e59502e97bfb1"
+  },
+  {
+    "id": "npm:react-is@19.3.1",
+    "title": "react-is 19.3.1",
+    "source": "https://github.com/react/react.git",
+    "sha256": "463b78a0bebf3a4baf754298471b0124ca03e93a6bff86e4b6ad8402d0b88231"
+  },
+  {
+    "id": "npm:react-native@0.88.1",
+    "title": "react-native 0.88.1",
+    "source": "git+https://github.com/react/react-native.git",
+    "sha256": "9e537146a1dc025d25d24bff32c18c1ab37f7850b3f8e9822909640e20653f80"
+  },
+  {
+    "id": "npm:react-native-gesture-handler@3.5.1",
+    "title": "react-native-gesture-handler 3.5.1",
+    "source": "git+https://github.com/software-mansion/react-native-gesture-handler.git",
+    "sha256": "e82cb9368e7cfe5bcedab975e41f4b0e5a9bc2b74e368841b0f72fb8fa4b4c7d"
+  },
+  {
+    "id": "npm:react-native-is-edge-to-edge@1.3.1",
+    "title": "react-native-is-edge-to-edge 1.3.1",
+    "source": "https://github.com/zoontek/react-native-edge-to-edge.git",
+    "sha256": "88d22a46df27ae1e75d9002bfa09b4c588bcf72bc0d9f5083a537c13e39e3045"
+  },
+  {
+    "id": "npm:react-native-nitro-modules@0.37.2",
+    "title": "react-native-nitro-modules 0.37.2",
+    "source": "git+https://github.com/margelo/nitro.git",
+    "sha256": "3c7ded17d692d2f9a212c40adb738d7c9280db89dea5ccd4c69fb7bb76b471e6"
+  },
+  {
+    "id": "npm:react-native-notify-kit@10.10.2",
+    "title": "react-native-notify-kit 10.10.2",
+    "source": "git+https://github.com/marcocrupi/react-native-notify-kit.git",
+    "sha256": "b637622ef6c6a92e9d186233c770793619a8dded4a9dfbd943f1f8493dc881dc"
+  },
+  {
+    "id": "npm:react-native-reanimated@4.8.0",
+    "title": "react-native-reanimated 4.8.0",
+    "source": "git+https://github.com/software-mansion/react-native-reanimated.git",
+    "sha256": "7e45a253563d84eacc5d1bc6216795b9b392627ad76389b9ef0d96a0b5094afc"
+  },
+  {
+    "id": "npm:react-native-safe-area-context@5.11.1",
+    "title": "react-native-safe-area-context 5.11.1",
+    "source": "git+https://github.com/appandflow/react-native-safe-area-context.git",
+    "sha256": "9f4d6a6b3ff44b91d3dec188838f0fd127cafe3d039eca51c6e87e79f8ebb9df"
+  },
+  {
+    "id": "pod:react-native-safe-area-context",
+    "title": "react-native-safe-area-context · iOS",
+    "source": "CocoaPods acknowledgements · Podfile.lock",
+    "sha256": "f5c7a4d527258e11fdfe3d84eb73cd14fe6d64224ef051e59f6ee21fe378800c"
+  },
+  {
+    "id": "npm:react-native-screens@4.30.1",
+    "title": "react-native-screens 4.30.1",
+    "source": "git+https://github.com/software-mansion/react-native-screens.git",
+    "sha256": "803b33fa093bde0183e7ac4d71454efc1e7e6240b0545895f8ea691e34d989ce"
+  },
+  {
+    "id": "npm:react-native-svg@15.16.2",
+    "title": "react-native-svg 15.16.2",
+    "source": "https://github.com/software-mansion/react-native-svg",
+    "sha256": "3b301b792ba0050bfed359ef08f6893171aa7b1883c93ebeb03f6b8773b3ab01"
+  },
+  {
+    "id": "npm:react-native-unistyles@3.9.0",
+    "title": "react-native-unistyles 3.9.0",
+    "source": "https://github.com/jpudysz/react-native-unistyles",
+    "sha256": "9b40726a96dd3996499fd1024608b5379c3850fba529ce980f8d012eb70f7791"
+  },
+  {
+    "id": "npm:react-native-worklets@0.14.1",
+    "title": "react-native-worklets 0.14.1",
+    "source": "git+https://github.com/software-mansion/react-native-reanimated.git",
+    "sha256": "2655eead84809f8789699ba171f6d0e220ac2d911ff63ada0d3c8d9652a45f88"
+  },
+  {
+    "id": "pod:ReactNativeFs",
+    "title": "ReactNativeFs · iOS",
+    "source": "CocoaPods acknowledgements · Podfile.lock",
+    "sha256": "a3745601c876ec1513c65b9e0afe32ecc0871a2f96569e29f2bbdbfa945fc26a"
+  },
+  {
+    "id": "npm:regenerator-runtime@0.13.11",
+    "title": "regenerator-runtime 0.13.11",
+    "source": "https://github.com/facebook/regenerator/tree/main/packages/runtime",
+    "sha256": "c291977a447f678c89407c95897439c22aeb4f2541af48874409a26481b75459"
+  },
+  {
+    "id": "pod:RNGestureHandler",
+    "title": "RNGestureHandler · iOS",
+    "source": "CocoaPods acknowledgements · Podfile.lock",
+    "sha256": "f1ae22eddd3a96c3b7b8a494ef03749ae6a1e19574bacc9c195d83c916de09e2"
+  },
+  {
+    "id": "pod:RNNotifee",
+    "title": "RNNotifee · iOS",
+    "source": "CocoaPods acknowledgements · Podfile.lock",
+    "sha256": "7be723b4352bab5d15b851833d1665252d15c515064468404420b767fe95563e"
+  },
+  {
+    "id": "pod:RNReanimated",
+    "title": "RNReanimated · iOS",
+    "source": "CocoaPods acknowledgements · Podfile.lock",
+    "sha256": "f1ae22eddd3a96c3b7b8a494ef03749ae6a1e19574bacc9c195d83c916de09e2"
+  },
+  {
+    "id": "pod:RNScreens",
+    "title": "RNScreens · iOS",
+    "source": "CocoaPods acknowledgements · Podfile.lock",
+    "sha256": "95b52e497653b738fd50e4bd3a8197dc41593c63129acb4f8069dbf49530ef82"
+  },
+  {
+    "id": "pod:RNSVG",
+    "title": "RNSVG · iOS",
+    "source": "CocoaPods acknowledgements · Podfile.lock",
+    "sha256": "1bc2aa7dad15097cd71308d9ae013ff14d11a84357b170c1554f4035fb8a3acb"
+  },
+  {
+    "id": "pod:RNWorklets",
+    "title": "RNWorklets · iOS",
+    "source": "CocoaPods acknowledgements · Podfile.lock",
+    "sha256": "92c22d327a6644efda43527bfa6f136f4382359f40bc288eda0764f67be9c269"
+  },
+  {
+    "id": "npm:scheduler@0.28.0",
+    "title": "scheduler 0.28.0",
+    "source": "https://github.com/react/react.git",
+    "sha256": "d92730e189161d052a63c9923ed522c9027b04fb2fdea995dfd1fb2e6374985b"
+  },
+  {
+    "id": "npm:simple-swizzle@0.2.4",
+    "title": "simple-swizzle 0.2.4",
+    "source": "qix-/node-simple-swizzle",
+    "sha256": "0c8c25dd76b1a7e074325df2d0247e01a14d6ba1efd064b7a3d740130dee58d9"
+  },
+  {
+    "id": "resource:dictionary",
+    "title": "Skypedia / MinhQND / Wiktionary · English–Vietnamese",
+    "source": "https://github.com/skypediacode/english-vietnamese-dictionary/tree/68a5594836e6df8a3fab6eae5efda870ec8044f1",
+    "sha256": "2932ea3521c4ec2ccd51dd9761c94d5823f31082ed9d17784ecdc0f885fe5d51"
+  },
+  {
+    "id": "pod:SSZipArchive",
+    "title": "SSZipArchive · iOS",
+    "source": "CocoaPods acknowledgements · Podfile.lock",
+    "sha256": "d02a57f131864af6c4c29de50f26d01098bed336277bbf1ae7b5d3d3c56d9f2d"
+  },
+  {
+    "id": "npm:stacktrace-parser@0.1.11",
+    "title": "stacktrace-parser 0.1.11",
+    "source": "git+https://github.com/errwischt/stacktrace-parser.git",
+    "sha256": "99660e8d7f7b9f2cca2081331a67959a02016d35556399671dc673892ba06847"
+  },
+  {
+    "id": "npm:ts-fsrs@5.2.3",
+    "title": "ts-fsrs 5.2.3",
+    "source": "git+https://github.com/open-spaced-repetition/ts-fsrs.git",
+    "sha256": "b4f85c8e06c34892c1b03530a848f43248fdabd0d7ce5bbfa550e0fb84b115fa"
+  },
+  {
+    "id": "npm:use-latest-callback@0.2.6",
+    "title": "use-latest-callback 0.2.6",
+    "source": "https://github.com/satya164/use-latest-callback",
+    "sha256": "e940dc10068f99e0b67302f78daeaf44d6f907464c567326f7ea73be53c25a23"
+  },
+  {
+    "id": "npm:use-sync-external-store@1.7.0",
+    "title": "use-sync-external-store 1.7.0",
+    "source": "https://github.com/react/react.git",
+    "sha256": "fb4697da7145d67bd30785a667d72f702fb29092db8eb7074cb1c7e355507e35"
+  },
+  {
+    "id": "npm:warn-once@0.1.1",
+    "title": "warn-once 0.1.1",
+    "source": "https://github.com/satya164/warn-once",
+    "sha256": "c832f91a47d94223e01daf4aeb58368e1b32e932599c231e8ba1e52e4fed7a95"
+  },
+  {
+    "id": "npm:whatwg-fetch@3.6.20",
+    "title": "whatwg-fetch 3.6.20",
+    "source": "github/fetch",
+    "sha256": "0a444680ad1d30e692857d48d6236382a51cfcae1eeed62eca8f03ea1325c115"
+  }
+]

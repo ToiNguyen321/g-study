@@ -7,7 +7,10 @@ import { Text } from '@/presentation/components/text';
 import { useOfflineTranslation } from '@/presentation/hooks/use-offline-translation';
 import { offlineTranslationErrorKeys } from '@/presentation/utils/offline-translation-error';
 
-import { TranslationAttribution } from './attribution';
+import {
+  TranslationAttribution,
+  TranslationReferenceHeading,
+} from './attribution';
 import { TranslationModelCard } from './model-card';
 
 /** Read-only machine reference for a phrase or submitted attempt. It never mutates
@@ -65,9 +68,10 @@ export function OfflineTranslationPreview({
           accessibilityRole="alert"
         />
       )}
-      {local.error?.code === 'modelMissing' && <TranslationModelCard />}
+      {local.error?.code === 'modelMissing' && <TranslationModelCard compact />}
       {text !== null && (
         <>
+          <TranslationReferenceHeading />
           <Text testID={`${testID}.text`}>{text}</Text>
           <TranslationAttribution />
           <Text

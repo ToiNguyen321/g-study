@@ -4,7 +4,7 @@
 ```json
 {
   "featureId": "T18",
-  "specVersion": "0.3.2",
+  "specVersion": "0.3.3",
   "ownerTasks": ["T18"],
   "dependsOn": ["F02_READER.md", "F03_VOCABULARY.md"],
   "ui": true,
@@ -28,6 +28,7 @@ Một cặp en→vi, hai pack cố định dùng chung schema/repository/install
 ### Bố cục
 Settings → Từ điển offline hiển thị hai card. Basic: tên, version, 7.005 mục và byte SQLite thật, trạng thái Có sẵn trong app/Đang dùng. Full: version, số mục, byte tải/cài thật khi đã build; nguồn/attribution, Tải/Cập nhật/Đã cài, progress bytes/Hủy, Gỡ. Khi chưa có asset phát hành hợp lệ, Full báo đang chuẩn bị, không có nút tải giả. Hiện pack đang dùng và lý do fallback khi Full lỗi; Basic không có nút gỡ.
 Reader/Vocabulary dùng editor chọn nghĩa hiện có; thiếu optional field thì không giả nội dung. Không tab mới hoặc màn lookup mới.
+Delta v0.3.3 theo yêu cầu 08/12/2026: sau một lần tra không có kết quả, nếu chưa cài Full, Reader và editor Từ vựng hiện một dòng caption hướng dẫn tải Full tại Cài đặt → Từ điển offline. Không hứa Full chắc chắn có từ đang tra; không tự tải hoặc điều hướng. Không hiện gợi ý khi chưa tra, đang tải kết quả, lỗi/unavailable, đã tìm được nghĩa, hoặc Full đã cài (kể cả đang fallback Basic). Thay term/profile/context hoặc đóng editor phải loại kết quả/gợi ý muộn.
 ### Thao tác
 Xác nhận bytes trước tải/cập nhật Full; một job active. Hủy trước promote, sau bắt đầu commit thì hoàn tất. Gỡ Full có xác nhận, sau đó Basic tự hoạt động. Tra cứu giữ draft/selection; chọn nghĩa rồi xác nhận lưu. Retry đúng version, không tự update.
 ### Trạng thái
@@ -64,4 +65,6 @@ Một handle, đợi lease trước close/replace; chặn kết quả thuộc ge
 - AC-06 — Quality/licensing Basic + Full, 20 đoạn/1.000 từ và device performance/native gates được ghi đúng bằng chứng. iOS kiểm thử trước theo chỉ dẫn chủ dự án; Android code/config được tích hợp, native QA Android ghi NOT RUN đến khi thực hiện. Không dùng mock/host timing chứng minh mobile hoặc release PASS.
 
 ## 8. Quyết định và giới hạn
+v0.3.3 bổ sung hướng dẫn no-match ở UI theo yêu cầu trực tiếp của chủ dự án; giữ scope Basic + Full, schema, artifact, downloader/installer và yêu cầu quyền phân phối của v0.3.2.
+Sửa guard native Android trong cùng delta: chấp nhận alias của chính thư mục hệ thống do Context cung cấp (`/data/user/0` và đường canonical `/data/data`), nhưng dictionary root phải là con trực tiếp thật của thư mục app, file phải là con trực tiếp thật của root. Không chấp nhận symlink thay root/file, traversal hoặc thư mục/tệp ngoài root. Guard thống nhất cho tra cứu Basic, registry và staging tải/giải nén; giữ tên staging, HTTPS/redirect, caps, hash, schema và commit/cancel như cũ.
 v0.3.2 kích hoạt Basic + Full thay v0.3.1; không chờ Full để hoàn thiện Basic. Chủ dự án đã cấp quyền code/local QA và bundle thử nghiệm, chưa cấp quyền public pack. Những phát hiện quality/license tại status vẫn còn hiệu lực cho cả hai tier nếu cùng source, không được biến thành approval. Không thay invariant Data Contract hoặc schema học liệu. Không rewrite manager/repository hoặc xây resource framework. Rollback tắt Full download nhưng giữ Basic đã xác minh và dữ liệu học; không xóa dữ liệu user. Tiến độ, kết quả và release blockers chỉ ghi ở IMPLEMENTATION_STATUS.

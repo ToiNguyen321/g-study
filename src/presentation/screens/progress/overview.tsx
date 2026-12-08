@@ -1,5 +1,5 @@
-import { useNavigation } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
+import { useNavigation } from '@react-navigation/native';
 import { ProgressOverview } from './components/overview';
 import { ProgressSummaryScreen } from './components/summary-screen';
 import type { ProgressTabParams } from './history';
@@ -14,9 +14,6 @@ export function ProgressOverviewScreen() {
       {summary => (
         <ProgressOverview
           summary={summary}
-          onAnalyze={() =>
-            navigation.navigate('StudyInsights', { range: summary.range })
-          }
           onDay={day => tabs.navigate('history', { day, activity: null })}
           onReview={() => navigation.navigate('Review')}
           onPractice={() => navigation.navigate('Tabs', { screen: 'Practice' })}

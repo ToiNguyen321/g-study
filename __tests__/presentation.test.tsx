@@ -1,3 +1,5 @@
+import { NavigationContainer } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StyleSheet, TextInput } from 'react-native';
 import { act } from 'react-test-renderer';
 
@@ -26,6 +28,8 @@ import { applyThemeMode } from '@/styles/unistyles';
 
 import { findByRole, findNative, press, render } from '../test-utils/render';
 
+const SettingsStack = createNativeStackNavigator();
+
 test('applies dark theme tokens and keeps decorative primitives out of accessibility focus', async () => {
   applyThemeMode('dark');
   const root = await render(
@@ -41,7 +45,11 @@ test('applies dark theme tokens and keeps decorative primitives out of accessibi
           </Block>
         </Card>
       </ScreenWrapper>
-      <SettingsScreen />
+      <NavigationContainer>
+        <SettingsStack.Navigator screenOptions={{ headerShown: false }}>
+          <SettingsStack.Screen name="Settings" component={SettingsScreen} />
+        </SettingsStack.Navigator>
+      </NavigationContainer>
     </>,
   );
 
@@ -167,7 +175,7 @@ function FeedbackActions() {
   );
 }
 
-test('replaces feedback, expires transient messages, and keeps errors until dismissed', async () => {
+test('replaces feedback, expires every tone after 5 seconds, and permits early dismissal', async () => {
   jest.useFakeTimers();
   try {
     const root = await render(
@@ -186,11 +194,14 @@ test('replaces feedback, expires transient messages, and keeps errors until dism
 
     await press(showInfo);
     await press(showError);
-    await act(() => jest.runOnlyPendingTimers());
+    await act(() => jest.advanceTimersByTime(4999));
     expect(findNative(root, 'app.feedback.message')).toHaveLength(1);
     const [dismiss] = findNative(root, 'app.feedback.dismiss');
     expect(dismiss.props.accessibilityLabel).toBe(translate('common.dismiss'));
     await press(dismiss);
+    expect(findNative(root, 'app.feedback.message')).toHaveLength(0);
+    await press(showError);
+    await act(() => jest.advanceTimersByTime(5000));
     expect(findNative(root, 'app.feedback.message')).toHaveLength(0);
   } finally {
     jest.useRealTimers();

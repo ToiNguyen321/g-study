@@ -1,4 +1,7 @@
-import { createPronunciationRuntime } from '../pronunciation-runtime';
+import {
+  AcousticDriverFailure,
+  createPronunciationRuntime,
+} from '../pronunciation-runtime';
 import type { AcousticDriver } from '../pronunciation-runtime';
 import type { PronunciationRequest } from '@/domain/services/pronunciation';
 
@@ -83,3 +86,21 @@ test('cancel keeps the inference lease until native scoring and close have settl
   expect(await first).toEqual({ kind: 'left', error: { code: 'cancelled' } });
   expect(driver.close).toHaveBeenCalledTimes(1);
 });
+
+test.each(['engineError', 'insufficientAudio'] as const)(
+  'preserves %s rather than conflating decoding failures with speech quality',
+  async code => {
+    const driver: AcousticDriver = {
+      status: jest.fn(),
+      score: jest.fn(async () => {
+        throw new AcousticDriverFailure(code);
+      }),
+      close: jest.fn(async () => {}),
+    };
+    const runtime = createPronunciationRuntime(driver, true);
+    await expect(
+      runtime.assess(request, new AbortController().signal),
+    ).resolves.toEqual({ kind: 'left', error: { code } });
+    expect(driver.close).toHaveBeenCalledTimes(1);
+  },
+);

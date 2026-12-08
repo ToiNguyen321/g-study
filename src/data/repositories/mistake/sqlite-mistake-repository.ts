@@ -9,24 +9,24 @@ import {
   flag,
   optionalText,
 } from '@/data/mappers/vocabulary/vocabulary-mapper';
-import { assessmentErrorTypes } from '@/domain/entities/ai/ai';
 import type { AssessmentIssue } from '@/domain/entities/ai/ai';
+import { assessmentErrorTypes } from '@/domain/entities/ai/ai';
 import type { MaterialScope } from '@/domain/entities/material/material';
-import {
-  mistakeFailure,
-  mistakePracticeTypes,
-  mistakeStatuses,
-} from '@/domain/entities/mistake/mistake';
 import type {
   Mistake,
   MistakePracticeType,
   MistakeResult,
   MistakeStatus,
 } from '@/domain/entities/mistake/mistake';
+import {
+  mistakeFailure,
+  mistakePracticeTypes,
+  mistakeStatuses,
+} from '@/domain/entities/mistake/mistake';
 import { speakingModes } from '@/domain/entities/speaking/speaking';
 import type { MistakeRepository } from '@/domain/repositories/mistake-repository';
-import { parsePronunciationDetails } from '@/domain/use-cases/pronunciation/validation';
 import { pronunciationMistake } from '@/domain/use-cases/pronunciation/feedback';
+import { parsePronunciationDetails } from '@/domain/use-cases/pronunciation/validation';
 
 function success<T>(value: T) {
   return { kind: 'right', value } as const;
@@ -275,7 +275,7 @@ export function createSqliteMistakeRepository(
         }
         const practiceType = parsePracticeType(source.practice_type);
         // Acoustic errors use a stable flattened phone ordinal within immutable
-        // details; Gemini/dictation keep their existing errors[] index contract.
+        // details; assessment/dictation keep their existing errors[] index contract.
         // Low probability alone is insufficient evidence to create a Mistake.
         const details =
           source.provider === 'pronunciada' &&

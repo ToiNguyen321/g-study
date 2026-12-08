@@ -5,9 +5,8 @@
   "scripts": {
     "android": "react-native run-android",
     "format:check": "prettier --check .eslintrc.js App.tsx babel.config.js jest.config.js jest.setup.js .github/workflows/ci.yml 'src/**/*.{ts,tsx,json}' '__tests__/**/*.{ts,tsx}' 'test-utils/**/*.{js,ts,tsx}' 'metro.config.js'",
-    "ios": "LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 react-native run-ios",
+    "ios": "LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 node scripts/run-ios.mjs",
     "ios:real": "yarn ios --device KingDarkness --scheme GStudy",
-    "prepare:alignment": "node scripts/prepare-audio-alignment.mjs",
     "lint": "eslint .",
     "start": "react-native start",
     "test": "node --experimental-sqlite ./node_modules/jest/bin/jest.js",
@@ -65,7 +64,7 @@
   },
   "packageManager": "yarn@4.3.1+sha512.af78262d7d125afbfeed740602ace8c5e4405cd7f4735c08feb327286b2fdb2390fbca01589bfd1f50b1240548b74806767f5a063c94b67e431aabd0d86f7774",
   "codegenConfig": {
-    "name": "GStudyGeminiSpec",
+    "name": "GStudyNativeSpec",
     "type": "modules",
     "jsSrcsDir": "src/specs",
     "android": {
@@ -73,7 +72,6 @@
     },
     "ios": {
       "modulesProvider": {
-        "GStudyGemini": "GStudyGemini",
         "GStudyMedia": "GStudyMedia",
         "GStudyTranslation": "GStudyTranslation",
         "GStudyPronunciation": "GStudyPronunciation"

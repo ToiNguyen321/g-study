@@ -63,7 +63,7 @@ function fixture(descriptor = pack) {
     >(async input => {
       expect(input.maxBytes).toBe(128);
       expect(input.wifiOnly).toBe(true);
-      expect(input.redirectHosts).toEqual(['models.example', 'cdn.example']);
+      expect(input.redirectHosts).toEqual(descriptor.hosts);
     }),
     smokeTest: jest.fn(async () => {}),
     inUse: jest.fn(() => false),
@@ -160,4 +160,84 @@ test('rejects traversal and insufficient space before downloading', async () => 
   testPack.files.freeBytes.mockResolvedValueOnce(255);
   await expect(testPack.install(selection, () => {})).resolves.toBe('noSpace');
   expect(testPack.runtime.download).not.toHaveBeenCalled();
+});
+
+test('GitHub release accepts the exact version plus full hash tag, rejects other tags', async () => {
+  const github = {
+    ...pack,
+    hosts: ['github.com', 'cdn.example'],
+    files: [
+      {
+        ...pack.files[0],
+        url: `https://github.com/owner/repo/releases/download/${pack.version}-${revision}/model.bin`,
+      },
+    ],
+  };
+  await expect(fixture(github).install(selection, () => {})).resolves.toBe(
+    'ready',
+  );
+  for (const tag of [
+    `${pack.version}-${'f'.repeat(40)}`,
+    `${pack.version}-${revision}-extra`,
+    'latest',
+  ]) {
+    const wrong = {
+      ...github,
+      files: [
+        {
+          ...github.files[0],
+          url: `https://github.com/owner/repo/releases/download/${tag}/model.bin`,
+        },
+      ],
+    };
+    await expect(fixture(wrong).install(selection, () => {})).resolves.toBe(
+      'invalidPack',
+    );
+  }
+});
+
+test('aggregates measured file bytes and fences late, regressing and invalid samples', async () => {
+  const twoFiles = {
+    ...pack,
+    files: [
+      pack.files[0],
+      {
+        ...pack.files[0],
+        name: 'second.bin',
+        url: `https://models.example/resolve/${revision}/second.bin`,
+      },
+    ],
+  };
+  const testPack = fixture(twoFiles);
+  let previous: ((bytes: number) => void) | undefined;
+  testPack.runtime.download.mockImplementation(async input => {
+    previous?.(128); // Late callback from the previous transfer must be ignored.
+    input.onProgress?.(64);
+    input.onProgress?.(32);
+    input.onProgress?.(129);
+    input.onProgress?.(NaN);
+    previous = input.onProgress;
+  });
+  const progress = jest.fn();
+  const states: string[] = [];
+  await expect(
+    testPack.install(
+      { ...selection, confirmedBytes: 256 },
+      state => states.push(state),
+      undefined,
+      progress,
+    ),
+  ).resolves.toBe('ready');
+  expect(progress.mock.calls.map(([value]) => value.completed)).toEqual([
+    0, 64, 128, 192, 256,
+  ]);
+  expect(
+    progress.mock.calls.every(
+      ([value]) => value.total === 256 && value.unit === 'bytes',
+    ),
+  ).toBe(true);
+  const count = progress.mock.calls.length;
+  previous?.(128);
+  expect(progress).toHaveBeenCalledTimes(count);
+  expect(states).toEqual(['downloading', 'verifying', 'installing']);
 });

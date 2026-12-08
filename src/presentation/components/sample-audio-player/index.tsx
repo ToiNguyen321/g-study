@@ -3,17 +3,15 @@ import { useEffect, useState } from 'react';
 
 import { Pressable, View } from 'react-native';
 
-import { isGeminiAvailable } from '@/app/feature-flags';
-import { formatPlaybackSpeed } from '@/domain/entities/audio/sample-audio';
 import type {
   SampleAudioProvider,
   SampleAudioSource,
 } from '@/domain/entities/audio/sample-audio';
+import { formatPlaybackSpeed } from '@/domain/entities/audio/sample-audio';
 import { translate } from '@/locales/i18n';
 import { Block } from '@/presentation/components/block';
 import { Button } from '@/presentation/components/button';
 import { Card } from '@/presentation/components/card';
-import { GeminiVoicePicker } from '@/presentation/components/gemini-voice-picker';
 import { Icon } from '@/presentation/components/icon';
 import { IconButton } from '@/presentation/components/icon-button';
 import { Loading } from '@/presentation/components/loading';
@@ -40,7 +38,6 @@ export function SampleAudioPlayer({
   onActivityChange,
   onPlaybackChange,
   onClose,
-  provider: requestedProvider,
   onSetupOffline,
   autoPlay = false,
 }: {
@@ -53,8 +50,7 @@ export function SampleAudioPlayer({
   onSetupOffline?: () => void;
   autoPlay?: boolean;
 }) {
-  const geminiAvailable = isGeminiAvailable();
-  const provider = geminiAvailable ? requestedProvider : 'kitten';
+  const provider = 'kitten';
   const navigation = useNavigation();
   const {
     asset,
@@ -66,13 +62,8 @@ export function SampleAudioPlayer({
     control,
     seekBy,
     reload,
-    voice,
-    selectVoice,
-    savingVoice,
-    voiceError,
   } = useSampleAudioPlayer(source, cacheOnly, provider, autoPlay);
   const { showPopup } = useOverlays();
-  const [showVoices, setShowVoices] = useState(false);
   const [trackWidth, setTrackWidth] = useState(0);
   useEffect(() => {
     onActivityChange?.(generating || state?.playing === true);
@@ -92,10 +83,7 @@ export function SampleAudioPlayer({
   const looping = state?.looping === true;
   const setupOffline =
     provider === 'kitten' && error?.code === 'offlineModelMissing'
-      ? onSetupOffline ??
-        (geminiAvailable
-          ? undefined
-          : () => navigation.navigate('OfflineVoice'))
+      ? onSetupOffline ?? (() => navigation.navigate('OfflineVoice'))
       : undefined;
 
   function openSpeedPicker() {
@@ -114,29 +102,13 @@ export function SampleAudioPlayer({
     <Card testID="sampleAudio.root">
       <Block gap="sm">
         <View style={onClose ? styles.header : undefined}>
-          {offlineConfig ? (
-            <Text variant="caption" tone="secondary">{`${translate(
-              'reader.audio.provider.kitten',
-            )} · ${offlineConfig.voice}`}</Text>
-          ) : provider === 'kitten' && !asset ? (
-            <Text
-              t18n="reader.audio.provider.kitten"
-              variant="caption"
-              tone="secondary"
-            />
-          ) : (
-            <Button
-              text={`${translate(
-                provider === 'gemini' || asset
-                  ? 'sampleAudio.voice.gemini'
-                  : 'sampleAudio.voice',
-              )} · ${voice}`}
-              variant="outline"
-              selected={showVoices}
-              onPress={() => setShowVoices(value => !value)}
-              testID="sampleAudio.voice.options"
-            />
-          )}
+          <Text variant="caption" tone="secondary">
+            {offlineConfig
+              ? `${translate('reader.audio.provider.kitten')} · ${
+                  offlineConfig.voice
+                }`
+              : translate('reader.audio.provider.kitten')}
+          </Text>
           {onClose && (
             <IconButton
               icon="close"
@@ -146,22 +118,6 @@ export function SampleAudioPlayer({
             />
           )}
         </View>
-        {!offlineConfig && provider !== 'kitten' && showVoices && (
-          <GeminiVoicePicker
-            voice={voice}
-            onSelect={selectVoice}
-            disabled={generating || savingVoice}
-            testIDPrefix="sampleAudio.voice"
-            previewEnabled={!cacheOnly}
-          />
-        )}
-        {voiceError && (
-          <Text
-            t18n="sampleAudio.voice.error"
-            tone="error"
-            accessibilityRole="alert"
-          />
-        )}
         {asset === undefined && !error && <Loading />}
         {setupOffline ? (
           <Button
@@ -182,11 +138,7 @@ export function SampleAudioPlayer({
             {!cacheOnly && !setupOffline && (
               <>
                 <Text
-                  t18n={
-                    offlineConfig
-                      ? 'offlineTts.localDisclosure'
-                      : 'sampleAudio.disclosure'
-                  }
+                  t18n={'offlineTts.localDisclosure'}
                   variant="caption"
                   tone="secondary"
                 />
@@ -194,7 +146,7 @@ export function SampleAudioPlayer({
                   t18n="sampleAudio.generate"
                   onPress={generate}
                   loading={generating}
-                  disabled={savingVoice}
+                  disabled={generating}
                   testID="sampleAudio.generate"
                 />
               </>
@@ -206,7 +158,7 @@ export function SampleAudioPlayer({
             <Pressable
               accessibilityRole="adjustable"
               accessibilityLabel={translate('sampleAudio.timeline')}
-              accessibilityState={{ disabled: !duration || savingVoice }}
+              accessibilityState={{ disabled: !duration }}
               accessibilityValue={{
                 min: 0,
                 max: duration ?? 0,
@@ -216,9 +168,9 @@ export function SampleAudioPlayer({
                 { name: 'increment' },
                 { name: 'decrement' },
               ]}
-              disabled={!duration || savingVoice}
+              disabled={!duration}
               onAccessibilityAction={({ nativeEvent }) => {
-                if (!duration || savingVoice) return;
+                if (!duration) return;
                 if (nativeEvent.actionName === 'increment') seekBy(5000);
                 if (nativeEvent.actionName === 'decrement') seekBy(-5000);
               }}
@@ -226,7 +178,7 @@ export function SampleAudioPlayer({
                 setTrackWidth(nativeEvent.layout.width)
               }
               onPress={({ nativeEvent }) => {
-                if (!duration || savingVoice || trackWidth <= 0) return;
+                if (!duration || trackWidth <= 0) return;
                 const ratio = Math.min(
                   1,
                   Math.max(0, nativeEvent.locationX / trackWidth),
@@ -283,19 +235,19 @@ export function SampleAudioPlayer({
                 accessibilityLabel={translate(
                   state?.playing ? 'sampleAudio.pause' : 'sampleAudio.play',
                 )}
-                accessibilityState={{ disabled: savingVoice }}
-                disabled={savingVoice}
+                accessibilityState={{ disabled: generating }}
+                disabled={generating}
                 onPress={() => control(state?.playing ? 'pause' : 'play')}
                 style={({ pressed }) => [
-                  styles.playButton(savingVoice),
-                  !savingVoice && pressed && styles.playButtonPressed,
+                  styles.playButton(generating),
+                  pressed && styles.playButtonPressed,
                 ]}
                 testID="sampleAudio.playPause"
               >
                 <Icon
                   name={state?.playing ? 'pause' : 'play'}
                   size="md"
-                  tone={savingVoice ? 'muted' : 'onPrimary'}
+                  tone={generating ? 'muted' : 'onPrimary'}
                 />
               </Pressable>
               <Pressable
@@ -304,14 +256,14 @@ export function SampleAudioPlayer({
                   'sampleAudio.speed',
                 )} ${formatPlaybackSpeed(speed)}`}
                 accessibilityState={{
-                  disabled: savingVoice,
+                  disabled: generating,
                   selected: speed !== 1,
                 }}
-                disabled={savingVoice}
+                disabled={generating}
                 onPress={openSpeedPicker}
                 style={({ pressed }) => [
-                  styles.secondaryControl(speed !== 1, savingVoice),
-                  !savingVoice &&
+                  styles.secondaryControl(speed !== 1, generating),
+                  !generating &&
                     speed === 1 &&
                     pressed &&
                     styles.secondaryPressed,
@@ -321,7 +273,7 @@ export function SampleAudioPlayer({
                 <Text
                   variant="label"
                   tone={
-                    savingVoice
+                    generating
                       ? 'disabled'
                       : speed !== 1
                       ? 'onSelected'

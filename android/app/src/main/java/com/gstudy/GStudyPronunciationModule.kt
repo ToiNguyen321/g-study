@@ -55,7 +55,7 @@ class GStudyPronunciationModule(private val context: ReactApplicationContext) : 
     val folder = File(root, directory)
     require(root.canonicalFile == root.absoluteFile && folder.canonicalFile == folder.absoluteFile && folder.isDirectory)
     val model = verifiedFile(folder, "model.onnx", 52323977L, "b1daf6225cd93a792c7ea2b7159eb8fed11945a38a0af4deaabea06884228308")
-    val bundle = verifiedFile(folder, "pronunciada-en.bin", 9588664L, "888f856719675ac5055059d9512ca2d1405c14a74640eaa2696257c85d4f3805")
+    val bundle = verifiedFile(folder, "pronunciada-en.bin", 8930528L, "54b02d86523bcd26d099c570be59d9f4b4bf528fd1be27da49534065525b5415")
     if (!foreground || epoch.get() != captured) { promise.reject("cancelled", "Pronunciation cancelled"); return@execute }
     if (!requireNotNull(core).validate(model.path, bundle.path)) { promise.reject("modelMissing", "Pronunciation resource unavailable"); return@execute }
     if (!foreground || epoch.get() != captured) { promise.reject("cancelled", "Pronunciation cancelled"); return@execute }
@@ -105,13 +105,13 @@ class GStudyPronunciationModule(private val context: ReactApplicationContext) : 
     val folder = File(root, generation)
     require(folder.canonicalFile == folder.absoluteFile && folder.isDirectory)
     val model = verifiedFile(folder, "model.onnx", 52323977L, "b1daf6225cd93a792c7ea2b7159eb8fed11945a38a0af4deaabea06884228308")
-    val bundle = verifiedFile(folder, "pronunciada-en.bin", 9588664L, "888f856719675ac5055059d9512ca2d1405c14a74640eaa2696257c85d4f3805")
+    val bundle = verifiedFile(folder, "pronunciada-en.bin", 8930528L, "54b02d86523bcd26d099c570be59d9f4b4bf528fd1be27da49534065525b5415")
     val target = input.getString("targetJson").toByteArray(Charsets.UTF_8)
     require(target.size in 1..(128 * 1024))
     if (!foreground || epoch.get() != captured) { promise.reject("cancelled", "Pronunciation cancelled"); return@execute }
     val decoded = try { PronunciationRecordingDecoder.decode(File(context.noBackupFilesDir.canonicalFile, "recordings"),
       input.getString("fileId"), exactLong(input, "byteLength"), input.getString("checksum"), exactLong(input, "expectedDurationMs")) }
-      catch (_: Exception) { promise.reject("insufficientAudio", "Recording could not be assessed"); return@execute }
+      catch (_: Exception) { promise.reject("engineError", "Recording could not be decoded or verified"); return@execute }
     if (!foreground || epoch.get() != captured) { promise.reject("cancelled", "Pronunciation cancelled"); return@execute }
     val bytes = requireNotNull(core).score(model.path, bundle.path, decoded.samples, decoded.sampleRate, target)
     if (!foreground || epoch.get() != captured || active.readText() != generation) { promise.reject("cancelled", "Pronunciation cancelled"); return@execute }

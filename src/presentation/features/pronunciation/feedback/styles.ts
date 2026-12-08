@@ -1,23 +1,90 @@
 import { StyleSheet } from 'react-native-unistyles';
 
-export const styles = StyleSheet.create(theme => ({
-  words: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: theme.spacing.xs,
-  },
-  chip: {
-    minHeight: theme.dimensions.minTouchTarget,
-    justifyContent: 'center',
-    paddingHorizontal: theme.spacing.sm,
-    borderRadius: theme.radius.sm,
-    borderWidth: theme.borderWidths.default,
-    borderColor: theme.colors.border.default,
-    backgroundColor: theme.colors.bg.surface,
-  },
-  selected: {
-    borderColor: theme.colors.action.primary,
-    backgroundColor: theme.colors.action.selected,
-  },
-}));
+/** Feature layouts reuse GStudy semantic colors and typography; no score changes. */
+export const styles = StyleSheet.create(
+  ({ colors, spacing, radius, dimensions, borderWidths }) => ({
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      flexWrap: 'wrap',
+      gap: spacing.sm,
+    },
+    summary: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
+    overall: {
+      flexGrow: 1,
+      flexBasis: dimensions.multilineInputHeight,
+      gap: spacing.sm,
+      padding: spacing.lg,
+      borderRadius: radius.md,
+      backgroundColor: colors.action.selected,
+    },
+    accuracy: {
+      flexGrow: 1,
+      flexBasis: dimensions.multilineInputHeight,
+      gap: spacing.sm,
+      padding: spacing.lg,
+      borderRadius: radius.md,
+      backgroundColor: colors.bg.surfaceMuted,
+    },
+    badge: {
+      alignSelf: 'flex-start',
+      paddingHorizontal: spacing.sm,
+      paddingVertical: spacing.xs,
+      borderRadius: radius.pill,
+      backgroundColor: colors.action.selected,
+    },
+    words: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'stretch',
+      gap: spacing.sm,
+    },
+    chip: {
+      minHeight: dimensions.minTouchTarget,
+      justifyContent: 'center',
+      gap: spacing.xs,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+      borderRadius: radius.md,
+      borderWidth: borderWidths.focus,
+      borderColor: 'transparent',
+      backgroundColor: colors.bg.surface,
+      maxWidth: '100%',
+      flexShrink: 1,
+    },
+    clear: { backgroundColor: colors.status.successSoft },
+    practice: { backgroundColor: colors.status.warningSoft },
+    attention: { backgroundColor: colors.status.warningSoft },
+    unknown: { backgroundColor: colors.bg.surfaceMuted },
+    selected: {
+      borderWidth: borderWidths.focus,
+      borderColor: colors.action.primary,
+      backgroundColor: colors.action.selected,
+    },
+    wordPanel: {
+      gap: spacing.md,
+      padding: spacing.md,
+      borderRadius: radius.md,
+      backgroundColor: colors.bg.surfaceMuted,
+    },
+    phone: {
+      gap: spacing.sm,
+      paddingVertical: spacing.md,
+      borderTopWidth: borderWidths.default,
+      borderTopColor: colors.border.default,
+    },
+    phoneLabel: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      gap: spacing.sm,
+    },
+    details: {
+      gap: spacing.sm,
+      paddingTop: spacing.md,
+      borderTopWidth: borderWidths.default,
+      borderTopColor: colors.border.default,
+    },
+  }),
+);

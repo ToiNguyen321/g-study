@@ -1,6 +1,8 @@
 <!-- legacy-spec: {"featureId":"AI_PROVIDER","ownerTasks":["T05"]} -->
 # AI Provider — hợp đồng tích hợp T05
 
+
+> Delta 08/12/2026 — chủ dự án yêu cầu loại hoàn toàn Gemini và không giữ luồng tương thích vì app chưa public. Các phần Gemini BYOK/TTS/alignment bên dưới là contract lịch sử, được thay bởi T24 v0.1.3; T14/T25/T26/T27/T28 sở hữu capability offline hiện hành. Không bật lại provider/route/key hoặc tải Sherpa từ tài liệu cũ.
 **Task:** T05; **Phụ thuộc:** T01; **Sở hữu:** AI gateway/Gemini BYOK, AICache, S18/O03. Không sở hữu nghiệp vụ dịch/nói/TTS của feature tiêu thụ.
 
 ## Ranh giới provider

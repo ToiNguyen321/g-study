@@ -1,81 +1,101 @@
-import { View } from 'react-native';
-import { Block } from '@/presentation/components/block';
 import { Button } from '@/presentation/components/button';
-import { Icon } from '@/presentation/components/icon';
 import { ScreenWrapper } from '@/presentation/components/screen-wrapper';
 import { Text } from '@/presentation/components/text';
+import type { ComponentRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, ScrollView, View } from 'react-native';
+import { SlideFooter } from './components/slide-footer';
+import { ResourcePreparation } from './components/resource-preparation';
+import { SlidePagination } from './components/slide-pagination';
 import { StudyPreview } from './components/study-preview';
 import { useOnboardingViewModel } from './hook';
+import { onboardingSlides } from './slides';
 import { styles } from './styles';
+import { useOnboardingSlides } from './use-slides';
 
-/** Optional welcome screen; its visual refresh preserves T19's sample/skip persistence and navigation. */
+/** Optional slides compose static previews around the existing completion flow. */
 export function OnboardingScreen() {
   const model = useOnboardingViewModel();
+  const [preparing, setPreparing] = useState(false);
+  const slide = useOnboardingSlides(model.busy, () => {
+    model.finish(false);
+  });
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  useEffect(() => {
+    // Each new slide starts at its illustration even after scrolling enlarged text.
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  }, [slide.page]);
+  const copy = onboardingSlides[slide.page];
+  if (preparing)
+    return (
+      <ResourcePreparation
+        back={() => setPreparing(false)}
+        finish={() => model.finish(true)}
+        finishing={model.busy}
+        error={model.error}
+      />
+    );
   return (
     <ScreenWrapper
-      scroll
+      padding="none"
       testID="onboarding.screen"
       footer={
-        <View style={styles.footer}>
-          {model.error && (
-            <Text
-              t18n="onboarding.error"
-              tone="error"
-              accessibilityRole="alert"
-            />
-          )}
-          <Button
-            t18n="onboarding.try"
-            onPress={() => {
-              void model.finish(true);
-            }}
-            loading={model.busy}
-            icon={<Icon name="chevronRight" size="sm" tone="onPrimary" />}
-            testID="onboarding.try"
-          />
+        <SlideFooter
+          page={slide.page}
+          busy={model.busy}
+          error={model.error}
+          move={slide.move}
+          finish={async () => {
+            setPreparing(true);
+          }}
+        />
+      }
+    >
+      <View style={styles.content}>
+        <View style={styles.header}>
+          <Text variant="screenTitle">GStudy.</Text>
           <Button
             t18n="onboarding.skip"
-            variant="outline"
+            variant="ghost"
             onPress={() => {
-              void model.finish(false);
+              model.finish(false);
             }}
             disabled={model.busy}
             testID="onboarding.skip"
           />
         </View>
-      }
-    >
-      <View style={styles.content}>
-        <View style={styles.brand}>
-          <View style={styles.brandMark}>
-            <Icon name="bookOpen" tone="action" />
-          </View>
-          <Block gap="xs">
-            <Text variant="sectionTitle">GStudy</Text>
-            <Text
-              t18n="onboarding.eyebrow"
-              variant="caption"
-              tone="secondary"
-            />
-          </Block>
-        </View>
-        <View style={styles.headline}>
-          <Text
-            t18n="onboarding.headline"
-            variant="display"
-            accessibilityRole="header"
-          />
-          <Text t18n="onboarding.subheading" tone="secondary" />
-        </View>
-        <StudyPreview />
-        <View style={styles.privacy}>
-          <Icon name="check" tone="action" size="sm" />
-          <Text
-            t18n="onboarding.noAccount"
-            variant="bodySmall"
-            tone="secondary"
-          />
-        </View>
+        <ScrollView
+          ref={scroll}
+          style={styles.viewport}
+          contentContainerStyle={styles.scrollContent}
+          testID="onboarding.slide.scroll"
+        >
+          <Animated.View
+            {...slide.gestures}
+            style={[
+              styles.slide,
+              {
+                opacity: slide.opacity,
+                transform: [{ translateX: slide.translateX }],
+              },
+            ]}
+            testID="onboarding.slide"
+          >
+            <StudyPreview page={slide.page} />
+            <View style={styles.copy}>
+              <Text
+                t18n={copy.title}
+                variant="display"
+                align="center"
+                accessibilityRole="header"
+                accessibilityLiveRegion="polite"
+                testID="onboarding.slide.title"
+              />
+              <Text t18n={copy.body} tone="secondary" align="center" />
+              <SlidePagination page={slide.page} move={slide.move} />
+            </View>
+          </Animated.View>
+        </ScrollView>
       </View>
     </ScreenWrapper>
   );

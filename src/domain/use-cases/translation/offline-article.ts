@@ -26,12 +26,14 @@ export async function runOfflineArticleTranslation({
   onSaved,
   onProgress,
   catalogSegmentIds = new Set<string>(),
+  priority = 'article',
 }: {
   document: ReaderDocument;
   existing: ReadonlyMap<string, SegmentTranslation>;
   pair: LanguagePair;
   replaceConfirmed?: boolean;
   catalogSegmentIds?: ReadonlySet<string>;
+  priority?: 'interactive' | 'article';
   service: ReturnType<typeof createOfflineTranslation>;
   signal: AbortSignal;
   canPublish: () => boolean;
@@ -64,7 +66,7 @@ export async function runOfflineArticleTranslation({
     const translated = await service.translate(
       { ...pair, text: segment.text },
       signal,
-      'article',
+      priority,
     );
     if (canceled()) return { ...result(), error: { code: 'cancelled' } };
     if (translated.kind === 'left')

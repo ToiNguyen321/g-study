@@ -1,7 +1,19 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { NavigationContext } from '@react-navigation/native';
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { AppState } from 'react-native';
 
 import { useLocalWorkspace } from '@/app/local-workspace-provider';
-import { composeOfflineTranslation } from '@/di/offline-translation';
+import {
+  composeOfflineTranslation,
+  offlineTranslationModels,
+} from '@/di/offline-translation';
 import type { AiResponse } from '@/domain/entities/ai/ai';
 import type { LanguagePair } from '@/domain/entities/translation/translation';
 import type { OfflineTranslationError } from '@/domain/services/offline-translation';
@@ -9,6 +21,7 @@ import type { OfflineTranslationError } from '@/domain/services/offline-translat
 /** Owns one interactive request; scope/unmount cancels callbacks without releasing native early. */
 export function useOfflineTranslation() {
   const { profile, languageProfile } = useLocalWorkspace();
+  const navigation = useContext(NavigationContext);
   const service = useMemo(
     () =>
       composeOfflineTranslation({
@@ -23,17 +36,43 @@ export function useOfflineTranslation() {
   const [error, setError] = useState<OfflineTranslationError | null>(null);
   useEffect(() => {
     mounted.current = true;
+    const abort = () => pending.current?.abort();
+    const blur = navigation?.addListener('blur', abort);
+    const state = AppState.addEventListener('change', value => {
+      if (value !== 'active') abort();
+    });
     return () => {
       mounted.current = false;
       pending.current?.abort();
+      blur?.();
+      state.remove();
     };
-  }, []);
+  }, [navigation]);
   useEffect(() => {
     setError(null);
     // Keep the request busy across profile changes until native settles. Clearing
     // this ref early would allow a second job to contend for the same T24 lease.
     return () => {
       pending.current?.abort();
+    };
+  }, [service]);
+  useEffect(() => {
+    let active = true;
+    const unsubscribe = offlineTranslationModels.subscribe(() => {
+      if (offlineTranslationModels.operation()) return;
+      // Successful setup clears the old missing-model message without starting
+      // inference or replacing the user's manual draft.
+      service.status().then(result => {
+        if (active && result.kind === 'right' && result.value.ready) {
+          setError(previous =>
+            previous?.code === 'modelMissing' ? null : previous,
+          );
+        }
+      });
+    });
+    return () => {
+      active = false;
+      unsubscribe();
     };
   }, [service]);
 
@@ -49,7 +88,7 @@ export function useOfflineTranslation() {
       input: LanguagePair & { text: string },
       onSuccess: (response: AiResponse<'translate'>) => void | Promise<void>,
     ) => {
-      if (pending.current) return;
+      if (pending.current || navigation?.isFocused() === false) return;
       const controller = new AbortController();
       pending.current = controller;
       setLoading(true);
@@ -66,7 +105,7 @@ export function useOfflineTranslation() {
         }
       }
     },
-    [service],
+    [service, navigation],
   );
   return {
     service,

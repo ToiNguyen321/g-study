@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useRef } from 'react';
 import type { ReactNode } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { isGeminiAvailable } from '@/app/feature-flags';
-import { formatPlaybackSpeed } from '@/domain/entities/audio/sample-audio';
 import type { OfflineConfig } from '@/domain/entities/audio/offline-tts';
+import { formatPlaybackSpeed } from '@/domain/entities/audio/sample-audio';
 import { translate } from '@/locales/i18n';
 import { Block } from '@/presentation/components/block';
 import { Button } from '@/presentation/components/button';
@@ -16,8 +15,8 @@ import { PlaybackSpeedPicker } from '@/presentation/components/playback-speed-pi
 import { Text } from '@/presentation/components/text';
 import { offlineTtsErrorKey } from '@/presentation/utils/offline-tts-error';
 
-import { useMaterialAudio } from './hook';
 import type { MaterialAudioDocument } from './hook';
+import { useMaterialAudio } from './hook';
 import { PlaybackTimeline } from './playback-timeline';
 import { SentencePicker } from './sentence-picker';
 import { styles } from './styles';
@@ -26,19 +25,19 @@ type MaterialAudioProps = {
   document: MaterialAudioDocument;
   onClose?: () => void;
   onPlaybackChange?: (playing: boolean) => void;
-  offlineConfig?: OfflineConfig;
+  offlineConfig: OfflineConfig;
   selectedSegmentId?: string | null;
   onPlaybackSegment?: (segmentId: string) => void;
   onPrepareOffline?: () => void;
   embedded?: boolean;
   headerActions?: ReactNode;
-  /** Saved-provider fallback may play cache but cannot authorize Gemini synthesis. */
+  /** Saved-provider fallback may play cache but cannot authorize external synthesis. */
   cacheOnly?: boolean;
 };
 
 /** Keeps the online player unmounted when only on-device speech is available. */
 export function MaterialAudio(props: MaterialAudioProps) {
-  if (!props.offlineConfig && !isGeminiAvailable()) return null;
+  if (!props.offlineConfig) return null;
   return <MaterialAudioPanel {...props} />;
 }
 
@@ -52,7 +51,6 @@ function MaterialAudioPanel({
   onPrepareOffline,
   embedded = false,
   headerActions,
-  cacheOnly = false,
 }: MaterialAudioProps) {
   const model = useMaterialAudio(document, offlineConfig);
   useEffect(() => {
@@ -91,7 +89,6 @@ function MaterialAudioPanel({
   const segmentNumber = (id?: string | null) =>
     id ? sentenceNumbers.get(id) ?? 0 : 0;
   const startNumber = segmentNumber(startSegmentId);
-  const resumeNumber = segmentNumber(model.quotaResumeSegmentId);
   const head = segmentNumber(playbackSegmentId);
   const tail = progress?.playbackSegmentId
     ? head
@@ -146,11 +143,7 @@ function MaterialAudioPanel({
           <View style={styles.headerTitle}>
             <Text t18n="reader.audio.material.title" variant="label" />
             <Text
-              t18n={
-                offlineConfig
-                  ? 'reader.audio.provider.kitten'
-                  : 'reader.audio.provider.gemini'
-              }
+              t18n={'reader.audio.provider.kitten'}
               variant="caption"
               tone="secondary"
             />
@@ -167,13 +160,6 @@ function MaterialAudioPanel({
             )}
           </View>
         </View>
-        {model.playingTrial && (
-          <Text
-            t18n="reader.audio.material.trialEstimate"
-            variant="caption"
-            tone="secondary"
-          />
-        )}
         {busy && (
           <View style={styles.nowPlaying}>
             {/* Keep the same status row as each section prepares and starts. */}
@@ -322,11 +308,7 @@ function MaterialAudioPanel({
             tone="error"
             t18n={
               error.code === 'missing'
-                ? model.playingTrial
-                  ? 'reader.audio.material.trialMissing'
-                  : offlineConfig
-                  ? 'offlineTts.playbackGap'
-                  : 'reader.audio.material.sentenceMissing'
+                ? 'offlineTts.playbackGap'
                 : offlineTtsErrorKey(error)
             }
           />
@@ -437,7 +419,7 @@ function MaterialAudioPanel({
                   testID="reader.audio.material.cached"
                 />
               </View>
-              {(offlineConfig || cacheOnly) && onPrepareOffline && (
+              {onPrepareOffline && (
                 <View style={styles.readyAction}>
                   <Button
                     t18n="offlineTts.lesson"
@@ -447,53 +429,6 @@ function MaterialAudioPanel({
                 </View>
               )}
             </View>
-            {!offlineConfig && !cacheOnly && (
-              <>
-                {resumeNumber > 0 && (
-                  <Text tone="secondary" variant="caption">
-                    {`${translate(
-                      'reader.audio.material.quotaResumeFrom',
-                    )} ${resumeNumber}`}
-                  </Text>
-                )}
-                <Button
-                  t18n={
-                    resumeNumber > 0
-                      ? 'reader.audio.material.quotaResume'
-                      : 'reader.audio.material.generate'
-                  }
-                  variant="outline"
-                  onPress={
-                    resumeNumber > 0
-                      ? model.resumeAfterQuota
-                      : () => model.run(true)
-                  }
-                  testID="reader.audio.material.generate"
-                />
-                <Text
-                  tone="secondary"
-                  variant="caption"
-                  testID="reader.audio.material.requestCount"
-                >
-                  {`${translate('reader.audio.material.requestCount')} ${
-                    model.requestCount
-                  }`}
-                </Text>
-                <Text
-                  t18n="reader.audio.material.disclosure"
-                  tone="secondary"
-                  variant="caption"
-                />
-                {model.trialAvailable && (
-                  <Button
-                    t18n="reader.audio.material.trial"
-                    variant="outline"
-                    onPress={model.runTrial}
-                    testID="reader.audio.material.trial"
-                  />
-                )}
-              </>
-            )}
           </Block>
         )}
         {busy && !embedded && source && (
@@ -501,11 +436,7 @@ function MaterialAudioPanel({
             <Text
               variant="bodySmall"
               tone="secondary"
-              testID={
-                offlineConfig
-                  ? 'offlineTts.playback.sentence'
-                  : 'reader.audio.material.section'
-              }
+              testID={'offlineTts.playback.sentence'}
             >
               {source.text}
             </Text>

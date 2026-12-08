@@ -1,11 +1,13 @@
 // T25 on-device bridge for pinned GoogleMLKit/Translate 9.0.0.
 // SDK integration is authorized; compile, model and quality gates remain separate.
 #import <Foundation/Foundation.h>
+#include <cmath>
 #import <UIKit/UIKit.h>
+#import <Network/Network.h>
 #import <MLKitTranslate/MLKitTranslate.h>
 #import <MLKitCommon/MLKitCommon.h>
 #import <React/RCTInvalidating.h>
-#import <ReactCodegen/GStudyGeminiSpec/GStudyGeminiSpec.h>
+#import <ReactCodegen/GStudyNativeSpec/GStudyNativeSpec.h>
 
 @interface GStudyTranslation : NSObject <NativeGStudyTranslationSpec, RCTInvalidating>
 @property(atomic, assign) BOOL foreground;
@@ -21,6 +23,11 @@
   id _downloadSuccess;
   id _downloadFailure;
   NSProgress *_progress;
+  nw_path_monitor_t _networkMonitor;
+  BOOL _networkKnown;
+  BOOL _networkAvailable;
+  BOOL _networkUsesCellular;
+  BOOL _downloadAllowsCellular;
   RCTPromiseResolveBlock _downloadResolve;
   RCTPromiseRejectBlock _downloadReject;
   id _downloadToken;
@@ -34,6 +41,16 @@ RCT_EXPORT_MODULE(GStudyTranslation)
   if ((self = [super init])) {
     _worker = dispatch_queue_create("com.gstudy.translation", DISPATCH_QUEUE_SERIAL);
     __weak GStudyTranslation *weakSelf = self;
+    _networkMonitor = nw_path_monitor_create();
+    nw_path_monitor_set_queue(_networkMonitor, _worker);
+    nw_path_monitor_set_update_handler(_networkMonitor, ^(nw_path_t path) {
+      GStudyTranslation *strongSelf = weakSelf;
+      if (!strongSelf || strongSelf->_invalidated) return;
+      strongSelf->_networkKnown = YES;
+      strongSelf->_networkAvailable = nw_path_get_status(path) == nw_path_status_satisfied;
+      strongSelf->_networkUsesCellular = nw_path_uses_interface_type(path, nw_interface_type_cellular);
+    });
+    nw_path_monitor_start(_networkMonitor);
     dispatch_async(dispatch_get_main_queue(), ^{
       GStudyTranslation *strongSelf = weakSelf;
       if (!strongSelf) return;
@@ -56,10 +73,34 @@ RCT_EXPORT_MODULE(GStudyTranslation)
 - (void)status:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject {
   dispatch_async(_worker, ^{
     if (self->_invalidated) { reject(@"unsupported", @"Translation unavailable", nil); return; }
-    NSDictionary *value = @{
-      @"supported": @YES, @"ready": @([self ready]),
+    BOOL ready = [self ready];
+    // Durable SDK readiness also recovers a missed terminal notification. This
+    // never downloads a model or declares an unfinished transfer cancelled.
+    if (ready && self->_managing && self->_downloadResolve) [self endDownload:YES];
+    NSMutableDictionary *value = [@{
+      @"supported": @YES, @"ready": @(ready),
       @"model": @"GoogleMLKit/Translate-9.0.0:vi:revision-unknown"
-    };
+    } mutableCopy];
+    if (self->_managing && self->_downloadResolve) {
+      value[@"downloadState"] = self->_networkKnown && !self->_networkAvailable ? @"waitingForNetwork" :
+        self->_networkKnown && self->_networkUsesCellular && !self->_downloadAllowsCellular ? @"waitingForWifi" : @"downloading";
+    }
+    // File progress counts bytes. Other progress may have weighted children;
+    // fractionCompleted includes those children whereas completedUnitCount may not.
+    NSProgress *progress = self->_progress;
+    int64_t total = progress.totalUnitCount;
+    int64_t completed = progress.completedUnitCount;
+    if (progress && [progress.kind isEqualToString:NSProgressKindFile] &&
+        total > 0 && total <= 9007199254740991LL && completed >= 0 && completed <= total) {
+      value[@"downloadProgress"] = @{@"completed": @(completed), @"total": @(total), @"unit": @"bytes"};
+    } else if (progress && !progress.indeterminate) {
+      double fraction = progress.fractionCompleted;
+      if (std::isfinite(fraction) && fraction >= 0 && fraction <= 1) {
+        value[@"downloadProgress"] = @{
+          @"completed": @((int64_t)(fraction * 1000000)), @"total": @1000000, @"unit": @"units"
+        };
+      }
+    }
     NSData *data = [NSJSONSerialization dataWithJSONObject:value options:0 error:nil];
     resolve([[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding]);
   });
@@ -82,6 +123,11 @@ RCT_EXPORT_MODULE(GStudyTranslation)
     if (self->_invalidated) { reject(@"unsupported", @"Translation unavailable", nil); return; }
     if (self->_busy || self->_managing) { reject(@"busy", @"Translation is busy", nil); return; }
     if ([self ready]) { resolve(nil); return; }
+    // Fail before submitting any SDK work, so a Wi-Fi-only request on 4G does
+    // not occupy the download slot indefinitely and can be retried with consent.
+    if (!self->_networkKnown || !self->_networkAvailable) { reject(@"networkUnavailable", @"A network connection is required", nil); return; }
+    if (!allowCellular && self->_networkUsesCellular) { reject(@"wifiRequired", @"This download requires Wi-Fi", nil); return; }
+    self->_downloadAllowsCellular = allowCellular;
     self->_managing = YES;
     self->_translator = nil; self->_direction = nil;
     self->_downloadResolve = resolve; self->_downloadReject = reject;
@@ -100,7 +146,9 @@ RCT_EXPORT_MODULE(GStudyTranslation)
     };
     self->_downloadSuccess = [NSNotificationCenter.defaultCenter addObserverForName:MLKModelDownloadDidSucceedNotification object:nil queue:nil usingBlock:^(NSNotification *note) { receive(note, YES); }];
     self->_downloadFailure = [NSNotificationCenter.defaultCenter addObserverForName:MLKModelDownloadDidFailNotification object:nil queue:nil usingBlock:^(NSNotification *note) { receive(note, NO); }];
-    MLKModelDownloadConditions *conditions = [[MLKModelDownloadConditions alloc] initWithAllowsCellularAccess:allowCellular allowsBackgroundDownloading:YES];
+    // Interactive setup should not be deferred by background transfer scheduling.
+    // Back within the app keeps this SDK operation alive; backgrounding may pause it.
+    MLKModelDownloadConditions *conditions = [[MLKModelDownloadConditions alloc] initWithAllowsCellularAccess:allowCellular allowsBackgroundDownloading:NO];
     self->_progress = [MLKModelManager.modelManager downloadModel:requested conditions:conditions];
   });
 }
@@ -159,6 +207,7 @@ RCT_EXPORT_MODULE(GStudyTranslation)
 - (void)invalidate {
   dispatch_async(_worker, ^{
     self->_invalidated = YES;
+    if (self->_networkMonitor) { nw_path_monitor_cancel(self->_networkMonitor); self->_networkMonitor = nil; }
     // Enqueue after init's main-queue registration to avoid leaving observers
     // behind if React invalidates the module before that registration runs.
     dispatch_async(dispatch_get_main_queue(), ^{

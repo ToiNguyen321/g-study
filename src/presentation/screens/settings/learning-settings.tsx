@@ -66,6 +66,7 @@ function LearningSettingsForm() {
             <Block gap="md">
               <Input
                 labelKey="settings.learning.dailyGoal"
+                placeholderKey="settings.learning.goalPlaceholder"
                 value={model.goal}
                 onChangeText={model.setGoal}
                 keyboardType="number-pad"
@@ -74,6 +75,11 @@ function LearningSettingsForm() {
                 }
                 disabled={busy}
                 testID="settings.learning.goal"
+              />
+              <Text
+                t18n="settings.learning.goalHint"
+                tone="secondary"
+                variant="caption"
               />
               <Text t18n="settings.learning.locale" variant="label" />
               <View style={styles.chips}>

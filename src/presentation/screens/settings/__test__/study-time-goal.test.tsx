@@ -74,6 +74,25 @@ test('Settings loads the saved minute goal, keeps a failed draft and saves the o
       .findAllByType(TextInput)
       .find(node => node.props.testID === 'analytics.goal.input')!;
   expect(input().props.value).toBe('45');
+  expect(input().props.placeholder).toBe(
+    translate('settings.minutes.placeholder'),
+  );
+  expect(input().props.accessibilityLabel).toBe(
+    translate('settings.minutes.field'),
+  );
+  for (const invalid of ['', '4', '181', '20.5']) {
+    await act(async () => input().props.onChangeText(invalid));
+    expect(input().props.value).toBe(invalid);
+    await press(findNative(root, 'analytics.goal.save')[0]);
+    expect((await goals.preferences()).dailyMinutes).toBe(45);
+    expect(
+      root.findAll(
+        node =>
+          typeof node.type === 'string' &&
+          node.props.children === translate('analytics.goalError'),
+      ).length,
+    ).toBeGreaterThan(0);
+  }
 
   const form = root
     .findAllByType(ScreenWrapper)
@@ -98,10 +117,17 @@ test('Settings loads the saved minute goal, keeps a failed draft and saves the o
   ).toHaveLength(1);
 
   rejectSave = false;
+  await press(findNative(root, 'analytics.goal.toggle')[0]);
+  expect(findNative(root, 'analytics.goal.input')).toHaveLength(0);
+  await press(findNative(root, 'analytics.goal.toggle')[0]);
+  expect(input().props.value).toBe('30');
   await press(findNative(root, 'analytics.goal.save')[0]);
   expect((await goals.preferences()).dailyMinutes).toBe(30);
+  await act(async () => input().props.onChangeText(' 180 '));
+  await press(findNative(root, 'analytics.goal.save')[0]);
+  expect((await goals.preferences()).dailyMinutes).toBe(180);
   await press(findNative(root, 'analytics.goal.toggle')[0]);
-  expect((await goals.preferences()).dailyMinutes).toBe(30);
+  expect((await goals.preferences()).dailyMinutes).toBe(180);
   await press(findNative(root, 'analytics.goal.save')[0]);
   expect((await goals.preferences()).dailyMinutes).toBeNull();
 
@@ -109,6 +135,10 @@ test('Settings loads the saved minute goal, keeps a failed draft and saves the o
   expect(
     findNative(root, 'settings.minutes.open')[0].props.accessibilityLabel,
   ).toContain(translate('settings.minutes.off'));
+  await press(findNative(root, 'settings.minutes.open')[0]);
+  await press(findNative(root, 'analytics.goal.toggle')[0]);
+  expect(input().props.value).toBe('20');
+  expect((await goals.preferences()).dailyMinutes).toBeNull();
 });
 
 test('Settings scrolls to app information and opens offline legal documents', async () => {
@@ -118,6 +148,18 @@ test('Settings scrolls to app information and opens offline legal documents', as
   const skip = findNative(root, 'onboarding.skip')[0];
   if (skip) await press(skip);
   await press(findNative(root, 'navigation.tab.settings')[0]);
+  await press(findNative(root, 'settings.study.open')[0]);
+  const reviewInput = root
+    .findAllByType(TextInput)
+    .find(node => node.props.testID === 'settings.learning.goal')!;
+  expect(reviewInput.props.accessibilityLabel).toBe(
+    translate('settings.learning.dailyGoal'),
+  );
+  expect(reviewInput.props.placeholder).toBe(
+    translate('settings.learning.goalPlaceholder'),
+  );
+  expect(reviewInput.props.value).toBe('20');
+  await press(findNative(root, 'settings.study.header.back')[0]);
   const wrapper = root
     .findAllByType(ScreenWrapper)
     .find(screen => screen.props.testID === 'settings.screen.root');

@@ -1,8 +1,7 @@
 /// <reference types="node" />
-import { createHash as mockCreateHash } from 'node:crypto';
-import { TextInput } from 'react-native';
-import { act } from 'react-test-renderer';
+import { Alert, TextInput } from 'react-native';
 import type { ReactTestInstance } from 'react-test-renderer';
+import { act } from 'react-test-renderer';
 
 import { translate } from '@/locales/i18n';
 
@@ -13,18 +12,10 @@ import { findByRole, findNative, press, render } from '../test-utils/render';
 const mockConnection = openTestDatabase();
 const mockExportBackupFile = jest.fn<Promise<boolean>, [string, string]>();
 const mockPickBackupFile = jest.fn<Promise<string | null>, []>();
-
-jest.mock('@/app/feature-flags', () => ({ isGeminiAvailable: () => true }));
+const mockAlert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
 
 jest.mock('@/infrastructure/storage/open-local-database', () => ({
   openLocalDatabase: async () => mockConnection.database,
-}));
-jest.mock('@/specs/NativeGStudyGemini', () => ({
-  configurationId: async () => null,
-  digest: async (text: string) =>
-    mockCreateHash('sha256').update(text).digest('hex'),
-  request: jest.fn(),
-  cancel: jest.fn(),
 }));
 jest.mock('@/specs/NativeGStudyMedia', () => ({
   readAudio: jest.fn(),
@@ -36,11 +27,15 @@ jest.mock('@/specs/NativeGStudyMedia', () => ({
   pickBackupFile: () => mockPickBackupFile(),
 }));
 
-afterAll(() => mockConnection.close());
+afterAll(() => {
+  mockAlert.mockRestore();
+  mockConnection.close();
+});
 
 beforeEach(() => {
   mockExportBackupFile.mockReset().mockResolvedValue(true);
   mockPickBackupFile.mockReset().mockResolvedValue(null);
+  mockAlert.mockClear();
 });
 
 async function click(root: ReactTestInstance, id: string) {
@@ -80,10 +75,6 @@ test('S01/S08/S16/S17/S19: năm tab, cài đặt học tập (chặn goal sai), 
   await click(root, 'progress.header.back');
   await click(root, 'home.settings');
   expect(findNative(root, 'settings.screen.root')).toHaveLength(1);
-  await click(root, 'settings.gemini.open');
-  await click(root, 'settings.learning.voice.Puck');
-  await click(root, 'settings.gemini.save');
-  await click(root, 'settings.gemini.header.back');
   await click(root, 'settings.study.open');
   expect(
     findNative(root, 'settings.learning.autoSaveHighlights.on')[0].props
@@ -120,7 +111,7 @@ test('S01/S08/S16/S17/S19: năm tab, cài đặt học tập (chặn goal sai), 
         'SELECT daily_review_goal, preferred_voice FROM language_profiles',
       )
     ).rows,
-  ).toEqual([{ daily_review_goal: 35, preferred_voice: 'Puck' }]);
+  ).toEqual([{ daily_review_goal: 35, preferred_voice: null }]);
 
   await click(root, 'settings.study.header.back');
   // Open Backup/Restore screen from Settings -> export archive -> cancel picker safely -> restore with O02 confirm.
@@ -138,13 +129,90 @@ test('S01/S08/S16/S17/S19: năm tab, cài đặt học tập (chặn goal sai), 
   await click(root, 'backup.pick');
   expect(findNative(root, 'backup.error')).toHaveLength(0);
 
-  // Pick valid archive -> shows preview -> O02 confirmation -> restore succeeds.
+  mockPickBackupFile.mockResolvedValueOnce('bm90LWEtYmFja3Vw');
+  await click(root, 'backup.pick');
+  expect(findNative(root, 'backup.error')).toHaveLength(1);
+  expect(findNative(root, 'backup.restore')).toHaveLength(0);
+  expect(mockAlert).not.toHaveBeenCalled();
+
+  // Picking only previews the archive; confirmation opens immediately on Restore,
+  // outside the scroll view. Cancel and stale dialog callbacks must not mutate data.
+  await mockConnection.database.execute(
+    'UPDATE language_profiles SET daily_review_goal = ?',
+    [40],
+  );
   mockPickBackupFile.mockResolvedValueOnce(exportedBase64);
   await click(root, 'backup.pick');
   expect(findNative(root, 'backup.preview')).toHaveLength(1);
+  expect(mockAlert).not.toHaveBeenCalled();
   await click(root, 'backup.restore');
-  expect(findNative(root, 'backup.confirm')).toHaveLength(1);
-  await click(root, 'backup.confirm.proceed');
+  await click(root, 'backup.restore');
+  expect(mockAlert).toHaveBeenCalledTimes(1);
+  expect(findNative(root, 'backup.confirm')).toHaveLength(0);
+  expect(mockAlert.mock.calls[0].slice(0, 2)).toEqual([
+    translate('backup.confirmTitle'),
+    translate('backup.confirmDescription'),
+  ]);
+  await act(async () =>
+    mockAlert.mock.calls[0][2]
+      ?.find(button => button.style === 'cancel')
+      ?.onPress?.(),
+  );
+  expect(
+    (
+      await mockConnection.database.execute(
+        'SELECT daily_review_goal FROM language_profiles',
+      )
+    ).rows,
+  ).toEqual([{ daily_review_goal: 40 }]);
+  await click(root, 'backup.restore');
+  const offscreen = mockAlert.mock.calls[mockAlert.mock.calls.length - 1];
+  await click(root, 'backup.header.back');
+  await act(async () =>
+    offscreen[2]?.find(button => button.style === 'destructive')?.onPress?.(),
+  );
+  expect(
+    (
+      await mockConnection.database.execute(
+        'SELECT daily_review_goal FROM language_profiles',
+      )
+    ).rows,
+  ).toEqual([{ daily_review_goal: 40 }]);
+  await click(root, 'settings.data.backup');
+  mockPickBackupFile.mockResolvedValueOnce(exportedBase64);
+  await click(root, 'backup.pick');
+  await click(root, 'backup.restore');
+  const stale = mockAlert.mock.calls[mockAlert.mock.calls.length - 1];
+  await click(root, 'backup.pick'); // canceling a new picker invalidates the old popup
+  await act(async () =>
+    stale[2]?.find(button => button.style === 'destructive')?.onPress?.(),
+  );
+  expect(
+    (
+      await mockConnection.database.execute(
+        'SELECT daily_review_goal FROM language_profiles',
+      )
+    ).rows,
+  ).toEqual([{ daily_review_goal: 40 }]);
+  await click(root, 'backup.restore');
+  // An old dismiss event cannot dismiss or authorize a newer confirmation.
+  stale[3]?.onDismiss?.();
+  const confirm = mockAlert.mock.calls[
+    mockAlert.mock.calls.length - 1
+  ][2]?.find(button => button.style === 'destructive');
+  expect(confirm).toBeDefined();
+  await act(async () => {
+    const restoring = confirm?.onPress?.();
+    confirm?.onPress?.();
+    await restoring;
+  });
+  expect(
+    (
+      await mockConnection.database.execute(
+        'SELECT daily_review_goal FROM language_profiles',
+      )
+    ).rows,
+  ).toEqual([{ daily_review_goal: 35 }]);
   expect(findNative(root, 'backup.status')[0].props.children).toBe(
     translate('backup.restoreSuccess'),
   );

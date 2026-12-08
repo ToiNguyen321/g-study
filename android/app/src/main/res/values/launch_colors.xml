@@ -1,0 +1,4 @@
+<resources>
+    <!-- Mirrors bg.screen in the JS theme before workspace preferences hydrate. -->
+    <color name="gstudy_launch_background">#F8FAFC</color>
+</resources>

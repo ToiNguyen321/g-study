@@ -1,3 +1,4 @@
+import { DownloadProgressIndicator } from '@/presentation/components/download-progress';
 import { Block } from '@/presentation/components/block';
 import { Button } from '@/presentation/components/button';
 import { Card } from '@/presentation/components/card';
@@ -8,13 +9,33 @@ import { offlineTranslationErrorKeys } from '@/presentation/utils/offline-transl
 import { useTranslationModels } from './use-models';
 
 /** Reused in Settings and the missing-model editor so downloading does not discard a draft. */
-export function TranslationModelCard() {
+export function TranslationModelCard({
+  compact = false,
+}: {
+  compact?: boolean;
+}) {
   const model = useTranslationModels();
+  if (compact && model.status?.ready) {
+    return (
+      <Text
+        t18n="offlineTranslation.savedModel"
+        variant="caption"
+        tone="secondary"
+      />
+    );
+  }
   return (
     <Card testID="offlineTranslation.models">
       <Block gap="md">
         <Text t18n="offlineTranslation.pair" variant="sectionTitle" />
-        <Text t18n="offlineTranslation.localDescription" tone="secondary" />
+        <Text
+          t18n={
+            compact
+              ? 'offlineTranslation.downloadOnce'
+              : 'offlineTranslation.localDescription'
+          }
+          tone="secondary"
+        />
         {!model.status && !model.error && <Loading />}
         {model.status && (
           <Text
@@ -28,45 +49,51 @@ export function TranslationModelCard() {
             testID="offlineTranslation.status"
           />
         )}
-        <Text
-          t18n="offlineTranslation.sizeEstimate"
-          variant="bodySmall"
-          tone="secondary"
-        />
-        <Text
-          t18n="offlineTranslation.telemetry"
-          variant="bodySmall"
-          tone="secondary"
-        />
+        {!compact && model.status?.supported && (
+          <Text
+            t18n={
+              model.status.ready
+                ? 'offlineTranslation.savedModel'
+                : 'offlineTranslation.downloadOnce'
+            }
+            variant="bodySmall"
+            tone="secondary"
+          />
+        )}
         {model.operation ? (
           <>
             <Loading
               labelKey={
                 model.operation === 'downloading'
-                  ? 'offlineTranslation.downloading'
+                  ? model.status?.downloadState === 'waitingForWifi'
+                    ? 'offlineTranslation.waitingForWifi'
+                    : model.status?.downloadState === 'waitingForNetwork'
+                    ? 'offlineTranslation.waitingForNetwork'
+                    : 'offlineTranslation.downloading'
                   : 'offlineTranslation.removing'
               }
             />
+            {model.operation === 'downloading' && (
+              <DownloadProgressIndicator
+                progress={model.status?.downloadProgress ?? null}
+                testID="offlineTranslation.downloadProgress"
+              />
+            )}
             <Text t18n="offlineTranslation.waitForSdk" tone="secondary" />
           </>
         ) : (
           model.status?.supported &&
           (model.status.ready ? (
-            <Button
-              t18n="offlineTranslation.remove"
-              variant="destructive"
-              onPress={model.requestRemove}
-              testID="offlineTranslation.remove"
-            />
+            !compact && (
+              <Button
+                t18n="offlineTranslation.remove"
+                variant="destructive"
+                onPress={model.requestRemove}
+                testID="offlineTranslation.remove"
+              />
+            )
           ) : (
             <>
-              <Button
-                t18n="offlineTranslation.allowCellular"
-                variant={model.allowCellular ? 'secondary' : 'outline'}
-                selected={model.allowCellular}
-                onPress={model.toggleCellular}
-                testID="offlineTranslation.cellular"
-              />
               <Button
                 t18n="offlineTranslation.download"
                 onPress={model.requestDownload}

@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { AppState } from 'react-native';
 import type { AppStateStatus } from 'react-native';
+import { AppState } from 'react-native';
 import { act } from 'react-test-renderer';
 
 import type { MaterialQueueSnapshot } from '@/domain/services/audio-ports';
@@ -22,16 +22,34 @@ const mockQueueStart = jest.fn();
 const mockQueueControl = jest.fn();
 const mockQueueAppend = jest.fn();
 const mockQueueStop = jest.fn<Promise<void>, [string]>(async () => {});
-const mockAlignReference = jest.fn();
 const mockReadGemini = jest.fn();
 
 beforeEach(() => {
+  mockQueueCapabilities
+    .mockReset()
+    .mockResolvedValue({ backgroundQueue: false, nowPlaying: false });
+  mockQueueStart.mockReset();
+  mockQueueControl.mockReset();
+  mockQueueAppend.mockReset();
+  mockQueueStop.mockClear();
+  mockOfflineTts.settingsFor.mockReset().mockResolvedValue({
+    kind: 'right',
+    value: { model: 'Mini', voice: 'Bella' },
+  });
+  mockOfflineTts.readSentence.mockReset().mockResolvedValue({
+    kind: 'right',
+    value: {
+      fileId: 'clip',
+      checksum: 'a'.repeat(64),
+      byteLength: 1200,
+      durationMs: 2000,
+    },
+  });
+  mockPlayMaterial.mockReset();
   (AppState.addEventListener as jest.Mock).mockImplementation(() => ({
     remove: jest.fn(),
   }));
 });
-
-jest.mock('@/app/feature-flags', () => ({ isGeminiAvailable: () => true }));
 
 jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
 jest.mock('@/app/local-workspace-provider', () => ({
@@ -40,12 +58,10 @@ jest.mock('@/app/local-workspace-provider', () => ({
     languageProfile: { id: 'language', locale: 'en-US' },
   }),
 }));
-jest.mock('@/di/sample-audio', () => ({
-  composeSampleAudio: () => ({
-    audio: { read: (...args: unknown[]) => mockReadGemini(...args) },
-    alignReferenceAudio: (...args: unknown[]) => mockAlignReference(...args),
-    player: { stop: async () => {} },
-    queue: {
+jest.mock('@/di/local-app', () => ({
+  localApp: {
+    offlinePlayer: { stop: async () => {} },
+    offlineQueue: {
       capabilities: () => mockQueueCapabilities(),
       start: (session: string, input: unknown) =>
         mockQueueStart(session, input),
@@ -55,147 +71,8 @@ jest.mock('@/di/sample-audio', () => ({
         mockQueueAppend(session, items),
       stop: (session: string) => mockQueueStop(session),
     },
-  }),
+  },
 }));
-
-test('Gemini paragraph becomes sentence items over one WAV and follows native item selection without resynthesis', async () => {
-  jest.useFakeTimers();
-  const subscriptions = AppState.addEventListener as jest.Mock;
-  let root: Awaited<ReturnType<typeof render>> | undefined;
-  try {
-    mockQueueCapabilities.mockResolvedValueOnce({
-      backgroundQueue: true,
-      nowPlaying: true,
-    });
-    const asset = {
-      fileId: '00000000-0000-4000-8000-000000000001',
-      checksum: 'a'.repeat(64),
-      byteLength: 1200,
-      durationMs: 3000,
-    };
-    mockReadGemini.mockResolvedValue({ kind: 'right', value: asset });
-    mockAlignReference.mockResolvedValue([
-      { text: 'first', startMs: 0, endMs: 400 },
-      { text: 'sentence', startMs: 400, endMs: 900 },
-      { text: 'second', startMs: 1500, endMs: 1900 },
-      { text: 'sentence', startMs: 1900, endMs: 2500 },
-    ]);
-    let snap: MaterialQueueSnapshot = {
-      state: 'playing',
-      itemIndex: 0,
-      itemPositionMs: 100,
-      timelinePositionMs: 100,
-      totalDurationMs: 3000,
-      speed: 1,
-      repeatAll: false,
-      sequence: 1,
-    };
-    mockQueueStart.mockResolvedValueOnce({ kind: 'right', value: snap });
-    mockQueueControl.mockImplementation(async () => ({
-      kind: 'right',
-      value: snap,
-    }));
-    const onPlaybackSegment = jest.fn();
-    root = await render(
-      <ReaderArticleAudio
-        document={{
-          id: 'lesson',
-          contentVersion: 1,
-          segments: [
-            { id: 'one', text: 'First sentence.' },
-            { id: 'two', text: 'Second sentence.' },
-          ],
-        }}
-        provider="gemini"
-        selectedSegmentId="two"
-        onPlaybackSegment={onPlaybackSegment}
-      />,
-    );
-    await act(async () => {
-      for (const [event, listener] of subscriptions.mock.calls)
-        if (event === 'change') listener('active');
-    });
-    await press(findNative(root, 'reader.audio.material.cached')[0]);
-    expect(mockQueueStart.mock.calls.at(-1)?.[1].items).toEqual([
-      {
-        fileId: asset.fileId,
-        durationMs: 1200,
-        label: expect.any(String),
-        startMs: 0,
-        endMs: 1200,
-      },
-      {
-        fileId: asset.fileId,
-        durationMs: 1800,
-        label: expect.any(String),
-        startMs: 1200,
-        endMs: 3000,
-      },
-    ]);
-    expect(onPlaybackSegment).toHaveBeenLastCalledWith('one');
-    expect(mockAlignReference).toHaveBeenCalledTimes(1);
-    snap = {
-      ...snap,
-      itemIndex: 1,
-      itemPositionMs: 500,
-      timelinePositionMs: 1700,
-      sequence: 2,
-    };
-    await act(async () => {
-      jest.advanceTimersByTime(300);
-    });
-    expect(onPlaybackSegment).toHaveBeenLastCalledWith('two');
-    expect(
-      findNative(root, 'reader.audio.material.progress')[0].props.children,
-    ).toBe(`${translate('reader.sentence')} 2/2`);
-    // A native seek uses the same WAV/time axis; projection must move backwards too.
-    snap = {
-      ...snap,
-      itemIndex: 0,
-      itemPositionMs: 200,
-      timelinePositionMs: 200,
-      sequence: 3,
-      speed: 1.5,
-    };
-    await act(async () => {
-      jest.advanceTimersByTime(300);
-    });
-    expect(onPlaybackSegment).toHaveBeenLastCalledWith('one');
-    expect(mockQueueStart).toHaveBeenCalledTimes(1);
-    expect(
-      mockQueueControl.mock.calls.filter(
-        ([, command]) => command === 'seek' || command === 'speed',
-      ),
-    ).toHaveLength(0);
-    snap = {
-      ...snap,
-      itemIndex: 1,
-      itemPositionMs: 0,
-      timelinePositionMs: 1200,
-      sequence: 4,
-    };
-    await press(findNative(root, 'reader.audio.material.jumpCurrent')[0]);
-    expect(mockQueueControl).toHaveBeenCalledWith(
-      expect.any(String),
-      'seekItem',
-      1,
-    );
-    expect(mockQueueStart).toHaveBeenCalledTimes(1);
-    expect(mockAlignReference).toHaveBeenCalledTimes(1);
-    await press(findNative(root, 'reader.audio.material.stop')[0]);
-  } finally {
-    await act(async () => {
-      jest.advanceTimersByTime(300);
-    });
-    subscriptions.mockClear();
-    jest.useRealTimers();
-    mockQueueStart.mockClear();
-    mockQueueControl.mockClear();
-    mockQueueAppend.mockClear();
-    mockQueueStop.mockClear();
-  }
-});
-jest.mock('@/di/local-app', () => ({ localApp: {} }));
 jest.mock('@/presentation/hooks/use-offline-tts', () => ({
   useOfflineTts: () => mockOfflineTts,
 }));
@@ -228,7 +105,7 @@ test('Reader keeps the same status row and timeline while preparing and playing 
   const root = await render(
     <ReaderArticleAudio
       document={document}
-      provider="gemini"
+      provider="kitten"
       onPlaybackSegment={onPlaybackSegment}
     />,
   );
@@ -238,7 +115,7 @@ test('Reader keeps the same status row and timeline while preparing and playing 
       .selected,
   ).toBe(true);
 
-  await press(findNative(root, 'reader.audio.material.generate')[0]);
+  await press(findNative(root, 'reader.audio.material.cached')[0]);
   const [phase] = findNative(root, 'reader.audio.material.phase');
   const [position] = findNative(root, 'reader.audio.material.progress');
   expect(phase.props.children).toBe(
@@ -304,7 +181,7 @@ test('Reader keeps the same status row and timeline while preparing and playing 
   await act(async () => finish());
 });
 
-test('Reader suggests KittenTTS for an existing local clip and allows a different source', async () => {
+test('Reader suggests KittenTTS for an existing local clip without a cloud provider', async () => {
   const source = {
     materialId: 'lesson',
     contentVersion: 1,
@@ -331,16 +208,11 @@ test('Reader suggests KittenTTS for an existing local clip and allows a differen
       onArticle={onArticle}
     />,
   );
-  expect(
-    findNative(root, 'reader.audio.provider.kitten')[0].props.accessibilityState
-      .selected,
-  ).toBe(true);
   await press(findNative(root, 'reader.audio.material.open')[0]);
   expect(onArticle).toHaveBeenCalledWith('kitten');
-  await press(findNative(root, 'reader.audio.provider.gemini')[0]);
-  expect(onSelectProvider).toHaveBeenCalledWith('gemini');
+  expect(findNative(root, 'reader.audio.provider.gemini')).toHaveLength(0);
   await press(findNative(root, 'reader.audio.sentence.open')[0]);
-  expect(onSentence).toHaveBeenCalledWith('gemini');
+  expect(onSentence).toHaveBeenCalledWith('kitten');
 });
 
 test('MaterialAudio renders full long sentences below controls without line truncation', async () => {
@@ -361,9 +233,9 @@ test('MaterialAudio renders full long sentences below controls without line trun
     });
   });
   const root = await render(
-    <ReaderArticleAudio document={document} provider="gemini" />,
+    <ReaderArticleAudio document={document} provider="kitten" />,
   );
-  await press(findNative(root, 'reader.audio.material.generate')[0]);
+  await press(findNative(root, 'reader.audio.material.cached')[0]);
   await act(async () => {
     report({
       index: 0,
@@ -540,42 +412,6 @@ test('Reader shows only the personal note on the annotated occurrence', async ()
   );
 });
 
-test.each([null, { model: 'Mini', voice: 'Bella' }])(
-  'offline preference plays existing Gemini article without generation (config %p)',
-  async config => {
-    mockOfflineTts.settingsFor.mockResolvedValue({
-      kind: 'right',
-      value: config,
-    });
-    mockOfflineTts.readSentence.mockResolvedValue({
-      kind: 'right',
-      value: null,
-    });
-    const asset = { fileId: 'cached-gemini', durationMs: 2000 };
-    mockReadGemini.mockResolvedValue({ kind: 'right', value: asset });
-    mockPlayMaterial.mockImplementation(async ({ audio, sources }) => {
-      expect((await audio.read(sources[0])).value).toEqual(asset);
-      return { kind: 'right', value: { played: 1, skipped: 0 } };
-    });
-    const root = await render(
-      <ReaderArticleAudio
-        provider="kitten"
-        document={{
-          id: 'lesson',
-          contentVersion: 1,
-          segments: [{ id: 'one', text: 'Saved Gemini sentence.' }],
-        }}
-      />,
-    );
-    expect(findNative(root, 'reader.audio.material.generate')).toHaveLength(0);
-    expect(findNative(root, 'reader.audio.material.offlineSetup')).toHaveLength(
-      0,
-    );
-    await press(findNative(root, 'reader.audio.material.cached')[0]);
-    expect(mockPlayMaterial.mock.calls.at(-1)[0].generateMissing).toBe(false);
-  },
-);
-
 test('offline remains the default when no model or cached audio exists', async () => {
   mockOfflineTts.settingsFor.mockResolvedValue({ kind: 'right', value: null });
   mockReadGemini.mockResolvedValue({ kind: 'right', value: null });
@@ -608,5 +444,5 @@ test('offline remains the default when no model or cached audio exists', async (
   );
   await press(findNative(article, 'reader.audio.material.offlineSetup')[0]);
   expect(setup).toHaveBeenCalledTimes(1);
-  expect(findNative(article, 'reader.audio.material.generate')).toHaveLength(0);
+  expect(findNative(article, 'reader.audio.material.cached')).toHaveLength(0);
 });

@@ -1,3 +1,4 @@
+import type { DownloadProgress } from '@/domain/services/download-progress';
 import { createExclusiveOfflineJob } from './exclusive-job';
 
 export type PinnedModelPack = {
@@ -35,6 +36,7 @@ export type ModelPackStorage = {
     redirectHosts: readonly string[];
     wifiOnly: boolean;
     signal: AbortSignal;
+    onProgress?: (bytes: number) => void;
   }): Promise<void>;
   measure(
     stage: string,
@@ -100,7 +102,15 @@ function downloadBytes(pack: PinnedModelPack) {
     const segments = pathname.slice(1).split('/');
     if (
       file.url.includes('?') ||
-      !segments.includes(pack.revision) ||
+      // GitHub forbids bare SHA tag names. Accept only the exact pinned version+SHA
+      // at the release tag position; never arbitrary suffixes or a mutable tag.
+      !(
+        segments.includes(pack.revision) ||
+        (file.url.startsWith('https://github.com/') &&
+          segments[2] === 'releases' &&
+          segments[3] === 'download' &&
+          segments[4] === `${pack.version}-${pack.revision}`)
+      ) ||
       segments.some(
         segment =>
           !part.test(segment) || segment === 'latest' || segment === 'main',
@@ -141,6 +151,7 @@ export function createModelPackInstaller(
     },
     onState: (state: InstallState) => void,
     signal?: AbortSignal,
+    onProgress?: (progress: DownloadProgress) => void,
   ): Promise<InstallResult> {
     const pack = catalog.find(
       entry => entry.id === selection.id && entry.version === selection.version,
@@ -170,17 +181,45 @@ export function createModelPackInstaller(
           const stage = await storage.stage(pack);
           try {
             onState('downloading');
+            let completed = 0;
+            onProgress?.({ completed, total, unit: 'bytes' });
             for (const file of pack.files) {
               if (active.aborted) return 'canceled';
-              await storage.download({
-                url: file.url,
-                stage,
-                file: file.name,
-                maxBytes: file.bytes,
-                redirectHosts: pack.hosts,
-                wifiOnly: selection.allowCellular !== true,
-                signal: active,
-              });
+              // A late sample from a finished/failed file cannot alter the next phase.
+              let currentFile = true;
+              let received = 0;
+              try {
+                await storage.download({
+                  url: file.url,
+                  stage,
+                  file: file.name,
+                  maxBytes: file.bytes,
+                  redirectHosts: pack.hosts,
+                  wifiOnly: selection.allowCellular !== true,
+                  signal: active,
+                  onProgress: bytes => {
+                    if (
+                      currentFile &&
+                      !active.aborted &&
+                      Number.isSafeInteger(bytes) &&
+                      bytes >= received &&
+                      bytes <= file.bytes
+                    ) {
+                      received = bytes;
+                      onProgress?.({
+                        completed: completed + bytes,
+                        total,
+                        unit: 'bytes',
+                      });
+                    }
+                  },
+                });
+              } finally {
+                currentFile = false;
+              }
+              completed += file.bytes;
+              if (!active.aborted)
+                onProgress?.({ completed, total, unit: 'bytes' });
             }
             if (active.aborted) return 'canceled';
             onState('verifying');

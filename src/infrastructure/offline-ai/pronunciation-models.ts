@@ -1,15 +1,18 @@
+import type { DownloadProgress } from '@/domain/services/download-progress';
 import nativePronunciation from '@/specs/NativeGStudyPronunciation';
 
-import { createNativeModelPackInstaller } from './native-model-pack';
-import type { PinnedModelPack } from './model-pack';
 import type { PronunciationRuntime } from '@/domain/services/pronunciation';
+import type { PinnedModelPack } from './model-pack';
+import publishedPack from './pronunciation-catalog.json';
+import { createNativeModelPackInstaller } from './native-model-pack';
 import { createNativePronunciation } from './native-pronunciation';
 
-/** No guessed URL or development /tmp path belongs in a production catalog.
- * Add the exact candidate file list and immutable distribution URLs only after
- * artifact rights/hosting approval. Source approval is already recorded separately.
+/** Published resource preview, anonymously downloaded and SHA-256 verified.
+ * Keep quality approval independent; only Debug builds permit unreviewed QA.
  */
-export const pronunciationPackCatalog: readonly PinnedModelPack[] = [];
+export const pronunciationPackCatalog: readonly PinnedModelPack[] = [
+  publishedPack,
+];
 
 /** Lazily composes verified install/read/remove with acoustic initialization.
  * Model initialization is an installation smoke check, not corpus equivalence,
@@ -18,7 +21,10 @@ export const pronunciationPackCatalog: readonly PinnedModelPack[] = [];
 export function createPronunciationModels(
   catalog: readonly PinnedModelPack[],
   qualityApproved: boolean,
+  qaPreview = false,
 ) {
+  // Debug QA permission permits recording tests; it does not approve model quality.
+  const assessmentEnabled = qualityApproved || qaPreview;
   let pending: ReturnType<typeof createNativeModelPackInstaller> | undefined;
   const load = () => {
     if (!pending)
@@ -40,6 +46,11 @@ export function createPronunciationModels(
         // T24 owns the inference lease during score/remove/installer smoke. A
         // scorer never remains resident after its work item has settled.
         inUse: () => false,
+      }).catch(error => {
+        // Storage/module setup can fail transiently. A later explicit retry
+        // must compose again instead of retaining a rejected promise forever.
+        pending = undefined;
+        throw error;
       });
     return pending;
   };
@@ -47,15 +58,20 @@ export function createPronunciationModels(
     | Promise<ReturnType<typeof createNativePronunciation>>
     | undefined;
   const getService = () =>
-    (service ??= load().then(installer =>
-      createNativePronunciation(
-        nativePronunciation ?? null,
-        installer,
-        qualityApproved,
-      ),
-    ));
+    (service ??= load()
+      .then(installer =>
+        createNativePronunciation(
+          nativePronunciation ?? null,
+          installer,
+          assessmentEnabled,
+        ),
+      )
+      .catch(error => {
+        service = undefined;
+        throw error;
+      }));
   const runtime: PronunciationRuntime = {
-    available: !!nativePronunciation && !!catalog.length && qualityApproved,
+    available: !!nativePronunciation && !!catalog.length && assessmentEnabled,
     async status() {
       return (await getService()).runtime.status();
     },
@@ -65,6 +81,7 @@ export function createPronunciationModels(
   };
   return {
     nativeAvailable: !!nativePronunciation,
+    qaPreview: qaPreview && !qualityApproved,
     downloadBytes:
       catalog
         .find(pack => pack.id === 'pronunciation-en')
@@ -82,6 +99,7 @@ export function createPronunciationModels(
       signal: AbortSignal,
       allowCellular: boolean,
       onState: (state: 'downloading' | 'verifying' | 'installing') => void,
+      onProgress?: (progress: DownloadProgress) => void,
     ) {
       const installer = await load();
       const pack = catalog.find(entry => entry.id === 'pronunciation-en');
@@ -98,6 +116,7 @@ export function createPronunciationModels(
         },
         onState,
         signal,
+        onProgress,
       );
     },
     async remove() {
@@ -109,4 +128,5 @@ export function createPronunciationModels(
 export const pronunciationModels = createPronunciationModels(
   pronunciationPackCatalog,
   false,
+  __DEV__,
 );

@@ -1,22 +1,22 @@
-import { isPronunciationJobId } from '@/domain/entities/pronunciation/pronunciation';
 import type { PronunciationError } from '@/domain/entities/pronunciation/pronunciation';
+import { isPronunciationJobId } from '@/domain/entities/pronunciation/pronunciation';
 import type { PronunciationStatus } from '@/domain/services/pronunciation';
-import nativePronunciation from '@/specs/NativeGStudyPronunciation';
 import nativeMedia from '@/specs/NativeGStudyMedia';
+import nativePronunciation from '@/specs/NativeGStudyPronunciation';
 
+import type {
+  NativeAcousticWorker,
+  VerifiedEnglishResources,
+} from './local-pronunciation-driver';
+import { createLocalPronunciationDriver } from './local-pronunciation-driver';
+import type { createNativeModelPackInstaller } from './native-model-pack';
 import {
   AcousticDriverFailure,
   createPronunciationRuntime,
 } from './pronunciation-runtime';
-import { createLocalPronunciationDriver } from './local-pronunciation-driver';
-import type {
-  VerifiedEnglishResources,
-  NativeAcousticWorker,
-} from './local-pronunciation-driver';
-import type { createNativeModelPackInstaller } from './native-model-pack';
 
 const engineVersion = 'pronunciada-255fe7a5da6903eae9f94d690fcc77e9d1125cb7';
-const artifactVersion = 'pronunciada-en-568fda17cd00';
+const artifactVersion = 'pronunciation-en-v1.0.0';
 const scoringVersion = 'pronunciada-en-v1-strictness-0.5-frontend-v1';
 type Installer = NonNullable<
   Awaited<ReturnType<typeof createNativeModelPackInstaller>>

@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 
 import { useLocalWorkspace } from '@/app/local-workspace-provider';
 import { localApp } from '@/di/local-app';
-import { personalGemini } from '@/di/personal-gemini';
 
 export function useTranslation() {
   const { profile, languageProfile } = useLocalWorkspace();
@@ -17,7 +16,7 @@ export function useTranslation() {
       localApp.translation(
         { ownerId, languageProfileId },
         { sourceLanguage, targetLanguage },
-        () => personalGemini.service(ownerId),
+        async () => null,
       ),
     [ownerId, languageProfileId, sourceLanguage, targetLanguage],
   );

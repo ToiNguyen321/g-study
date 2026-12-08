@@ -7,12 +7,12 @@ import type {
   OfflineClip,
   OfflineConfig,
 } from '@/domain/entities/audio/offline-tts';
-import { audioFailure } from '@/domain/entities/audio/sample-audio';
 import type {
   AudioFailure,
   AudioResult,
   SampleAudioAsset,
 } from '@/domain/entities/audio/sample-audio';
+import { audioFailure } from '@/domain/entities/audio/sample-audio';
 
 import { useOfflineTts } from './use-offline-tts';
 
@@ -76,7 +76,7 @@ export function useOfflineClip() {
     return () => clearInterval(timer);
   }, [playback, stop]);
 
-  /** Shares cancellable, foreground-only playback with locally cached Gemini previews. */
+  /** Shares cancellable, foreground-only playback with locally cached voice previews. */
   async function playAsset(
     key: string,
     loadAsset: (signal: AbortSignal) => Promise<AudioResult<SampleAudioAsset>>,

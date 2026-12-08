@@ -1,15 +1,15 @@
+import type { OfflineDictionary } from '@/domain/services/offline-dictionary';
+import { unavailableOfflineDictionary } from '@/domain/services/offline-dictionary';
 import type {
   DictionaryDescriptor,
-  DictionaryPackInfo,
   DictionaryInstallerPort,
   DictionaryInstallPhase,
+  DictionaryPackInfo,
 } from '@/domain/use-cases/dictionary/install';
 import {
-  isSupportedDictionaryDescriptor,
   createDictionaryInstaller,
+  isSupportedDictionaryDescriptor,
 } from '@/domain/use-cases/dictionary/install';
-import { unavailableOfflineDictionary } from '@/domain/services/offline-dictionary';
-import type { OfflineDictionary } from '@/domain/services/offline-dictionary';
 import { openDictionary } from './open-dictionary';
 
 export interface DictionaryRegistry {
@@ -44,12 +44,12 @@ export function createDictionaryManager(
     (descriptor, index) =>
       supported.findIndex(other => other.id === descriptor.id) === index,
   );
-  const installer = createDictionaryInstaller(installerPort, current);
   let handle: { lookup: OfflineDictionary; close(): void } | undefined;
   let activeId: string | undefined;
   let pending: Promise<OfflineDictionary> | undefined;
   let generation = 0;
   let installing = false;
+  let replacing = false;
   let skipFull = false;
   let recovery: Promise<OfflineDictionary> | undefined;
   let activeQueries = 0;
@@ -80,6 +80,28 @@ export function createDictionaryManager(
       scheduleIdleClose();
     }
   };
+  /** Keep the current dictionary usable during network/hash work. Only SQLite
+   * verification and promotion need exclusive access to preserve one open handle.
+   */
+  const beginReplacement = async () => {
+    replacing = true;
+    generation++;
+    if (pending) await pending;
+    await waitForQueries();
+    handle?.close();
+    handle = undefined;
+    activeId = undefined;
+  };
+  const installer = createDictionaryInstaller(
+    {
+      ...installerPort,
+      async verify(path, descriptor) {
+        await beginReplacement();
+        return installerPort.verify(path, descriptor);
+      },
+    },
+    current,
+  );
   const recoverBasic = (): Promise<OfflineDictionary> => {
     if (recovery) return recovery;
     recovery = (async () => {
@@ -102,7 +124,7 @@ export function createDictionaryManager(
       activeId ? (activeId === basic?.descriptor.id ? 'basic' : 'full') : null,
     installed: () => registry.read().catch(() => null),
     async lookup(): Promise<OfflineDictionary> {
-      if (installing) return unavailableOfflineDictionary;
+      if (replacing) return unavailableOfflineDictionary;
       if (handle) return handle.lookup;
       if (pending) return pending;
       const request = generation;
@@ -168,7 +190,7 @@ export function createDictionaryManager(
           }
           const wrapped: OfflineDictionary = {
             async lookup(term, signal) {
-              if (signal?.aborted || installing || request !== generation)
+              if (signal?.aborted || replacing || request !== generation)
                 return { kind: 'unavailable' };
               activeQueries++;
               let result: Awaited<ReturnType<OfflineDictionary['lookup']>>;
@@ -186,7 +208,7 @@ export function createDictionaryManager(
               return result;
             },
             async batchLookup(terms, signal) {
-              if (signal?.aborted || installing || request !== generation)
+              if (signal?.aborted || replacing || request !== generation)
                 return terms.map(() => ({ kind: 'unavailable' as const }));
               activeQueries++;
               let results: Awaited<
@@ -235,17 +257,12 @@ export function createDictionaryManager(
       if (installing) return { kind: 'unavailable' as const };
       installing = true;
       if (idleTimer) clearTimeout(idleTimer);
-      generation++;
       try {
-        if (pending) await pending;
-        await waitForQueries();
-        handle?.close();
-        handle = undefined;
-        activeId = undefined;
         const result = await installer.install(id, progress, signal, onPhase);
         skipFull = false;
         return result;
       } finally {
+        replacing = false;
         installing = false;
         if (handle) scheduleIdleClose();
       }
@@ -262,15 +279,12 @@ export function createDictionaryManager(
         const managed = await registry
           .isManagedPath(installed.path)
           .catch(() => false);
-        generation++;
-        await waitForQueries();
-        handle?.close();
-        handle = undefined;
-        activeId = undefined;
+        await beginReplacement();
         await registry.clear();
         skipFull = false;
         if (managed) await registry.removeFile(installed.path);
       } finally {
+        replacing = false;
         installing = false;
         if (handle) scheduleIdleClose();
       }

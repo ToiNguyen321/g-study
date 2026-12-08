@@ -15,6 +15,7 @@ export function DictionarySuggestions({
   onLookup,
   onLookupContext,
   contextual = false,
+  suggestFullDownload = false,
   onSelect,
   testIDPrefix = 'vocabulary.dictionary',
 }: {
@@ -26,6 +27,8 @@ export function DictionarySuggestions({
   onLookup: () => void;
   onLookupContext?: () => void;
   contextual?: boolean;
+  /** Only true for a completed no-match with no installed Full pack. */
+  suggestFullDownload?: boolean;
   onSelect: (sense: DictionarySense) => void;
   testIDPrefix?: string;
 }) {
@@ -77,6 +80,14 @@ export function DictionarySuggestions({
           t18n="dictionary.noMatch"
           tone="secondary"
           accessibilityLiveRegion="polite"
+        />
+      )}
+      {senses?.length === 0 && suggestFullDownload && !busy && !error && (
+        <Text
+          t18n="dictionary.fullDownloadHint"
+          tone="secondary"
+          variant="caption"
+          testID={`${testIDPrefix}.fullHint`}
         />
       )}
       {senses?.map(sense => (

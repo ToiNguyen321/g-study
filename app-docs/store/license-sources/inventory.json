@@ -1,0 +1,7 @@
+{
+  "scope": "Production iOS Metro source map plus direct runtime dependencies, installed iOS Pod acknowledgements and explicitly listed model/data resources. Inventory is not legal clearance or proof of final native binary contents. Android native inventory needs final release review.",
+  "yarnLockSha256": "4da61d54dd0f21e9fba7135a7665b192e56f59bf21c625ff957583585ce42394",
+  "podLockSha256": "484b27061e8eb9f29d179def108a24bb171bf7fe863712b2144a7ba7b105701d",
+  "entries": 100,
+  "missingTextsOrPackages": []
+}

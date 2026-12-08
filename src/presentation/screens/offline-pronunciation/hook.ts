@@ -1,9 +1,11 @@
+import type { DownloadProgress } from '@/domain/services/download-progress';
+import { useNavigation } from '@react-navigation/native';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, AppState } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
 
 import { pronunciationResources } from '@/di/pronunciation';
 import type { PronunciationStatus } from '@/domain/services/pronunciation';
+import type { TranslationKey } from '@/locales/i18n';
 import { translate } from '@/locales/i18n';
 
 /** Model files belong to the app, independently of learner history. Only an
@@ -14,9 +16,10 @@ export function usePronunciationModels() {
   const navigation = useNavigation();
   const [status, setStatus] = useState<PronunciationStatus | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const [progress, setProgress] = useState<DownloadProgress | null>(null);
+  const [error, setError] = useState<TranslationKey | null>(null);
   const [phase, setPhase] = useState<
-    'downloading' | 'verifying' | 'installing' | null
+    'downloading' | 'verifying' | 'installing' | 'removing' | null
   >(null);
   const [revision, setRevision] = useState(0);
   const pending = useRef<AbortController | null>(null);
@@ -36,14 +39,14 @@ export function usePronunciationModels() {
   }, [navigation]);
   useEffect(() => {
     let current = true;
-    setError(false);
+    // A successful status refresh must not erase a failed install/remove result.
     void pronunciationResources
       .status()
       .then(value => {
         if (current) setStatus(value);
       })
       .catch(() => {
-        if (current) setError(true);
+        if (current) setError('pronunciation.modelsError');
       });
     return () => {
       current = false;
@@ -60,7 +63,9 @@ export function usePronunciationModels() {
     const controller = new AbortController();
     pending.current = controller;
     setBusy(true);
-    setError(false);
+    setError(null);
+    setProgress(null);
+    setPhase(action === 'remove' ? 'removing' : 'downloading');
     try {
       const result =
         action === 'install'
@@ -71,22 +76,39 @@ export function usePronunciationModels() {
                 if (mounted.current && !controller.signal.aborted)
                   setPhase(value);
               },
+              value => {
+                if (mounted.current && !controller.signal.aborted)
+                  setProgress(value);
+              },
             )
           : await pronunciationResources.remove();
       if (
         mounted.current &&
         !controller.signal.aborted &&
         result !== 'ready' &&
-        result !== 'removed'
+        result !== 'removed' &&
+        result !== 'canceled'
       )
-        setError(true);
+        setError(
+          result === 'noSpace'
+            ? 'pronunciation.modelsNoSpace'
+            : result === 'invalidPack'
+            ? 'pronunciation.modelsInvalid'
+            : result === 'busy'
+            ? 'pronunciation.error.busy'
+            : result === 'unsupported'
+            ? 'pronunciation.error.unsupported'
+            : 'pronunciation.modelsError',
+        );
     } catch {
-      if (mounted.current && !controller.signal.aborted) setError(true);
+      if (mounted.current && !controller.signal.aborted)
+        setError('pronunciation.modelsError');
     } finally {
       if (pending.current === controller) pending.current = null;
       if (mounted.current) {
         setBusy(false);
         setPhase(null);
+        setProgress(null);
         setRevision(value => value + 1);
       }
     }
@@ -135,11 +157,21 @@ export function usePronunciationModels() {
     busy,
     error,
     phase,
+    progress,
     download,
     remove,
     preparing: pronunciationResources.preparing,
+    qaPreview: pronunciationResources.qaPreview,
     bytes: pronunciationResources.downloadBytes,
-    cancel: () => pending.current?.abort(),
-    retry: () => setRevision(value => value + 1),
+    canCancel: busy && phase !== 'removing' && phase !== 'installing',
+    cancel: () => {
+      if (phase !== 'removing' && phase !== 'installing')
+        pending.current?.abort();
+    },
+    retry: () => {
+      setStatus(null);
+      setError(null);
+      setRevision(value => value + 1);
+    },
   };
 }

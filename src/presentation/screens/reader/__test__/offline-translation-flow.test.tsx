@@ -77,7 +77,7 @@ test('Reader preserves a manual draft while downloading, then previews and expli
     await tap('offlineTranslation.download');
     expect(alert).toHaveBeenLastCalledWith(
       translate('offlineTranslation.download'),
-      translate('offlineTranslation.confirmWifi'),
+      translate('offlineTranslation.confirmNetwork'),
       expect.any(Array),
     );
     const buttons = alert.mock.calls[alert.mock.calls.length - 1][2];
@@ -85,6 +85,8 @@ test('Reader preserves a manual draft while downloading, then previews and expli
       buttons?.[1]?.onPress?.();
     });
     expect(mockDownload).toHaveBeenCalledWith(false);
+    expect(mockTranslate).not.toHaveBeenCalled();
+    expect(findNative(root, 'offlineTranslation.models')).toHaveLength(0);
     expect(
       root
         .findAllByType(TextInput)

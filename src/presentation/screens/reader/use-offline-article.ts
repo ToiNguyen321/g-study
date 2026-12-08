@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert } from 'react-native';
+import { Alert, AppState } from 'react-native';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 
 import type { ReaderDocument } from '@/domain/entities/reader/reader';
@@ -13,8 +13,13 @@ import { useLearning } from '@/presentation/features/learning/use-learning';
 import { useOverlays } from '@/presentation/components/overlay-host/hook';
 import { offlineTranslationErrorKeys } from '@/presentation/utils/offline-translation-error';
 import { translationErrorKey } from '@/presentation/components/translation-editor/labels';
+import { TranslationModelCard } from '@/presentation/features/offline-translation/model-card';
+import { createElement } from 'react';
 
-/** Owns article work independently of Reader annotations, playback and scroll state. */
+/** Owns explicit sentence/article translation without opening an editing form.
+ * Existing manual/catalog results are reused; new machine results commit through
+ * F04 revision guards. The SDK model remains installed between requests.
+ */
 export function useOfflineArticle({
   document,
   translations,
@@ -31,27 +36,39 @@ export function useOfflineArticle({
   const translation = useTranslation();
   const { languageProfile } = useLocalWorkspace();
   const navigation = useNavigation();
-  const { showToast } = useOverlays();
+  const { showToast, showBottomSheet } = useOverlays();
   const focused = useIsFocused();
   const pending = useRef<AbortController | null>(null);
+  const modelSheet = useRef<{ dismiss(): void } | null>(null);
   const [progress, setProgress] = useState<{
     done: number;
     total: number;
   } | null>(null);
+  const [sentenceId, setSentenceId] = useState<string | null>(null);
   const active = useRef(true);
   const currentContext = useRef({ document, service: local.service });
   currentContext.current = { document, service: local.service };
   useEffect(() => {
     active.current = focused;
     setProgress(null);
+    setSentenceId(null);
     return () => {
       active.current = false;
       pending.current?.abort();
       pending.current = null;
+      modelSheet.current?.dismiss();
+      modelSheet.current = null;
     };
   }, [focused, document?.id, document?.contentVersion, local.service]);
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', value => {
+      active.current = focused && value === 'active';
+      if (value !== 'active') pending.current?.abort();
+    });
+    return () => subscription.remove();
+  }, [focused]);
 
-  async function start(replaceConfirmed: boolean) {
+  async function start(replaceConfirmed: boolean, selectedSegmentId?: string) {
     if (
       pending.current ||
       locked ||
@@ -66,6 +83,7 @@ export function useOfflineArticle({
       return;
     const controller = new AbortController();
     pending.current = controller;
+    setSentenceId(selectedSegmentId ?? null);
     const publication = local.service.publicationGuard();
     const canPublish = () =>
       active.current && pending.current === controller && publication();
@@ -75,10 +93,18 @@ export function useOfflineArticle({
       const catalog = await lessons.forReader(document.id);
       if (!canPublish() || controller.signal.aborted) return;
       const outcome = await runOfflineArticleTranslation({
-        document,
+        document: selectedSegmentId
+          ? {
+              ...document,
+              segments: document.segments.filter(
+                segment => segment.id === selectedSegmentId,
+              ),
+            }
+          : document,
         existing: translations,
         replaceConfirmed,
         service: local.service,
+        priority: selectedSegmentId ? 'interactive' : 'article',
         catalogSegmentIds: catalog
           ? new Set(document.segments.map(segment => segment.id))
           : undefined,
@@ -96,7 +122,7 @@ export function useOfflineArticle({
         },
         onSaved,
         onProgress: (done, total) => {
-          if (canPublish()) setProgress({ done, total });
+          if (canPublish() && !selectedSegmentId) setProgress({ done, total });
         },
       });
       if (!canPublish()) return;
@@ -104,9 +130,22 @@ export function useOfflineArticle({
         showToast(offlineTranslationErrorKeys[outcome.error.code], {
           tone: 'error',
         });
-        if (outcome.error.code === 'modelMissing')
-          navigation.navigate('OfflineTranslation');
-      } else if (!outcome.error && !outcome.persistFailed) {
+        if (outcome.error.code === 'modelMissing') {
+          if (selectedSegmentId) {
+            modelSheet.current = showBottomSheet(
+              () => createElement(TranslationModelCard, { compact: true }),
+              {
+                titleKey: 'offlineTranslation.download',
+                scroll: true,
+              },
+            );
+          } else navigation.navigate('OfflineTranslation');
+        }
+      } else if (
+        !selectedSegmentId &&
+        !outcome.error &&
+        !outcome.persistFailed
+      ) {
         showToast(
           catalog && !replaceConfirmed
             ? 'offlineTranslation.catalogAvailable'
@@ -120,7 +159,10 @@ export function useOfflineArticle({
     } finally {
       if (pending.current === controller) {
         pending.current = null;
-        if (active.current) setProgress(null);
+        if (active.current) {
+          setProgress(null);
+          setSentenceId(null);
+        }
       }
     }
   }
@@ -128,7 +170,19 @@ export function useOfflineArticle({
   return {
     available: local.available,
     progress,
+    sentenceId,
     cancel: () => pending.current?.abort(),
+    translateSentence(segmentId: string) {
+      if (
+        pending.current ||
+        locked ||
+        !document?.segments.some(segment => segment.id === segmentId)
+      )
+        return;
+      // A saved result is durable, and revealing it must not require the SDK/model.
+      if (translations?.has(segmentId)) return;
+      void start(false, segmentId);
+    },
     translateAll(replace = false) {
       if (pending.current || locked) return;
       if (replace) {

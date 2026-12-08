@@ -1,14 +1,15 @@
 /// <reference types="node" />
-import { mkdtempSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
-import { tmpdir } from 'node:os';
 import type { ResultState } from '@/core/result-state';
 import { createLocalApp } from '@/di/local-app';
 import type { AssessmentPayload } from '@/domain/entities/ai/ai';
-import type { RecordingDevice } from '@/domain/services/recording-ports';
-import { speakingFailure } from '@/domain/entities/speaking/speaking';
+import { aiFailure } from '@/domain/entities/ai/ai';
 import type { ReadSpeakingAudio } from '@/domain/entities/speaking/speaking';
-import { createGeminiProvider } from '@/infrastructure/ai/gemini-provider';
+import { speakingFailure } from '@/domain/entities/speaking/speaking';
+import type { AiProvider } from '@/domain/services/ai/ports';
+import type { RecordingDevice } from '@/domain/services/recording-ports';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { openTestDatabase } from '../test-utils/open-test-database';
 
 function value<T, E>(result: ResultState<T, E>) {
@@ -16,8 +17,8 @@ function value<T, E>(result: ResultState<T, E>) {
   return result.value;
 }
 const metadata = {
-  provider: 'gemini',
-  model: 'gemini-3.5-flash-lite',
+  provider: 'fixture',
+  model: 'fixture-speaking',
   promptVersion: 'speaking-1',
   schemaVersion: 1,
 };
@@ -108,7 +109,25 @@ async function setup(
     },
     getAccess: () => ({ aiEnabled: true, providerConfigId: 'test-config' }),
     digest: async () => 'b'.repeat(64),
-    provider: createGeminiProvider(native, 'test-config'),
+    provider: {
+      async generate(request, requestSignal) {
+        try {
+          const response = JSON.parse(
+            await native.request('', '', JSON.stringify(request.input), '', ''),
+          );
+          const body = JSON.parse(response.body);
+          return {
+            kind: 'right',
+            value: {
+              metadata: request.metadata,
+              output: JSON.parse(body.candidates[0].content.parts[0].text),
+            },
+          };
+        } catch {
+          return aiFailure(requestSignal.aborted ? 'cancelled' : 'offline');
+        }
+      },
+    } satisfies AiProvider,
   });
   const speaking = app.speaking(scope, 'en-US', readAudio, async () => service);
   let take = 1;
@@ -139,8 +158,6 @@ async function setup(
     device,
   };
 }
-
-jest.mock('@/app/feature-flags', () => ({ isGeminiAvailable: () => true }));
 
 test('nộp bài nguyên tử, nộp lặp cùng ID; ghi lại giữ bản cũ và lịch sử sau mở DB, sửa nguồn', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'gstudy-speaking-'));
@@ -311,11 +328,9 @@ test('chỉ đọc/gửi audio sau consent, AI lỗi/response sai giữ bài; re
     expect(snapshot.assessments).toHaveLength(2);
     expect(snapshot.assessments[0].output.score).toBeNull();
     const body = JSON.parse(native.request.mock.calls[2][2]);
-    expect(body.contents[0].parts[1].inlineData).toEqual({
-      mimeType: 'audio/m4a',
-      data: 'AQIDBA==',
-    });
-    expect(body.contents[0].parts[0].text).not.toContain(saved.id);
+    expect(body.audio.mimeType).toBe('audio/mp4');
+    expect(Object.values(body.audio.bytes)).toEqual([1, 2, 3, 4]);
+    expect(JSON.stringify(body)).not.toContain(saved.id);
     expect(
       (await connection.database.execute('SELECT id FROM practice_attempts'))
         .rows,

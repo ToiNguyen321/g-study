@@ -79,7 +79,7 @@ function groupSentences(
   };
 }
 
-/** Packs adjacent Reader segments into stable Gemini requests, retaining sentence cache addresses. */
+/** Packs adjacent Reader segments into stable speech chunks, retaining sentence cache addresses. */
 export function planArticleSpeech(
   document: Pick<ReaderDocument, 'id' | 'contentVersion' | 'segments'>,
 ): ArticleSpeechChunk[] {
@@ -127,7 +127,7 @@ export function planArticleSpeech(
   return chunks;
 }
 
-/** Starts a Gemini plan on an exact sentence while preserving later group cache keys. */
+/** Starts a speech plan on an exact sentence while preserving later group cache keys. */
 export function planArticleSpeechFrom(
   document: Parameters<typeof planArticleSpeech>[0],
   segmentId?: string,

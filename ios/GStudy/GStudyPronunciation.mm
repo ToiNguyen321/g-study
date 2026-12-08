@@ -2,7 +2,7 @@
 #import <UIKit/UIKit.h>
 #import <CommonCrypto/CommonDigest.h>
 #import <React/RCTInvalidating.h>
-#import <ReactCodegen/GStudyGeminiSpec/GStudyGeminiSpec.h>
+#import <ReactCodegen/GStudyNativeSpec/GStudyNativeSpec.h>
 #import <GStudyPronunciationCore/bindings/acoustic-engine.h>
 #import <GStudyPronunciationCore/bindings/ios/recording-decoder.h>
 #include <atomic>
@@ -113,10 +113,10 @@ RCT_EXPORT_MODULE(GStudyPronunciation)
           ![[NSString stringWithContentsOfURL:active encoding:NSUTF8StringEncoding error:nil] isEqualToString:generation]) { reject(@"modelMissing", @"Pronunciation resource unavailable", nil); return; }
       NSURL *model = [folder URLByAppendingPathComponent:@"model.onnx"], *bundle = [folder URLByAppendingPathComponent:@"pronunciada-en.bin"];
       if (!PronunciationFile(model, 52323977, @"b1daf6225cd93a792c7ea2b7159eb8fed11945a38a0af4deaabea06884228308") ||
-          !PronunciationFile(bundle, 9588664, @"888f856719675ac5055059d9512ca2d1405c14a74640eaa2696257c85d4f3805")) { reject(@"modelMissing", @"Pronunciation resource unavailable", nil); return; }
+          !PronunciationFile(bundle, 8930528, @"54b02d86523bcd26d099c570be59d9f4b4bf528fd1be27da49534065525b5415")) { reject(@"modelMissing", @"Pronunciation resource unavailable", nil); return; }
       try {
       gstudy::DecodedRecording decoded;
-      if (bytes > 2 * 1024 * 1024 || !gstudy::DecodeVerifiedRecording(fileId, (NSUInteger)bytes, checksum, duration, &decoded)) { reject(@"insufficientAudio", @"Recording could not be assessed", nil); return; }
+      if (bytes > 2 * 1024 * 1024 || !gstudy::DecodeVerifiedRecording(fileId, (NSUInteger)bytes, checksum, duration, &decoded)) { reject(@"engineError", @"Recording could not be decoded or verified", nil); return; }
       if (!current()) { reject(@"cancelled", @"Pronunciation cancelled", nil); return; }
         gstudy::AcousticEngine engine;
         if (!engine.open(model.path.UTF8String, bundle.path.UTF8String)) { reject(@"modelMissing", @"Pronunciation resource unavailable", nil); return; }
@@ -144,7 +144,7 @@ RCT_EXPORT_MODULE(GStudyPronunciation)
     NSURL *model = [folder URLByAppendingPathComponent:@"model.onnx"], *bundle = [folder URLByAppendingPathComponent:@"pronunciada-en.bin"];
     if (!PronunciationDirectory(root) || !PronunciationDirectory(folder) ||
         !PronunciationFile(model, 52323977, @"b1daf6225cd93a792c7ea2b7159eb8fed11945a38a0af4deaabea06884228308") ||
-        !PronunciationFile(bundle, 9588664, @"888f856719675ac5055059d9512ca2d1405c14a74640eaa2696257c85d4f3805")) { reject(@"modelMissing", @"Pronunciation resource unavailable", nil); return; }
+        !PronunciationFile(bundle, 8930528, @"54b02d86523bcd26d099c570be59d9f4b4bf528fd1be27da49534065525b5415")) { reject(@"modelMissing", @"Pronunciation resource unavailable", nil); return; }
     try {
       gstudy::AcousticEngine engine;
       if (!engine.open(model.path.UTF8String, bundle.path.UTF8String)) { reject(@"modelMissing", @"Pronunciation resource unavailable", nil); return; }

@@ -14,7 +14,9 @@ bool DecodeVerifiedRecording(NSString *fileId, NSUInteger bytes, NSString *check
       ![fileId isEqualToString:fileId.lowercaseString] || !bytes || bytes > 2 * 1024 * 1024 ||
       expectedDurationMs <= 0 || expectedDurationMs > 30000 || checksum.length != 64 ||
       [checksum rangeOfString:@"\\A[a-f0-9]{64}\\z" options:NSRegularExpressionSearch].location == NSNotFound) return false;
-  NSURL *support = [NSFileManager.defaultManager URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask].firstObject;
+  // Canonicalize the trusted system root before appending owned entries. iOS/macOS
+  // may expose this root through /var or /tmp aliases; leaf symlinks remain forbidden.
+  NSURL *support = [[NSFileManager.defaultManager URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask].firstObject URLByResolvingSymlinksInPath];
   NSURL *folder = [support URLByAppendingPathComponent:@"recordings" isDirectory:YES];
   NSURL *url = [folder URLByAppendingPathComponent:[fileId stringByAppendingPathExtension:@"m4a"]];
   struct stat directory = {}, before = {}, after = {};
@@ -48,11 +50,16 @@ bool DecodeVerifiedRecording(NSString *fileId, NSUInteger bytes, NSString *check
   for (NSUInteger iteration = 0; iteration < 2048 && !ended; iteration++) {
     outgoing.frameLength = 0;
     AVAudioConverterOutputStatus result = [converter convertToBuffer:outgoing error:&error withInputFromBlock:^AVAudioBuffer *(AVAudioPacketCount packets, AVAudioConverterInputStatus *status) {
+      // AVAudioFile can return NO without NSError when asked to read past AAC EOF.
+      // Signal EOF explicitly so AVAudioConverter can drain its remaining samples.
+      if (file.framePosition >= file.length) { *status = AVAudioConverterInputStatus_EndOfStream; return nil; }
       NSError *readError = nil;
       incoming.frameLength = 0;
       BOOL ok = [file readIntoBuffer:incoming frameCount:std::min<AVAudioFrameCount>(packets, 4096) error:&readError];
-      if (!ok || readError) { readFailed = YES; *status = AVAudioConverterInputStatus_NoDataNow; return nil; }
-      if (!incoming.frameLength) { *status = AVAudioConverterInputStatus_EndOfStream; return nil; }
+      if (!readError && !incoming.frameLength && file.framePosition >= file.length) {
+        *status = AVAudioConverterInputStatus_EndOfStream; return nil;
+      }
+      if (!ok || readError || !incoming.frameLength) { readFailed = YES; *status = AVAudioConverterInputStatus_NoDataNow; return nil; }
       *status = AVAudioConverterInputStatus_HaveData; return incoming;
     }];
     if (readFailed || error || result == AVAudioConverterOutputStatus_Error || pcm.size() + outgoing.frameLength > 480000) return false;

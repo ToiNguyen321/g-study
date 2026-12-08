@@ -35,7 +35,6 @@ PODS:
   - GoogleUtilities/UserDefaults (8.1.5):
     - GoogleUtilities/Logger
     - GoogleUtilities/Privacy
-  - GStudyAlignment (1.0.0)
   - GStudyPronunciationCore (0.1.0):
     - onnxruntime-c (= 1.30.0)
   - GTMSessionFetcher/Core (3.5.0)
@@ -2340,7 +2339,6 @@ DEPENDENCIES:
   - fmt (from `build/rndeps-facades/fmt`)
   - glog (from `build/rndeps-facades/glog`)
   - GoogleMLKit/Translate (= 9.0.0)
-  - GStudyAlignment (from `../vendor/audio-alignment`)
   - GStudyPronunciationCore (from `../vendor/pronunciation`)
   - hermes-engine (from `../node_modules/react-native/sdks/hermes-engine/hermes-engine.podspec`)
   - NitroModules (from `../node_modules/react-native-nitro-modules`)
@@ -2464,8 +2462,6 @@ EXTERNAL SOURCES:
     :path: build/rndeps-facades/fmt
   glog:
     :path: build/rndeps-facades/glog
-  GStudyAlignment:
-    :path: "../vendor/audio-alignment"
   GStudyPronunciationCore:
     :path: "../vendor/pronunciation"
   hermes-engine:
@@ -2667,7 +2663,6 @@ SPEC CHECKSUMS:
   GoogleMLKit: b1eee21a41c57704fe72483b15c85cb2c0cd7444
   GoogleToolboxForMac: d1a2cbf009c453f4d6ded37c105e2f67a32206d8
   GoogleUtilities: 7dc09b3fa9ecb5c2298b952313d14628b61b9da3
-  GStudyAlignment: 3f3346c19a4d07860aea06ddbefcc7845949bc4c
   GStudyPronunciationCore: 87852ac3047df52048f2d52ef53ef0790e5635a2
   GTMSessionFetcher: 5aea5ba6bd522a239e236100971f10cb71b96ab6
   hermes-engine: 79484fc4e58f328d01b9339ef899ca633d3702ee
@@ -2755,7 +2750,7 @@ SPEC CHECKSUMS:
   React-viewtransitionnativemodule: 31dae72887e60de89cf6e1c8def004fdfe554119
   React-webperformancenativemodule: c376d2e7367b3c0d65df3b60ff162554791e7f92
   ReactAppDependencyProvider: 2dbb2d65f3a487b8a69449f5b1b12b44656d2204
-  ReactCodegen: 1406d58992371ffa64ed12c45757bb44879d5dc5
+  ReactCodegen: 9f59854eb338476753e8a1675934d36baae03f5c
   ReactCommon: b63ce798b898ed77c6cfdeb80b18080161f52ed5
   ReactNativeDependencies: a5164c3ebbe90d992022b5d9cbabbf770a6d7d05
   ReactNativeFs: c0b2d8faaa402ae3224aa2c098aec9212fdc392e
@@ -2770,6 +2765,6 @@ SPEC CHECKSUMS:
   Unistyles: 374d7a0941fcce60905e7c7e3a1a7642c622b85a
   Yoga: d1c536142c5ff8ec8cd856ab2a7c227a1d875c8e
 
-PODFILE CHECKSUM: ffe639ffdda127e313e901b10d8e337baeba5d45
+PODFILE CHECKSUM: f81913eba339a21c9fc983d544bb50a130c3c3ce
 
 COCOAPODS: 1.16.2

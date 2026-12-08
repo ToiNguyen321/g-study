@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { NavigationContext } from '@react-navigation/native';
+import { useContext, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 
 import { useLocalWorkspace } from '@/app/local-workspace-provider';
 import type { TranslationAttempt } from '@/domain/entities/translation/translation';
-import { editorialTranslationReference } from '@/domain/use-cases/offline-language/translation-reference';
 import type { EditorialReference } from '@/domain/use-cases/offline-language/translation-reference';
+import { editorialTranslationReference } from '@/domain/use-cases/offline-language/translation-reference';
 import { useLearning } from '@/presentation/features/learning/use-learning';
 import { useReader } from '@/presentation/hooks/use-reader';
 
@@ -15,6 +17,7 @@ export function useTranslationSelfCheck(attempt: TranslationAttempt) {
   const { profile, languageProfile } = useLocalWorkspace();
   const { lessons } = useLearning();
   const reader = useReader();
+  const navigation = useContext(NavigationContext);
   const identity = JSON.stringify([profile.id, languageProfile.id, attempt]);
   const pending = useRef<AbortController | null>(null);
   const [state, setState] = useState<{
@@ -22,15 +25,26 @@ export function useTranslationSelfCheck(attempt: TranslationAttempt) {
     busy: boolean;
     reference: EditorialReference | null;
   } | null>(null);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    const abort = () => pending.current?.abort();
+    const blur = navigation?.addListener('blur', abort);
+    const subscription = AppState.addEventListener('change', value => {
+      if (value !== 'active') abort();
+    });
+    return () => {
+      blur?.();
+      subscription.remove();
       pending.current?.abort();
       pending.current = null;
-    },
-    [identity, lessons, reader],
-  );
+    };
+  }, [identity, lessons, reader, navigation]);
   async function open() {
-    if (pending.current || attempt.status !== 'submitted') return;
+    if (
+      pending.current ||
+      attempt.status !== 'submitted' ||
+      navigation?.isFocused() === false
+    )
+      return;
     const controller = new AbortController();
     pending.current = controller;
     setState({ identity, busy: true, reference: null });
@@ -57,7 +71,10 @@ export function useTranslationSelfCheck(attempt: TranslationAttempt) {
       if (!controller.signal.aborted)
         setState({ identity, busy: false, reference: null });
     } finally {
-      if (pending.current === controller) pending.current = null;
+      if (pending.current === controller) {
+        pending.current = null;
+        if (controller.signal.aborted) setState(null);
+      }
     }
   }
   const current = state?.identity === identity ? state : null;

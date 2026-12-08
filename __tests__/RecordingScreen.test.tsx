@@ -1,7 +1,7 @@
 import { encodeAudioBase64 } from '@/infrastructure/media/base64';
 import { Platform, TextInput } from 'react-native';
-import { act } from 'react-test-renderer';
 import type { ReactTestInstance } from 'react-test-renderer';
+import { act } from 'react-test-renderer';
 
 import { translate } from '@/locales/i18n';
 
@@ -27,14 +27,6 @@ const mockReadRecording = jest.fn(async () =>
   encodeAudioBase64(new Uint8Array(5120)),
 );
 const mockGeminiRequest = jest.fn<Promise<string>, []>();
-jest.mock('@/app/feature-flags', () => ({ isGeminiAvailable: () => true }));
-
-jest.mock('@/specs/NativeGStudyGemini', () => ({
-  configurationId: async () => 'speaking-config',
-  digest: async () => 'b'.repeat(64),
-  request: () => mockGeminiRequest(),
-  cancel: jest.fn(),
-}));
 const mockLoad = jest.fn<Promise<string>, [string, string]>();
 const mockPlayState = {
   durationMs: 1400,
@@ -152,18 +144,6 @@ test('chỉ hỏi quyền khi bấm ghi, lưu và phát lại, hủy lượt m�
     findNative(root, 'speaking.mode.shadowing')[0].props.accessibilityState
       .disabled,
   ).toBe(true);
-  // Listen-repeat shows the real sample player; read-aloud remains fully local.
-  await click(root, 'speaking.mode.listenRepeat');
-  expect(findNative(root, 'sampleAudio.root')).toHaveLength(1);
-  await click(root, 'sampleAudio.playPause');
-  expect(
-    findNative(root, 'recording.start')[0].props.accessibilityState.disabled,
-  ).toBe(true);
-  expect(mockPermission).not.toHaveBeenCalled();
-  await click(root, 'sampleAudio.playPause');
-  expect(
-    findNative(root, 'recording.start')[0].props.accessibilityState.disabled,
-  ).toBe(false);
   await click(root, 'speaking.mode.readAloud');
 
   await click(root, 'recording.start');
@@ -194,47 +174,10 @@ test('chỉ hỏi quyền khi bấm ghi, lưu và phát lại, hủy lượt m�
   await click(root, 'speaking.submit');
   expect(findNative(root, 'speaking.result.root')).toHaveLength(1);
   expect(mockReadRecording).not.toHaveBeenCalled();
-  await click(root, 'speaking.grade');
-  expect(findNative(root, 'speaking.consent')).toHaveLength(1);
-  await click(root, 'speaking.consent.local');
-  expect(mockReadRecording).not.toHaveBeenCalled();
-  expect(mockGeminiRequest).not.toHaveBeenCalled();
-  mockLoad.mockRejectedValueOnce({ code: 'missing' });
-  await click(root, 'speaking.result.play');
-  expect(findNative(root, 'speaking.grade')[0].props.accessibilityLabel).toBe(
-    translate('speaking.requestGrade'),
-  );
-  await click(root, 'speaking.result.play');
-  expect(findNative(root, 'speaking.grade')[0].props.accessibilityLabel).toBe(
-    translate('speaking.requestGrade'),
-  );
-  await click(root, 'speaking.result.play');
-  expect(mockLoad).toHaveBeenCalledWith(expect.any(String), mockAsset.fileId);
-  mockGeminiRequest.mockRejectedValueOnce({ code: 'offline' });
-  await click(root, 'speaking.grade');
-  await click(root, 'speaking.consent.send');
-  expect(findNative(root, 'speaking.grade')[0].props.accessibilityLabel).toBe(
-    translate('translation.retryGrade'),
-  );
-  expect(findNative(root, 'speaking.grade')[0].props.accessibilityLabel).toBe(
-    translate('translation.retryGrade'),
-  );
-  expect(findNative(root, 'speaking.result.root')).toHaveLength(1);
-  expect(findNative(root, 'speaking.assessment')).toHaveLength(0);
-  await click(root, 'speaking.grade');
-  await click(root, 'speaking.consent.send');
-  expect(findNative(root, 'speaking.assessment')).toHaveLength(1);
-  expect(findNative(root, 'speaking.score')).toHaveLength(0);
-  const submitted = (
-    await mockConnection.database.execute(
-      "SELECT id FROM practice_attempts WHERE type = 'speaking'",
-    )
-  ).rows;
-  expect(submitted).toHaveLength(1);
+  expect(findNative(root, 'speaking.grade')).toHaveLength(0);
   const firstFile = mockAsset.fileId;
   mockAsset.fileId = '00000000-0000-4000-8000-000000000010';
   await click(root, 'speaking.repeat');
-  expect(findNative(root, 'recording.saved')).toHaveLength(0);
   await click(root, 'recording.start');
   await click(root, 'recording.finish');
   await click(root, 'speaking.submit');

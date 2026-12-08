@@ -1,13 +1,12 @@
-import { useState } from 'react';
-import type { ReactNode } from 'react';
 import { useNavigation } from '@react-navigation/native';
+import type { ReactNode } from 'react';
+import { useState } from 'react';
 import { Linking, View } from 'react-native';
 
-import { isGeminiAvailable } from '@/app/feature-flags';
-import { offlineTranslationModels } from '@/di/offline-translation';
 import { useAppBuildInfo } from '@/app/app-build-info';
-import { translate } from '@/locales/i18n';
+import { offlineTranslationModels } from '@/di/offline-translation';
 import type { TranslationKey } from '@/locales/i18n';
+import { translate } from '@/locales/i18n';
 import { Block } from '@/presentation/components/block';
 import { Button } from '@/presentation/components/button';
 import { Card } from '@/presentation/components/card';
@@ -17,8 +16,9 @@ import { Text } from '@/presentation/components/text';
 
 import { styles } from '../../styles';
 import { SettingsLink } from '../settings-link';
+import { AboutHighlights } from './about-highlights';
 import documents from './documents.json';
-import notices from './notices.json';
+import { LicenseNotices } from './license-notices';
 import publisherInfo from './publisher.json';
 
 const publisher: {
@@ -128,6 +128,7 @@ export function AboutAppScreen() {
           </Text>
         </Block>
       </Card>
+      <AboutHighlights />
       <Block gap="sm">
         <Text
           t18n="settings.about.attributionTitle"
@@ -136,16 +137,7 @@ export function AboutAppScreen() {
         />
         <Text t18n="settings.about.attribution" />
       </Block>
-      <Block gap="xs">
-        <Text
-          t18n="settings.about.cmudict"
-          variant="cardTitle"
-          accessibilityRole="header"
-        />
-        <Text variant="bodySmall" tone="secondary">
-          {notices.cmudict}
-        </Text>
-      </Block>
+      <LicenseNotices />
       <Contact />
     </InformationScreen>
   );
@@ -208,18 +200,14 @@ function LegalDocument({
   title: TranslationKey;
   publicUrl: string | null;
 }) {
-  const geminiAvailable = isGeminiAvailable();
   const sections: ReadonlyArray<{
     title: string;
     body: string;
-    requiresGemini?: boolean;
     requiresOfflineTranslation?: boolean;
   }> = documents[kind].vi;
   const visibleSections = sections.filter(
     section =>
-      (geminiAvailable || !section.requiresGemini) &&
-      (offlineTranslationModels.available ||
-        !section.requiresOfflineTranslation),
+      offlineTranslationModels.available || !section.requiresOfflineTranslation,
   );
   return (
     <InformationScreen title={title} testID={`settings.${kind}.screen`}>
@@ -231,12 +219,6 @@ function LegalDocument({
           <Text>{section.body}</Text>
         </Block>
       ))}
-      {geminiAvailable && (
-        <ExternalDocumentLink
-          label="settings.appInfo.geminiTerms"
-          url="https://ai.google.dev/gemini-api/terms"
-        />
-      )}
       {offlineTranslationModels.available && (
         <>
           <ExternalDocumentLink

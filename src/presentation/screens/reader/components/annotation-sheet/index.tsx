@@ -1,27 +1,24 @@
 import { ContextMeaning } from '@/presentation/features/offline-language/context-meaning';
-import { isGeminiAvailable } from '@/app/feature-flags';
+
 import { FormLayout } from '@/presentation/components/form-layout';
 import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
 import { FlatList, Pressable, View } from 'react-native';
 
 import { highlightColors } from '@/domain/entities/reader/reader';
-import { translate } from '@/locales/i18n';
 import type { TranslationKey } from '@/locales/i18n';
+import { translate } from '@/locales/i18n';
 import { Block } from '@/presentation/components/block';
 import { Button } from '@/presentation/components/button';
-import { Card } from '@/presentation/components/card';
+import { DictionarySuggestions } from '@/presentation/components/dictionary-suggestions';
 import { Icon } from '@/presentation/components/icon';
 import { Input } from '@/presentation/components/input';
 import { Text } from '@/presentation/components/text';
-import { DictionarySuggestions } from '@/presentation/components/dictionary-suggestions';
-import { vocabularyErrorKey } from '@/presentation/components/vocabulary-editor/labels';
-import { studyAiErrorKey } from '@/presentation/utils/study-ai-error';
 import { OfflineTranslationPreview } from '@/presentation/features/offline-translation/preview';
 
 import { styles } from '../../styles';
 import { AnnotationActions } from './actions';
-import { useAnnotationSheet } from './hook';
 import type { AnnotationSheetProps } from './hook';
+import { useAnnotationSheet } from './hook';
 
 const colorLabelKeys = {
   yellow: 'reader.annotation.color.yellow',
@@ -34,7 +31,7 @@ const colorLabelKeys = {
 export function AnnotationSheet(props: AnnotationSheetProps) {
   const model = useAnnotationSheet(props);
   const { original, location, segment } = props;
-  const busy = model.saving || model.savingKeyword || model.confirm !== null;
+  const busy = model.saving || model.confirm !== null;
   const selectionMissing = model.selection === null;
   const selectionHint = model.hasSelectionGap
     ? 'reader.annotation.chooseAdjacentWords'
@@ -176,6 +173,7 @@ export function AnnotationSheet(props: AnnotationSheetProps) {
               busy={model.dictionary.busy}
               error={model.dictionary.error}
               senses={model.dictionary.senses}
+              suggestFullDownload={model.dictionary.suggestFullDownload}
               disabled={busy}
               onLookup={() => {
                 void model.dictionary.lookup();
@@ -232,17 +230,6 @@ export function AnnotationSheet(props: AnnotationSheetProps) {
         {!original && (
           <Block gap="sm">
             <View style={styles.sentenceActions}>
-              {isGeminiAvailable() && (
-                <Button
-                  t18n="reader.annotation.explainKeyword"
-                  variant="secondary"
-                  icon={<Icon name="sparkles" size="sm" tone="onSelected" />}
-                  loading={model.ai.loading}
-                  disabled={busy || selectionMissing}
-                  onPress={model.explainKeyword}
-                  testID="reader.annotation.explainKeyword"
-                />
-              )}
               <Button
                 t18n="vocabulary.manual"
                 variant="outline"
@@ -252,77 +239,6 @@ export function AnnotationSheet(props: AnnotationSheetProps) {
                 testID="reader.annotation.vocabulary"
               />
             </View>
-            {model.ai.error && (
-              <Text
-                t18n={studyAiErrorKey(model.ai.error)}
-                tone="error"
-                accessibilityRole="alert"
-              />
-            )}
-            {model.keywordMeaning && (
-              <Card testID="reader.annotation.keywordPreview">
-                <Block gap="xs">
-                  <Text
-                    t18n="studyAi.suggestion"
-                    variant="caption"
-                    tone="secondary"
-                  />
-                  <Text variant="cardTitle">
-                    {[
-                      model.keywordMeaning.normalizedForm,
-                      model.keywordMeaning.phonetic,
-                      model.keywordMeaning.partOfSpeech,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </Text>
-                  <Text
-                    variant="sectionTitle"
-                    testID="reader.annotation.keywordMeaning"
-                  >
-                    {model.keywordMeaning.meaning}
-                  </Text>
-                  {model.keywordMeaning.example ? (
-                    <Block gap="xs">
-                      <Text variant="bodySmall">
-                        {model.keywordMeaning.example}
-                      </Text>
-                      {model.keywordMeaning.exampleTranslation ? (
-                        <Text variant="bodySmall" tone="secondary">
-                          {model.keywordMeaning.exampleTranslation}
-                        </Text>
-                      ) : null}
-                    </Block>
-                  ) : null}
-                  {model.keywordError && (
-                    <Text
-                      t18n={vocabularyErrorKey(model.keywordError)}
-                      tone="error"
-                      accessibilityRole="alert"
-                    />
-                  )}
-                  <Button
-                    t18n={
-                      model.keywordSaved
-                        ? 'reader.annotation.keywordSaved'
-                        : 'reader.annotation.quickSaveKeyword'
-                    }
-                    variant={model.keywordSaved ? 'secondary' : 'primary'}
-                    icon={
-                      <Icon
-                        name={model.keywordSaved ? 'check' : 'add'}
-                        size="sm"
-                        tone={model.keywordSaved ? 'onSelected' : 'onPrimary'}
-                      />
-                    }
-                    loading={model.savingKeyword}
-                    disabled={model.keywordSaved || model.saving}
-                    onPress={model.quickSaveKeyword}
-                    testID="reader.annotation.quickSaveKeyword"
-                  />
-                </Block>
-              </Card>
-            )}
           </Block>
         )}
         <Block gap="xs">

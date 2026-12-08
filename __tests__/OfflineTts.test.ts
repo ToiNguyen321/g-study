@@ -132,28 +132,6 @@ test('tạm dừng ở ranh giới câu, tiếp tục phần thiếu và giữ a
     expect(unwrap(await service.readSentence(second[0], config))).toEqual(
       shared,
     );
-
-    const cloudSample = jest.fn(async () => right(wave));
-    const signal = new AbortController().signal;
-    const preview = unwrap(
-      await service.generateGeminiPreview('Kore', signal, cloudSample),
-    );
-    const reopened = createOfflineTts(
-      createSqliteOfflineTts(database, scope),
-      provider,
-      files,
-      () => false,
-    );
-    unwrap(await reopened.clean());
-    expect(
-      unwrap(await reopened.generateGeminiPreview('Kore', signal, cloudSample)),
-    ).toEqual(preview);
-    expect(cloudSample).toHaveBeenCalledTimes(1);
-    const other = unwrap(
-      await reopened.generateGeminiPreview('Puck', signal, cloudSample),
-    );
-    expect(other.cacheKey).not.toBe(preview.cacheKey);
-    expect(cloudSample).toHaveBeenCalledTimes(2);
   } finally {
     close();
   }

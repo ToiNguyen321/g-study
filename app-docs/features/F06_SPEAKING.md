@@ -67,3 +67,7 @@ C06/C10: giải thích chỉ dùng khi người học ghi âm, “Cho phép micr
 
 ## Theo dõi triển khai
 Xem [IMPLEMENTATION_STATUS](../IMPLEMENTATION_STATUS.md) cho trạng thái và bằng chứng thực tế; không ghi trùng status trong đặc tả.
+
+Delta tích hợp T26 ngày 08/12/2026: khi acoustic runtime khả dụng, CTA Dừng và chấm/Nộp và chấm kết hợp thao tác hiện có theo yêu cầu chủ dự án. F06 vẫn lưu recording/draft và submit attempt trước; T26 sở hữu chấm, không ghi điểm trước submit, không đổi idempotence/schema. Lưu không chấm và lịch sử vẫn hoạt động; chi tiết contract ở T26 v0.1.4.
+
+Delta UI ngày 08/12/2026: lịch sử bài nói dùng hàng có icon/mode/ngày/thời lượng/câu trích thay nút dài; giữ paging và mở snapshot, không tự chấm. S12 gom metadata, giữ câu mẫu/phát bản ghi, nghe mẫu dạng mở/thu gọn và footer luyện lại/câu tiếp theo. T27 v0.1.3 sở hữu presentation của acoustic results/history; không đổi submit/playback/assessment contract.

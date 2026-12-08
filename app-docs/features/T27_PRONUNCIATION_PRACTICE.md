@@ -4,7 +4,7 @@
 ```json
 {
   "featureId": "T27",
-  "specVersion": "0.1.1",
+  "specVersion": "0.1.3",
   "ownerTasks": [
     "T27"
   ],
@@ -91,3 +91,7 @@ No native inference on mount/history. Lazy load selected attempt details, bounde
 
 ## 8. Quyết định và giới hạn
 Đề xuất P0 phản hồi phát âm có metric thật theo từ/âm vị, không nói tự do. Ngưỡng chất lượng và asset hướng dẫn cần chủ dự án duyệt; T26 phải No-Go nếu thiếu evidence cốt lõi, không tạo điểm bằng styling hay transcript. Delta F06/PRACTICE/T20 chỉ kích hoạt khi duyệt. Không thêm tab/chatbot/scheduler/paywall. Rollback tắt CTA/engine mới, giữ attempt, kết quả và lỗi đã lưu đọc được. Đã đối chiếu source ở lượt triển khai 07/12/2026; bằng chứng hiện thực, phê duyệt và gate nằm tại status tổng.
+
+Delta v0.1.2 ngày 08/12/2026: T26 cung cấp luồng Ghi âm → Dừng và chấm → kết quả để giảm bước Nộp/Chấm riêng. UX kết quả/luyện từ/IPA/F07 giữ nguyên, không tự lưu sổ lỗi; mở history không trigger chấm. Nếu muốn nghe lại trước, vẫn Dừng và lưu rồi Nộp và chấm ở footer. Nếu engine unavailable, giữ baseline lưu/nộp không chấm. Không đổi guidance/quality gates.
+
+Delta v0.1.3 ngày 08/12/2026 theo yêu cầu redesign UI/UX lịch sử/kết quả: giữ GStudy teal/system font/theme và component hiện có, không đổi scoring/threshold/guidance. Kết quả gần nhất mở mặc định, tổng thể/accuracy thành hai metric chung vùng; thông tin version/coverage/probability/limitations mở theo mục Thông tin lần chấm. Các assessment cũ là row điểm + ngày; chọn một kết quả đầy đủ tại một thời điểm, có về mới nhất, không inference khi chọn lịch sử. Từ trong câu là chip theo offset ổn định, màu display band đã duyệt và nhãn text, unknown trung tính; không render gap/dấu câu thành item flex rời vì câu mẫu đầy đủ vẫn ở đầu. Viền có độ rộng ổn định trước/sau chọn, hỗ trợ wrap/font lớn, không thay score thành chẩn đoán. Panel âm gom IPA/band/điểm theo hàng; không lặp lời báo thiếu guidance cho từng âm nhưng không bật asset draft hoặc bịa hướng dẫn. Kết quả luyện nói gọn mode/ngày/thời lượng, nghe mẫu mở khi chọn, luyện lại/câu tiếp theo ở footer. Lịch sử recording hiển thị mode/ngày/thời lượng/câu trích; không gắn điểm suy đoán cho attempt chưa chấm.

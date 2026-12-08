@@ -3,7 +3,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { useLocalWorkspace } from '@/app/local-workspace-provider';
-import { composePronunciation } from '@/di/pronunciation';
+import {
+  composePronunciation,
+  pronunciationResources,
+} from '@/di/pronunciation';
 import type { PronunciationError } from '@/domain/entities/pronunciation/pronunciation';
 import { translate } from '@/locales/i18n';
 
@@ -11,7 +14,11 @@ import { translate } from '@/locales/i18n';
  * profile changes fence publication; cancellation keeps controls busy until the
  * native worker settles. A retry creates a new Assessment instead of editing it.
  */
-export function usePronunciationAssessment(attemptId: string) {
+export function usePronunciationAssessment(
+  attemptId: string,
+  requested = false,
+  disabled = false,
+) {
   const navigation = useNavigation();
   const { profile, languageProfile } = useLocalWorkspace();
   const service = useMemo(
@@ -78,9 +85,27 @@ export function usePronunciationAssessment(attemptId: string) {
       if (mounted.current) setBusy(false);
     }
   }
+  // Only the explicit recording CTA supplies this one-shot navigation intent.
+  // Consume it before starting so history/re-render/back cannot append another score.
+  const consumed = useRef(false);
+  useEffect(() => {
+    if (
+      !requested ||
+      consumed.current ||
+      !focused ||
+      !foreground ||
+      disabled ||
+      !service.available
+    )
+      return;
+    consumed.current = true;
+    navigation.setParams({ assessPronunciation: undefined });
+    void assess();
+  });
   return {
     openResources: () => navigation.navigate('OfflinePronunciation'),
     available: service.available,
+    qaPreview: pronunciationResources.qaPreview,
     canStart: focused && foreground,
     busy,
     error,

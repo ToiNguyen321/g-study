@@ -1,0 +1,34 @@
+{
+  "metro-runtime": {
+    "file": "metro-runtime-LICENSE.txt",
+    "url": "https://raw.githubusercontent.com/facebook/metro/v0.87.3/LICENSE",
+    "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93",
+    "version": "0.87.3"
+  },
+  "onnxruntime-common": {
+    "file": "onnxruntime-common-LICENSE.txt",
+    "url": "https://raw.githubusercontent.com/microsoft/onnxruntime/v1.24.3/LICENSE",
+    "sha256": "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c",
+    "version": "1.24.3"
+  },
+  "onnxruntime-react-native": {
+    "file": "onnxruntime-react-native-LICENSE.txt",
+    "url": "https://raw.githubusercontent.com/microsoft/onnxruntime/v1.24.3/LICENSE",
+    "sha256": "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c",
+    "version": "1.24.3"
+  },
+  "humps": {
+    "file": "humps-README.txt",
+    "url": "https://raw.githubusercontent.com/domchristie/humps/v2.0.1/README.md",
+    "sha256": "0c9da1cd93f59a0350bc8662c41b7b5e6e4635da5d6da212207afa1e58c9978a",
+    "sectionMarker": "Licence\n-------",
+    "version": "2.0.1"
+  },
+  "react-native-unistyles": {
+    "file": "react-native-unistyles-README.txt",
+    "url": "https://raw.githubusercontent.com/jpudysz/react-native-unistyles/v3.9.0/README.md",
+    "sha256": "13e571c1a43be3a778abc2c08f8f6ca33533013278b6c74a023361c0df56bfed",
+    "sectionMarker": "## License",
+    "version": "3.9.0"
+  }
+}

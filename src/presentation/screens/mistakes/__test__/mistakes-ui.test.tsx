@@ -7,6 +7,7 @@ import {
   findNative,
   press,
   render,
+  skipOnboarding,
 } from '../../../../../test-utils/render';
 
 const mockConnection = openTestDatabase();
@@ -20,11 +21,13 @@ afterAll(() => mockConnection.close());
 describe('[Mistakes] Filters and segmented status toggle', () => {
   it('switches status segments and opens type/source filters', async () => {
     const root = await render(<App />);
+    await skipOnboarding(root);
 
     const vocabTab = findByRole(root, 'tab').find(
       tab => tab.props.accessibilityLabel === translate('vocabulary.title'),
     );
     await press(vocabTab!);
+    await press(findNative(root, 'vocabulary.actions')[0]);
     await press(findNative(root, 'vocabulary.mistakes')[0]);
     expect(findNative(root, 'mistakes.screen.root')).toHaveLength(1);
 

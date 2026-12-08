@@ -75,3 +75,99 @@ beforeEach(() => {
 afterEach(() => {
   AppState.currentState = previousAppState;
 });
+
+test('an installed SDK model is reused after runtime recreation and idle release without another download', async () => {
+  jest.useFakeTimers();
+  let ready = false;
+  const native: Spec = {
+    status: async () =>
+      JSON.stringify({ supported: true, ready, model: 'durable-vi' }),
+    download: jest.fn(async () => {
+      ready = true;
+    }),
+    remove: jest.fn(async () => {
+      ready = false;
+    }),
+    close: jest.fn(async () => {}),
+    translate: jest.fn(async () => 'Xin chào.'),
+  };
+  try {
+    const first = createNativeTranslationRuntime(native);
+    expect(await first.download(false)).toMatchObject({ kind: 'right' });
+    const reopened = createNativeTranslationRuntime(native);
+    expect(await reopened.download(false)).toMatchObject({ kind: 'right' });
+    expect(
+      await reopened.translate(
+        { text: 'Hello.', sourceLanguage: 'en', targetLanguage: 'vi' },
+        new AbortController().signal,
+        'interactive',
+      ),
+    ).toMatchObject({ value: 'Xin chào.' });
+    jest.runOnlyPendingTimers();
+    await Promise.resolve();
+    expect(native.download).toHaveBeenCalledTimes(1);
+    expect(native.remove).not.toHaveBeenCalled();
+    expect(ready).toBe(true);
+  } finally {
+    jest.runOnlyPendingTimers();
+    jest.useRealTimers();
+  }
+});
+
+test('accepts measured SDK progress and ignores invalid optional telemetry', async () => {
+  const status = jest.fn();
+  const native = { status } as unknown as Spec;
+  const runtime = createNativeTranslationRuntime(native);
+  const base = { supported: true, ready: false, model: 'fixture' };
+  for (const unit of ['bytes', 'units']) {
+    status.mockResolvedValue(
+      JSON.stringify({
+        ...base,
+        downloadProgress: { completed: 64, total: 128, unit },
+      }),
+    );
+    await expect(runtime.status()).resolves.toMatchObject({
+      kind: 'right',
+      value: { downloadProgress: { completed: 64, total: 128, unit } },
+    });
+  }
+  for (const progress of [
+    { completed: 129, total: 128, unit: 'bytes' },
+    { completed: 1, total: 0, unit: 'units' },
+    { completed: -1, total: 128, unit: 'bytes' },
+    { completed: 1, total: 128, unit: 'unknown' },
+  ]) {
+    status.mockResolvedValue(
+      JSON.stringify({ ...base, downloadProgress: progress }),
+    );
+    expect(await runtime.status()).toEqual({ kind: 'right', value: base });
+  }
+});
+
+test('Wi-Fi-required failure releases the transfer slot and allows an explicit mobile retry', async () => {
+  let ready = false;
+  const native: Spec = {
+    status: async () =>
+      JSON.stringify({ supported: true, ready, model: 'fixture-sdk' }),
+    download: jest.fn(async allowCellular => {
+      if (!allowCellular) throw { code: 'wifiRequired' };
+      ready = true;
+    }),
+    remove: jest.fn(async () => {}),
+    translate: jest.fn(async () => 'fixture'),
+    close: jest.fn(async () => {}),
+  };
+  const runtime = createNativeTranslationRuntime(native);
+  await expect(runtime.download(false)).resolves.toEqual({
+    kind: 'left',
+    error: { code: 'wifiRequired' },
+  });
+  expect(runtime.operation()).toBeNull();
+  expect(native.download).toHaveBeenCalledTimes(1);
+  await expect(runtime.download(true)).resolves.toEqual({
+    kind: 'right',
+    value: undefined,
+  });
+  expect(native.download).toHaveBeenLastCalledWith(true);
+  expect(runtime.operation()).toBeNull();
+});

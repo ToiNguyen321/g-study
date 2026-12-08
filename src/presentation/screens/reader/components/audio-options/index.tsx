@@ -1,7 +1,5 @@
-import { useState } from 'react';
 import { View } from 'react-native';
 
-import { isGeminiAvailable } from '@/app/feature-flags';
 import type {
   SampleAudioProvider,
   SampleAudioSource,
@@ -9,16 +7,11 @@ import type {
 import { Block } from '@/presentation/components/block';
 import { Button } from '@/presentation/components/button';
 import { Icon } from '@/presentation/components/icon';
-import { Text } from '@/presentation/components/text';
 
 import { styles } from './styles';
 
-const providers = ['kitten', 'gemini'] as const;
-
 /** Keeps the choice in the sheet until the user opens a listening mode or closes after selecting. */
 export function ReaderAudioOptions({
-  initialProvider,
-  onSelectProvider,
   onSentence,
   onArticle,
 }: {
@@ -28,38 +21,10 @@ export function ReaderAudioOptions({
   onSentence: (provider: SampleAudioProvider) => void;
   onArticle: (provider: SampleAudioProvider) => void;
 }) {
-  const [provider, setChoice] = useState<SampleAudioProvider>(
-    isGeminiAvailable() ? initialProvider ?? 'kitten' : 'kitten',
-  );
+  const provider = 'kitten';
 
   return (
     <Block gap="md">
-      {isGeminiAvailable() && (
-        <Block gap="xs">
-          <Text t18n="reader.audio.provider.title" variant="label" />
-          <View style={styles.row}>
-            {providers.map(option => (
-              <View key={option} style={styles.option}>
-                <Button
-                  t18n={`reader.audio.provider.${option}.short`}
-                  variant={provider === option ? 'secondary' : 'outline'}
-                  selected={provider === option}
-                  onPress={() => {
-                    setChoice(option);
-                    onSelectProvider?.(option);
-                  }}
-                  testID={`reader.audio.provider.${option}`}
-                />
-              </View>
-            ))}
-          </View>
-          <Text
-            t18n={`reader.audio.provider.${provider}`}
-            tone="secondary"
-            variant="caption"
-          />
-        </Block>
-      )}
       <View style={styles.row}>
         <View style={styles.option}>
           <Button

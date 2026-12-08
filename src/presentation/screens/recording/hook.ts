@@ -4,6 +4,7 @@ import { AppState } from 'react-native';
 
 import { useLocalWorkspace } from '@/app/local-workspace-provider';
 import { composeRecording } from '@/di/recording';
+import { pronunciationResources } from '@/di/pronunciation';
 import type {
   ReaderLocation,
   ReaderSegment,
@@ -168,52 +169,72 @@ export function useRecordingViewModel({
     request,
   ]);
 
-  const finish = useCallback(async () => {
-    const session = current.current;
-    if (
-      !capturing ||
-      !session ||
-      session.pending ||
-      !location ||
-      session.controller.signal.aborted
-    )
-      return;
-    session.pending = true;
-    session.action++;
-    setBusy('finish');
-    setError(null);
-    const {
-      id,
-      controller: { signal },
-    } = session;
-    try {
-      const result = await recording.finish(
-        location,
+  const finish = useCallback(
+    async (assessPronunciation = false) => {
+      const session = current.current;
+      if (
+        !capturing ||
+        !session ||
+        session.pending ||
+        !location ||
+        session.controller.signal.aborted
+      )
+        return;
+      session.pending = true;
+      session.action++;
+      setBusy('finish');
+      setError(null);
+      const {
         id,
-        draft?.asset.fileId ?? null,
-        signal,
-        mode,
-      );
-      if (signal.aborted) return;
-      if (result.kind === 'left') setError(result.error.code);
-      else {
-        setDraft({
-          asset: result.value.asset,
-          available: true,
-          mode: result.value.mode,
-        });
-        setCleanupFailed(result.value.cleanupFailed);
+        controller: { signal },
+      } = session;
+      try {
+        const result = await recording.finish(
+          location,
+          id,
+          draft?.asset.fileId ?? null,
+          signal,
+          mode,
+        );
+        if (signal.aborted) return;
+        if (result.kind === 'left') setError(result.error.code);
+        else {
+          setDraft({
+            asset: result.value.asset,
+            available: true,
+            mode: result.value.mode,
+          });
+          setCleanupFailed(result.value.cleanupFailed);
+          if (assessPronunciation) {
+            // Persist the verified recording and submitted attempt before requesting scoring.
+            // Failure leaves the draft available; scoring failure belongs to the result screen.
+            setBusy('submit');
+            const saved = await speaking.submit(
+              location,
+              result.value.asset.fileId,
+              result.value.mode,
+            );
+            if (signal.aborted) return;
+            if (saved.kind === 'left') setSubmitError(saved.error);
+            else
+              navigation.navigate('PracticeResult', {
+                attemptId: saved.value.id,
+                assessPronunciation: true,
+              });
+          }
+        }
+      } catch {
+        if (!signal.aborted) setError('storage');
+      } finally {
+        session.pending = false;
+        if (!signal.aborted) {
+          setCapturing(false);
+          setBusy(null);
+        }
       }
-    } catch {
-      if (!signal.aborted) setError('storage');
-    } finally {
-      session.pending = false;
-      if (!signal.aborted) {
-        setCapturing(false);
-        setBusy(null);
-      }
-    }
-  }, [capturing, draft, location, recording, mode]);
+    },
+    [capturing, draft, location, recording, mode, speaking, navigation],
+  );
 
   useEffect(() => {
     if ((!capturing && !playing) || !focused || !foreground) return;
@@ -256,7 +277,10 @@ export function useRecordingViewModel({
     return () => clearInterval(timer);
   }, [capturing, playing, focused, foreground, recording, player, finish]);
 
-  async function run(operation: Exclude<Operation, 'finish'>) {
+  async function run(
+    operation: Exclude<Operation, 'finish'>,
+    assessPronunciation = false,
+  ) {
     const session = current.current;
     if (
       !session ||
@@ -288,7 +312,10 @@ export function useRecordingViewModel({
         if (signal.aborted) return;
         if (saved.kind === 'left') setSubmitError(saved.error);
         else
-          navigation.navigate('PracticeResult', { attemptId: saved.value.id });
+          navigation.navigate('PracticeResult', {
+            attemptId: saved.value.id,
+            ...(assessPronunciation ? { assessPronunciation: true } : {}),
+          });
       } else if (operation === 'start') {
         setInterrupted(false);
         await player.stop(id);
@@ -356,7 +383,10 @@ export function useRecordingViewModel({
     busy,
     error,
     cleanupFailed,
-    finish,
+    finish: () => finish(),
+    finishAndAssess: () => finish(true),
+    submitAndAssess: () => run('submit', true),
+    pronunciationAvailable: pronunciationResources.runtime.available,
     run,
     back: navigation.goBack,
     retry: () => {

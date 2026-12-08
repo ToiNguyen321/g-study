@@ -77,3 +77,5 @@ Task T03/T04/T06 · [F02](F02_READER.md), [F03](F03_VOCABULARY.md).
 
 ## Theo dõi triển khai
 Xem [IMPLEMENTATION_STATUS](../IMPLEMENTATION_STATUS.md) cho trạng thái và bằng chứng thực tế; không ghi trùng status trong đặc tả.
+
+Delta Reader bài mẫu 08/12/2026: hướng dẫn ở khung có padding cùng cột nội dung và ẩn khi đọc tập trung; mô tả đúng chọn câu → Ghi chú từ → chọn token/cụm → nhập nghĩa → Lưu ghi chú, không bảo chạm một từ trực tiếp để lưu hoặc nhắc từ không nằm trong câu đang xem. Hàng dịch giữ nguyên nhãn/attribution đã duyệt và chiếm hàng riêng; ba nút nghe nhanh/tùy chọn audio/menu nằm trong một nhóm ngang không tách dòng, status từ vựng ở vùng riêng. ReaderSampleGuide và ReaderSentenceActions chỉ presentation; screen/ViewModel vẫn sở hữu selection, dịch, playback và mutation F03.

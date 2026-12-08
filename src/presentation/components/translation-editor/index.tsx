@@ -9,7 +9,10 @@ import { Text } from '@/presentation/components/text';
 import { useTranslationEditor } from './hook';
 import type { TranslationEditorInput } from './hook';
 import { offlineTranslationErrorKeys } from '@/presentation/utils/offline-translation-error';
-import { TranslationAttribution } from '@/presentation/features/offline-translation/attribution';
+import {
+  TranslationAttribution,
+  TranslationReferenceHeading,
+} from '@/presentation/features/offline-translation/attribution';
 import { TranslationModelCard } from '@/presentation/features/offline-translation/model-card';
 import { translationErrorKey } from './labels';
 
@@ -72,6 +75,7 @@ export function TranslationEditor({
           <Text t18n="translation.original" variant="label" />
           <Text>{input.source}</Text>
         </Block>
+        {model.machineText && <TranslationReferenceHeading />}
         <Input
           labelKey="translation.editor.title"
           testID="translation.editor.input"
@@ -117,12 +121,12 @@ export function TranslationEditor({
               />
             )}
             {model.ai.error?.code === 'modelMissing' && (
-              <TranslationModelCard />
+              <TranslationModelCard compact />
             )}
             {model.suggestion && (
               <Card>
                 <Block gap="sm">
-                  <Text t18n="studyAi.suggestion" variant="label" />
+                  <TranslationReferenceHeading />
                   <Text testID="translation.editor.preview">
                     {model.suggestion.output.translatedText}
                   </Text>

@@ -68,6 +68,9 @@ jest.mock('react-native-unistyles', () =>
 require('./src/styles/unistyles');
 
 beforeEach(() => {
+  // Native foreground is the boundary fixture for mounted app flows. Tests of
+  // background/interruption explicitly change this state and dispatch events.
+  jest.requireActual('react-native').AppState.currentState = 'active';
   const { setTestSystemTheme, UnistylesRuntime } = jest.requireMock(
     'react-native-unistyles',
   );

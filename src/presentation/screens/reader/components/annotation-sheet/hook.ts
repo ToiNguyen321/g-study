@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { useLocalWorkspace } from '@/app/local-workspace-provider';
-import type { AiOutputs } from '@/domain/entities/ai/ai';
-import { defaultHighlightColor } from '@/domain/entities/reader/reader';
 import type {
   Annotation,
   HighlightColor,
@@ -10,20 +8,19 @@ import type {
   ReaderSegment,
   ReaderSelection,
 } from '@/domain/entities/reader/reader';
+import { defaultHighlightColor } from '@/domain/entities/reader/reader';
 import type {
   ReaderError,
   ReaderResult,
 } from '@/domain/repositories/reader-repository';
 import type { VocabularyError } from '@/domain/repositories/vocabulary-repository';
+import type { DictionarySense } from '@/domain/services/offline-dictionary';
 import type { ReaderService } from '@/domain/use-cases/reader/reader';
 import {
   isSingleReaderWord,
   readerWords,
 } from '@/domain/use-cases/reader/selection';
-import { useLearningSuggestion } from '@/presentation/hooks/use-learning-suggestion';
-import { useVocabulary } from '@/presentation/hooks/use-vocabulary';
 import { useDictionaryLookup } from '@/presentation/hooks/use-dictionary-lookup';
-import type { DictionarySense } from '@/domain/services/offline-dictionary';
 
 type NoteDraft = { note: string; color: HighlightColor; saveWordNote: boolean };
 
@@ -56,8 +53,6 @@ export function useAnnotationSheet({
   onVocabularySaved,
 }: AnnotationSheetProps) {
   const { languageProfile, settings } = useLocalWorkspace();
-  const vocabulary = useVocabulary();
-  const ai = useLearningSuggestion();
   const [selectionState, setSelectionState] = useState<
     ReadonlySet<number> | 'whole'
   >(() => new Set());
@@ -114,16 +109,6 @@ export function useAnnotationSheet({
   const color = draft?.color ?? savedColor;
   const saveWordNote = draft?.saveWordNote ?? true;
   const dirty = drafts.size > 0;
-  const [keywordMeaning, setKeywordMeaning] = useState<
-    AiOutputs['explainVocabulary'] | null
-  >(null);
-  const keywordSense = keywordMeaning && {
-    meaning: keywordMeaning.meaning,
-    definition: '',
-    example: keywordMeaning.example ?? '',
-    exampleTranslation: keywordMeaning.exampleTranslation ?? '',
-  };
-  const [savingKeyword, setSavingKeyword] = useState(false);
   const [keywordSaved, setKeywordSaved] = useState(false);
   const [keywordError, setKeywordError] = useState<VocabularyError | null>(
     null,
@@ -179,10 +164,8 @@ export function useAnnotationSheet({
   }
 
   function clearKeywordState() {
-    setKeywordMeaning(null);
     setKeywordSaved(false);
     setKeywordError(null);
-    ai.cancel();
   }
 
   function toggleWholeSentence() {
@@ -202,67 +185,6 @@ export function useAnnotationSheet({
       else next.add(word.start);
       return next;
     });
-  }
-
-  function explainKeyword() {
-    if (!selection || pending.current || ai.loading) return;
-    clearKeywordState();
-    return ai.generate(
-      {
-        task: 'explainVocabulary',
-        input: {
-          term: selection.text,
-          context: segment.text,
-          sourceLanguage: languageProfile.targetLanguage,
-          explanationLanguage: languageProfile.explanationLanguage,
-        },
-      },
-      result => setKeywordMeaning(result.output),
-    );
-  }
-
-  async function quickSaveKeyword() {
-    if (
-      !selection ||
-      !keywordMeaning ||
-      !keywordSense ||
-      pending.current ||
-      keywordSaved
-    ) {
-      return;
-    }
-    const wordType = readerWords(selection.text).length > 1 ? 'phrase' : 'word';
-    pending.current = true;
-    setSavingKeyword(true);
-    setKeywordError(null);
-    try {
-      const existing = await vocabulary.find(selection.text, wordType);
-      if (existing.kind === 'left') {
-        setKeywordError(existing.error);
-        return;
-      }
-      const saved = await vocabulary.save({
-        word: {
-          surfaceForm: selection.text,
-          type: wordType,
-          personalNote: '',
-          phonetic: keywordMeaning.phonetic,
-          partOfSpeech: keywordMeaning.partOfSpeech,
-        },
-        existingId: existing.value?.id,
-        source: { ...location, ...selection },
-        sense: { kind: 'new', draft: keywordSense },
-      });
-      if (saved.kind === 'left') {
-        setKeywordError(saved.error);
-        return;
-      }
-      setKeywordSaved(true);
-      onVocabularySaved?.();
-    } finally {
-      pending.current = false;
-      setSavingKeyword(false);
-    }
   }
 
   async function mutate(action: 'note' | 'highlight' | 'delete') {
@@ -309,11 +231,7 @@ export function useAnnotationSheet({
           },
           wordNote ??
             (action === 'highlight' && canSaveHighlightedVocabulary
-              ? {
-                  phonetic: keywordMeaning?.phonetic,
-                  partOfSpeech: keywordMeaning?.partOfSpeech,
-                  suggestedSense: keywordSense ?? undefined,
-                }
+              ? {}
               : undefined),
         );
       }
@@ -372,11 +290,6 @@ export function useAnnotationSheet({
     selectedWords,
     selection,
     chooseWord,
-    ai,
-    keywordMeaning,
-    explainKeyword,
-    quickSaveKeyword,
-    savingKeyword,
     keywordSaved,
     keywordError,
     autoSaveHighlightedVocabulary:

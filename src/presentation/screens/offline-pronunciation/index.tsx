@@ -1,3 +1,4 @@
+import { DownloadProgressIndicator } from '@/presentation/components/download-progress';
 import { Block } from '@/presentation/components/block';
 import { Button } from '@/presentation/components/button';
 import { Card } from '@/presentation/components/card';
@@ -24,6 +25,13 @@ export function OfflinePronunciationScreen() {
         <Card>
           <Block gap="md">
             <Text t18n="pronunciation.modelsDescription" />
+            {model.qaPreview && (
+              <Text
+                t18n="pronunciation.qaPreview"
+                variant="bodySmall"
+                tone="secondary"
+              />
+            )}
             {model.preparing ? (
               <Text
                 t18n="pronunciation.error.packPreparing"
@@ -31,7 +39,7 @@ export function OfflinePronunciationScreen() {
               />
             ) : !model.status ? (
               <Loading />
-            ) : (
+            ) : model.phase ? null : (
               <Text
                 t18n={
                   model.status.resource === 'ready'
@@ -67,7 +75,32 @@ export function OfflinePronunciationScreen() {
                 testID="pronunciation.remove"
               />
             )}
-            {model.busy && (
+            {model.phase &&
+              (model.phase === 'downloading' ? (
+                <Text
+                  t18n="pronunciation.modelsDownloading"
+                  tone="secondary"
+                  testID="pronunciation.models.phase"
+                />
+              ) : (
+                <Loading
+                  labelKey={
+                    model.phase === 'verifying'
+                      ? 'pronunciation.modelsVerifying'
+                      : model.phase === 'removing'
+                      ? 'pronunciation.modelsRemoving'
+                      : 'pronunciation.modelsInstalling'
+                  }
+                  testID="pronunciation.models.phase"
+                />
+              ))}
+            {model.phase === 'downloading' && (
+              <DownloadProgressIndicator
+                progress={model.progress}
+                testID="pronunciation.downloadProgress"
+              />
+            )}
+            {model.canCancel && (
               <Button
                 t18n="common.cancel"
                 onPress={model.cancel}
@@ -77,7 +110,7 @@ export function OfflinePronunciationScreen() {
             {model.error && (
               <Block gap="sm">
                 <Text
-                  t18n="pronunciation.error.engineError"
+                  t18n={model.error}
                   tone="error"
                   accessibilityRole="alert"
                 />

@@ -6,6 +6,8 @@
 Áp dụng [rules](../rules/ENGINEERING.md), [data](../rules/DATA_SECURITY.md), [theme](../rules/THEME.md), [UI/UX](../rules/UI_UX.md). Tài liệu mô tả baseline; extension được duyệt tự chỉ rõ phần thay thế.
 
 ## Nghiệp vụ và nghiệm thu
+Delta sửa giao diện 08/12/2026 cho Home/S08: tải lại khi focus giữ nội dung đã có của đúng hồ sơ, không chèn dòng loading đẩy nội dung Home hoặc xóa/dựng lại câu đang chọn ở Luyện tập. Vẫn revalidate dữ liệu; đổi hồ sơ, đổi/xóa tài liệu phải bỏ nội dung không còn hợp lệ, không dùng kết quả trả muộn của luồng cũ. Nút câu đang chọn và các lựa chọn trong popup S08 căn trái, giới hạn chiều rộng để câu dài xuống dòng trong khung. Không đổi navigation, DB hoặc cách tính tiến độ.
+
 Nhu cầu: cấu hình AI và bảo vệ dữ liệu học. Settings: hồ sơ tiếng Anh hoạt động, giải thích vi, voice/locale hỗ trợ, mục tiêu ôn ngày (1–100), cấu hình Gemini cá nhân và thử kết nối; credential chỉ secure storage, loại khỏi log/backup. Today hiện tiếp tục, số đến hạn, luyện gần đây; Progress đếm từ đang hoạt động, review log, attempt đã nộp, số ngày lịch local riêng biệt có hoạt động. Không bịa thời lượng/streak; hoãn thời lượng nếu chưa đo đáng tin. Dữ liệu rỗng hiện 0.
 
 Phần Gemini cá nhân được thực hiện trong T05 theo yêu cầu chủ dự án. Cài đặt hỗ trợ nhập, kiểm tra, thay và xóa API key ở thiết bị, cùng nút dịch câu mẫu. Quản lý backup và thống kê theo backlog F08. Xem [hợp đồng Gemini cá nhân](AI_PROVIDER.md).
@@ -17,6 +19,10 @@ Màn Gemini có nội dung cuộn và footer lưu cố định: có key mới th
 Trong **Học tập**, tùy chọn **Tự lưu từ được tô màu** mặc định bật và lưu ngay khi thay đổi. Lựa chọn áp dụng cho lần tô màu từ hoặc cụm từ tiếp theo trong Reader.
 
 Delta theo yêu cầu chủ dự án 07/12/2026: S17 để thanh tab xử lý vùng an toàn phía dưới và thêm nhóm **Thông tin ứng dụng**. **Giới thiệu GStudy** hiển thị phiên bản/build của gói cài iOS, bản quyền, nguồn dữ liệu và liên hệ của GStudy. **Chính sách quyền riêng tư** và **Điều khoản sử dụng** mở hai màn đọc được ngoại tuyến. Link công khai chỉ hiển thị sau khi có URL thật. Bản HTML tiếng Việt/Anh dùng để đưa lên trang công khai nằm trong [Chính sách quyền riêng tư](../store/privacy.html) và [Điều khoản sử dụng](../store/terms.html).
+
+Delta theo yêu cầu hoàn thiện pháp lý 08/12/2026: Giới thiệu gom **Giấy phép và ghi công**, mở danh sách có tìm theo tên và đọc nguyên văn từng thông báo ngoại tuyến; giữ quyền riêng của từng thư viện, mô hình và dữ liệu. Nội dung Việt/Anh và ba trang HTML (thêm bản quyền) dùng cùng nguồn JSON, có gate phát hiện nội dung lệch. Email hỗ trợ đã xác nhận; không tạo danh tính hoặc URL công khai giả. Việc công bố, khai báo Store và chốt quyền phân phối còn mở theo [hồ sơ pháp lý](../STORE_LEGAL_REVIEW.md), không được suy ra đã duyệt từ việc bổ sung thông báo.
+
+Delta giới thiệu 08/12/2026: phần đầu nêu lợi ích đang có: học từ nội dung tự chọn, đọc/nghe/chép chính tả/ghi âm trong cùng app, ôn từ theo lịch, dịch AI ngoại tuyến khi binary hỗ trợ và quản lý dữ liệu cục bộ không cần tài khoản. Mô tả dịch nêu điều kiện tải mô hình; không quảng bá chấm âm vị hoặc tính năng còn giữ gate Release. Phần Giấy phép và ghi công đặt sau điểm nổi bật, gọn khi chưa mở, giữ nguyên nội dung giấy phép/NOTICE và khả năng đọc offline.
 
 Backup: người dùng chủ động export archive di động gồm manifest.json (formatVersion, schemaVersion, exportedAt, ownerId, checksums), JSON có cấu trúc và file media theo đường dẫn tương đối. Loại credential, file tạm, AI cache có thể xóa; bao gồm segment lịch sử, note, attempt, assessment, review log và media được tham chiếu. Snapshot DB và manifest nhất quán; tạm dừng ghi khi snapshot hoặc dùng transaction hiện có. Nếu bản ghi được tham chiếu bị thiếu, báo export không đầy đủ và yêu cầu xác nhận; audio mẫu thiếu có thể tạo lại. Dùng native picker/share an toàn nếu nền tảng hỗ trợ. Cảnh báo backup có text/audio riêng tư trước export.
 
@@ -112,9 +118,14 @@ B  Dữ liệu của bạn được lưu trên thiết bị.
 F  [Phục hồi dữ liệu] (chỉ khi validate xong)
 ```
 - Export cảnh báo text/audio riêng tư; chỉ share/picker sau archive hoàn tất. Restore validate trước, preview thông tin manifest có thật, cảnh báo thay thế và confirm destructive O02. Không merge, không khôi phục credential. Chặn thao tác trùng trong commit; lỗi giữ dữ liệu gốc, báo recovery theo F08. Cancel picker không báo lỗi. Không show phần trăm nếu service chưa cung cấp tiến trình thật.
+- Delta giao diện 08/12/2026: giữ chọn tệp → kiểm tra → thông tin bản sao lưu. Chỉ khi bấm **Phục hồi dữ liệu** mới mở popup xác nhận native với Hủy/Phục hồi; không tự mở popup sau khi chọn tệp và không chèn khối xác nhận phía dưới trang. Hủy/Back/đóng popup không phục hồi. Bỏ callback xác nhận cũ khi chọn lại tệp, rời màn hoặc đổi workspace; không mở trùng popup hay thực hiện trùng restore. Giữ validation, transaction, rollback và xử lý reminder/widget/tracker như cũ.
 
 
 ## Theo dõi triển khai
 Xem [IMPLEMENTATION_STATUS](../IMPLEMENTATION_STATUS.md) cho trạng thái và bằng chứng thực tế; không ghi trùng status trong đặc tả.
 
 T20 bổ sung migration 27 (`study_preferences`, `study_segments`) và backup schema 21. Backup giữ mục tiêu phút, mốc bắt đầu tracking và các checkpoint thời gian đã xác minh; backup trước schema 21 phục hồi không có đoạn thời gian, mục tiêu mặc định 20 khi mở profile. Flush và fence tracker trước restore, không suy ra thời lượng từ thời điểm khởi động lại.
+
+Delta Giới thiệu 08/12/2026: Giấy phép và ghi công chỉ có nút mở/đóng tài liệu giấy phép offline; ẩn danh sách tên/phiên bản thư viện, ô tìm kiếm và dòng URL source riêng. Nội dung copyright/LICENSE/NOTICE gốc được giữ đầy đủ trong tài liệu, không sửa payload hoặc quyền phân phối.
+
+Delta input mục tiêu 08/12/2026: tách rõ đơn vị thẻ ôn (1–100 thẻ/ngày) và thời gian học (5–180 phút/ngày) trong nhãn, placeholder ví dụ và helper; placeholder không thay giá trị đã lưu. Giữ chuỗi rỗng khi xóa để nhập lại, kiểm tra số nguyên/range khi lưu, không lưu mặc định khi field rỗng. Tắt/bật trong cùng form giữ draft thời gian; bật từ trạng thái đã lưu tắt dùng draft trước đó hoặc giá trị khởi đầu 20 phút, chỉ persist sau Lưu. Không thay trần mục tiêu, scheduler/streak hoặc notification policy.

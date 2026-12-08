@@ -14,13 +14,13 @@ import { Loading } from '@/presentation/components/loading';
 import { ScreenWrapper } from '@/presentation/components/screen-wrapper';
 import { SampleAudioPlayer } from '@/presentation/components/sample-audio-player';
 import { speakingErrorKey } from '@/presentation/utils/speaking-error';
-import { translate } from '@/locales/i18n';
 
 import { Text } from '@/presentation/components/text';
 
 import { useRecordingViewModel } from './hook';
 import type { RecordingParams } from './hook';
 import { styles } from './styles';
+import { SpeakingAttemptHistory } from './components/attempt-history';
 
 const errors = {
   denied: 'recording.error.denied',
@@ -66,13 +66,25 @@ function RecordingContent({ params }: { params: RecordingParams }) {
           model.segment &&
           !model.capturing &&
           model.draft?.available && (
-            <Button
-              t18n="speaking.submit"
-              onPress={() => model.run('submit')}
-              disabled={locked}
-              loading={model.busy === 'submit'}
-              testID="speaking.submit"
-            />
+            <Block gap="sm">
+              {model.pronunciationAvailable && (
+                <Button
+                  t18n="pronunciation.submitAndAssess"
+                  onPress={model.submitAndAssess}
+                  disabled={locked}
+                  loading={model.busy === 'submit'}
+                  testID="pronunciation.submitAndAssess"
+                />
+              )}
+              <Button
+                t18n="speaking.submit"
+                variant={model.pronunciationAvailable ? 'outline' : 'primary'}
+                onPress={() => model.run('submit')}
+                disabled={locked}
+                loading={model.busy === 'submit'}
+                testID="speaking.submit"
+              />
+            </Block>
           )
         }
       >
@@ -166,8 +178,22 @@ function RecordingContent({ params }: { params: RecordingParams }) {
                     {duration(model.elapsed)}
                   </Text>
                   <View style={styles.actions}>
+                    {model.pronunciationAvailable && (
+                      <Button
+                        t18n="pronunciation.finishAndAssess"
+                        onPress={model.finishAndAssess}
+                        disabled={locked}
+                        loading={
+                          model.busy === 'finish' || model.busy === 'submit'
+                        }
+                        testID="pronunciation.finishAndAssess"
+                      />
+                    )}
                     <Button
                       t18n="recording.finish"
+                      variant={
+                        model.pronunciationAvailable ? 'outline' : 'primary'
+                      }
                       onPress={model.finish}
                       disabled={locked}
                       loading={model.busy === 'finish'}
@@ -264,18 +290,11 @@ function RecordingContent({ params }: { params: RecordingParams }) {
             {(model.history.length > 0 || model.historyPage > 0) && (
               <Block gap="sm">
                 <Text t18n="speaking.history" variant="sectionTitle" />
-                {model.history.map(item => (
-                  <Button
-                    key={item.id}
-                    text={`${translate(
-                      `speaking.mode.${item.mode}`,
-                    )} · ${new Date(item.createdAt).toLocaleString('vi-VN')}`}
-                    variant="outline"
-                    onPress={() => model.openResult(item.id)}
-                    disabled={locked || model.capturing}
-                    testID="speaking.history.item"
-                  />
-                ))}
+                <SpeakingAttemptHistory
+                  attempts={model.history}
+                  disabled={locked || model.capturing}
+                  onOpen={model.openResult}
+                />
                 {model.historyPage > 0 && (
                   <Button
                     t18n="translation.history.previous"

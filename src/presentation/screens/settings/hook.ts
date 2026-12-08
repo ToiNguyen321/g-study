@@ -2,14 +2,10 @@ import { NavigationContext } from '@react-navigation/native';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { useUnistyles } from 'react-native-unistyles';
 
-import { isGeminiAvailable } from '@/app/feature-flags';
 import { useOptionalLocalWorkspace } from '@/app/local-workspace-provider';
 import { localApp } from '@/di/local-app';
-import { personalGemini } from '@/di/personal-gemini';
 import { offlineTranslationModels } from '@/di/offline-translation';
 import { pronunciationResources } from '@/di/pronunciation';
-import { translate } from '@/locales/i18n';
-import { sampleAudioDefaultVoice } from '@/domain/entities/audio/sample-audio';
 import type { ThemeMode } from '@/domain/entities/local-profile/theme-mode';
 import type { StudyWidgetPrivacyState } from '@/domain/entities/widget/study-widget';
 import type { TranslationKey } from '@/locales/i18n';
@@ -28,8 +24,6 @@ export function useSettingsViewModel() {
   const languageProfile = workspace?.languageProfile;
   const preference = useThemePreferenceState();
 
-  const [geminiConfigured, setGeminiConfigured] = useState<boolean>();
-  const [geminiReadError, setGeminiReadError] = useState(false);
   const pendingWidget = useRef(false);
   const [widgetPrivacy, setWidgetPrivacy] =
     useState<StudyWidgetPrivacyState | null>(null);
@@ -37,34 +31,6 @@ export function useSettingsViewModel() {
   const [widgetError, setWidgetError] = useState(false);
   const settings = workspace?.settings;
   const profile = workspace?.profile;
-  const savedVoice = languageProfile?.preferredVoice;
-
-  // Refresh metadata on return from Gemini; the Settings summary never reads the key.
-  useEffect(() => {
-    if (!isGeminiAvailable() || !profile?.id) return;
-    let active = true;
-    function refresh() {
-      setGeminiConfigured(undefined);
-      setGeminiReadError(false);
-      personalGemini
-        .configuration()
-        .then(result => {
-          if (!active) return;
-          if (result.kind === 'right')
-            setGeminiConfigured(result.value !== null);
-          else setGeminiReadError(true);
-        })
-        .catch(() => {
-          if (active) setGeminiReadError(true);
-        });
-    }
-    if (!navigation || navigation.isFocused()) refresh();
-    const unsubscribe = navigation?.addListener('focus', refresh);
-    return () => {
-      active = false;
-      unsubscribe?.();
-    };
-  }, [navigation, profile?.id]);
 
   useEffect(() => {
     if (
@@ -153,17 +119,6 @@ export function useSettingsViewModel() {
     openLearningLevel: () => navigation?.navigate('LearningLevel'),
     openStudyGoal: () => navigation?.navigate('StudyTimeGoal'),
     openLearningPreferences: () => navigation?.navigate('LearningSettings'),
-    geminiDescription: `${translate(
-      geminiReadError
-        ? 'settings.gemini.statusUnknown'
-        : geminiConfigured === undefined
-        ? 'settings.gemini.checking'
-        : geminiConfigured
-        ? 'settings.gemini.configured'
-        : 'settings.gemini.unconfigured',
-    )} · ${translate('settings.learning.voice')}: ${
-      savedVoice ?? sampleAudioDefaultVoice
-    }`,
     widgetPrivacy,
     savingWidget,
     widgetError,
@@ -173,7 +128,6 @@ export function useSettingsViewModel() {
     openBackup: () => navigation?.navigate('BackupRestore'),
     openOfflineAudio: () => navigation?.navigate('OfflineVoice'),
     openOfflineDictionary: () => navigation?.navigate('OfflineDictionary'),
-    openGemini: () => navigation?.navigate('GeminiSettings'),
     openReminders: () => navigation?.navigate('StudyReminders'),
   };
 }

@@ -1,87 +1,85 @@
-import { createSqliteAnalyticsRepository } from '@/data/repositories/analytics/sqlite-analytics-repository';
-import { createEntitlementService } from '@/domain/use-cases/access/access';
-import { createSqliteIdentityRepository } from '@/data/repositories/identity/sqlite-identity-repository';
-import type { LocalIdentityEvidence } from '@/domain/entities/access/local-identity';
-import {
-  importCatalogDeck,
-  readCatalogDeckCopies,
-} from '@/data/repositories/learning/decks';
-import { bundledLearningCatalog } from '@/data/repositories/learning/catalog';
-import { createPlacementRepository } from '@/data/repositories/learning/placement';
-import { createLessonRepository } from '@/data/repositories/learning/lessons';
-import { createBundledDictionarySource } from '@/infrastructure/storage/bundled-dictionary';
-import type { ImportApproval } from '@/domain/use-cases/vocabulary/import-conflicts';
-import { createSqliteBackupRepository } from '@/data/repositories/backup/sqlite-backup-repository';
-import { createSqliteDashboardRepository } from '@/data/repositories/dashboard/sqlite-dashboard-repository';
-import { createSqliteSpeaking } from '@/data/repositories/speaking/sqlite-speaking';
-import { createSqlitePronunciation } from '@/data/repositories/speaking/sqlite-pronunciation';
-import { createPronunciationAssessment } from '@/domain/use-cases/pronunciation/assessment';
-import type { PronunciationRuntime } from '@/domain/services/pronunciation';
-import { createSqliteMistakeRepository } from '@/data/repositories/mistake/sqlite-mistake-repository';
-import { createSqliteReviewRepository } from '@/data/repositories/review/sqlite-review-repository';
-import { createSqliteStudyRepository } from '@/data/repositories/review/sqlite-study-repository';
-import type { BackupMediaPort } from '@/domain/entities/backup/backup';
-import type { LearningPreferencesInput } from '@/domain/repositories/local-profile-repository';
-import { createBackup } from '@/domain/use-cases/backup/backup';
-import { createDashboard } from '@/domain/use-cases/dashboard/dashboard';
-import { createMistakes } from '@/domain/use-cases/mistake/mistake';
-import { createReview } from '@/domain/use-cases/review/review';
-import { createSpeaking } from '@/domain/use-cases/speaking/speaking';
-import type { ReadSpeakingAudio } from '@/domain/entities/speaking/speaking';
 import type { ResultState } from '@/core/result-state';
 import type { SqliteDatabase } from '@/data/datasources/local/sqlite/database';
 import { pruneEndedStudyQueue } from '@/data/datasources/local/sqlite/maintenance/review-study-queue';
 import { migrateLocalDatabase } from '@/data/datasources/local/sqlite/migrate';
-import { createSqliteRecording } from '@/data/repositories/recording/sqlite-recording';
-import type { RecordingDevice } from '@/domain/services/recording-ports';
-import { createRecording } from '@/domain/use-cases/recording/recording';
-import { createSqliteDictationRepository } from '@/data/repositories/dictation/sqlite-dictation-repository';
-import { createDictation } from '@/domain/use-cases/dictation/dictation';
-import { createSqliteSampleAudio } from '@/data/repositories/audio/sqlite-sample-audio';
-import { createSampleAudio } from '@/domain/use-cases/audio/sample-audio';
 import { createSqliteAiCache } from '@/data/repositories/ai/sqlite-ai-cache';
+import { createSqliteAnalyticsRepository } from '@/data/repositories/analytics/sqlite-analytics-repository';
+import { createSqliteOfflineTts } from '@/data/repositories/audio/sqlite-offline-tts';
+import { createSqliteBackupRepository } from '@/data/repositories/backup/sqlite-backup-repository';
+import { createSqliteDashboardRepository } from '@/data/repositories/dashboard/sqlite-dashboard-repository';
+import { createSqliteDictationRepository } from '@/data/repositories/dictation/sqlite-dictation-repository';
+import { createSqliteIdentityRepository } from '@/data/repositories/identity/sqlite-identity-repository';
+import { bundledLearningCatalog } from '@/data/repositories/learning/catalog';
+import {
+  importCatalogDeck,
+  readCatalogDeckCopies,
+} from '@/data/repositories/learning/decks';
+import { createLessonRepository } from '@/data/repositories/learning/lessons';
+import { createPlacementRepository } from '@/data/repositories/learning/placement';
 import { createSqliteLocalProfileRepository } from '@/data/repositories/local-profile/sqlite-local-profile-repository';
-import { createSqliteMaterialRepository } from '@/data/repositories/material/sqlite-material-repository';
 import { openSampleMaterial } from '@/data/repositories/material/sample-material';
+import { createSqliteMaterialRepository } from '@/data/repositories/material/sqlite-material-repository';
+import { createSqliteMistakeRepository } from '@/data/repositories/mistake/sqlite-mistake-repository';
 import { createSqliteReaderRepository } from '@/data/repositories/reader/sqlite-reader-repository';
+import { createSqliteRecording } from '@/data/repositories/recording/sqlite-recording';
+import { createSqliteReviewRepository } from '@/data/repositories/review/sqlite-review-repository';
+import { createSqliteStudyRepository } from '@/data/repositories/review/sqlite-study-repository';
+import { createSqlitePronunciation } from '@/data/repositories/speaking/sqlite-pronunciation';
+import { createSqliteSpeaking } from '@/data/repositories/speaking/sqlite-speaking';
 import { createSqliteTranslationRepository } from '@/data/repositories/translation/sqlite-translation-repository';
-import { createSqliteVocabularyRepository } from '@/data/repositories/vocabulary/sqlite-vocabulary-repository';
+import { createDeckRepository } from '@/data/repositories/vocabulary/decks';
 import {
   importVocabulary,
   inspectVocabularyImport,
 } from '@/data/repositories/vocabulary/import-vocabulary';
-import { createDeckRepository } from '@/data/repositories/vocabulary/decks';
-import type { ImportItem } from '@/domain/use-cases/vocabulary/import-parser';
-import { createSqliteOfflineTts } from '@/data/repositories/audio/sqlite-offline-tts';
-import { createOfflineTts } from '@/domain/use-cases/audio/offline-tts';
-import type { OfflineTtsService } from '@/domain/use-cases/audio/offline-tts';
-import type { MaterialQueuePlayer } from '@/domain/services/audio-ports';
-import type { QueueLiveActivityMetadata } from '@/domain/entities/widget/study-widget';
-import { buildStudyWidgetSnapshot } from '@/domain/use-cases/widget/study-widget';
+import { createSqliteVocabularyRepository } from '@/data/repositories/vocabulary/sqlite-vocabulary-repository';
 import { readStudyWidgetSourceData } from '@/data/repositories/widget/sqlite-widget-repository';
-import { createNativeStudyWidgetBridge } from '@/infrastructure/media/native-study-widget';
-import { createKittenSpeechProvider } from '@/infrastructure/media/kitten-tts';
-import { offlineInference } from '@/infrastructure/offline-ai/inference';
-import { nativeSampleAudio } from '@/infrastructure/media/native-sample-audio';
+import type { LocalIdentityEvidence } from '@/domain/entities/access/local-identity';
+import type { BackupMediaPort } from '@/domain/entities/backup/backup';
+import { dictionaryPackDescriptors } from '@/domain/entities/dictionary/pack-descriptors';
 import type { LocalWorkspace } from '@/domain/entities/local-profile/local-workspace';
 import type { ThemeMode } from '@/domain/entities/local-profile/theme-mode';
 import type { MaterialScope } from '@/domain/entities/material/material';
+import type { ReadSpeakingAudio } from '@/domain/entities/speaking/speaking';
+import type { LanguagePair } from '@/domain/entities/translation/translation';
+import type { QueueLiveActivityMetadata } from '@/domain/entities/widget/study-widget';
+import type { LearningPreferencesInput } from '@/domain/repositories/local-profile-repository';
+import type { MaterialQueuePlayer } from '@/domain/services/audio-ports';
 import { englishLanguageProcessor } from '@/domain/services/english-language-processor';
-import { createAiService } from '@/domain/use-cases/ai/ai';
+import type { PronunciationRuntime } from '@/domain/services/pronunciation';
+import type { RecordingDevice } from '@/domain/services/recording-ports';
+import { createEntitlementService } from '@/domain/use-cases/access/access';
 import type {
   AiServiceLoader,
   AiServiceOptions,
 } from '@/domain/use-cases/ai/ai';
+import { createAiService } from '@/domain/use-cases/ai/ai';
+import type { OfflineTtsService } from '@/domain/use-cases/audio/offline-tts';
+import { createOfflineTts } from '@/domain/use-cases/audio/offline-tts';
+import { createBackup } from '@/domain/use-cases/backup/backup';
+import { createDashboard } from '@/domain/use-cases/dashboard/dashboard';
+import { createDictation } from '@/domain/use-cases/dictation/dictation';
 import { createLibrary } from '@/domain/use-cases/material/library';
-import type { LanguagePair } from '@/domain/entities/translation/translation';
-import { createTranslation } from '@/domain/use-cases/translation/translation';
+import { createMistakes } from '@/domain/use-cases/mistake/mistake';
+import { createPronunciationAssessment } from '@/domain/use-cases/pronunciation/assessment';
 import { createReader } from '@/domain/use-cases/reader/reader';
+import { createRecording } from '@/domain/use-cases/recording/recording';
+import { createReview } from '@/domain/use-cases/review/review';
+import { createSpeaking } from '@/domain/use-cases/speaking/speaking';
+import { createTranslation } from '@/domain/use-cases/translation/translation';
+import type { ImportApproval } from '@/domain/use-cases/vocabulary/import-conflicts';
+import type { ImportItem } from '@/domain/use-cases/vocabulary/import-parser';
 import { createVocabulary } from '@/domain/use-cases/vocabulary/vocabulary';
-import { openLocalDatabase } from '@/infrastructure/storage/open-local-database';
-import { dictionaryPackDescriptors } from '@/domain/entities/dictionary/pack-descriptors';
-import { createDictionaryFiles } from '@/infrastructure/storage/dictionary-files';
+import { buildStudyWidgetSnapshot } from '@/domain/use-cases/widget/study-widget';
+import { createKittenSpeechProvider } from '@/infrastructure/media/kitten-tts';
+import { nativeSampleAudio } from '@/infrastructure/media/native-sample-audio';
+import { createNativeStudyWidgetBridge } from '@/infrastructure/media/native-study-widget';
+import { offlineInference } from '@/infrastructure/offline-ai/inference';
+import { createBundledDictionarySource } from '@/infrastructure/storage/bundled-dictionary';
 import { downloadDictionarySecurely } from '@/infrastructure/storage/dictionary-download';
+import { createDictionaryFiles } from '@/infrastructure/storage/dictionary-files';
 import { createDictionaryManager } from '@/infrastructure/storage/dictionary-manager';
+import { openLocalDatabase } from '@/infrastructure/storage/open-local-database';
 
 /** Composes one database connection and coalesces concurrent startup requests. */
 export function createLocalApp(
@@ -571,21 +569,6 @@ export function createLocalApp(
         createSqliteDictationRepository(database, scope, now),
         language,
       );
-    },
-    sampleAudio(
-      scope: MaterialScope,
-      options: Omit<
-        Parameters<typeof createSampleAudio>[0],
-        'repository' | 'ownerId'
-      >,
-    ) {
-      if (database === undefined)
-        throw new Error('The local database has not been initialized.');
-      return createSampleAudio({
-        ...options,
-        ownerId: scope.ownerId,
-        repository: createSqliteSampleAudio(database, scope, now),
-      });
     },
     ai(ownerId: string, options: AiServiceOptions) {
       if (database === undefined) {

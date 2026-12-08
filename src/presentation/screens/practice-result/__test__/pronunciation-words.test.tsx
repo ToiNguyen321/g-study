@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Text } from '@/presentation/components/text';
 import { PronunciationWordChips } from '@/presentation/features/pronunciation/feedback/word-chips';
 import { pronunciationDetails } from '../../../../../test-utils/pronunciation';
 import { findNative, press, render } from '../../../../../test-utils/render';
@@ -28,6 +29,10 @@ test('selecting the second repeated word keeps a single selected offset and a se
     );
   }
   const root = await render(<Entry />);
+  expect(
+    root.findAllByType(Text).map(node => node.props.children),
+  ).not.toContain('.');
+  expect(findNative(root, 'pronunciation.words')).toHaveLength(1);
   const first = () => findNative(root, 'pronunciation.word.0')[0];
   const second = () => findNative(root, 'pronunciation.word.1')[0];
   expect(second().props.accessibilityLabel).toContain(

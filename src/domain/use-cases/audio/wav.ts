@@ -47,7 +47,7 @@ export function readWavPcm(bytes: Uint8Array) {
   return bytes.subarray(dataStart, dataStart + dataLength);
 }
 
-/** Validates unary Gemini LPCM output before giving bytes to a native decoder. */
+/** Validates LPCM output before giving bytes to a native decoder. */
 export function wavDuration(bytes: Uint8Array) {
   const pcm = readWavPcm(bytes);
   return pcm ? Math.max(1, Math.round(pcm.length / 48)) : null;

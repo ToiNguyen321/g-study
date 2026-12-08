@@ -9,10 +9,9 @@
 #import <MediaPlayer/MediaPlayer.h>
 #import <React/RCTInvalidating.h>
 #import <React/RCTUtils.h>
-#import <ReactCodegen/GStudyGeminiSpec/GStudyGeminiSpec.h>
+#import <ReactCodegen/GStudyNativeSpec/GStudyNativeSpec.h>
 #import <UIKit/UIKit.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
-#import <GStudyAlignment/GStudyAudioAlignment.h>
 
 // The generated Swift header also declares SceneDelegate, so Clang needs its superclass first.
 #import <React-RCTAppDelegate/RCTDefaultReactNativeFactoryDelegate.h>
@@ -335,13 +334,6 @@ static NSString *OfflineModelActiveName(NSString *root, NSString *id, BOOL *vali
 }
 
 RCT_EXPORT_MODULE(GStudyMedia)
-
-- (void)alignReferenceAudio:(NSString *)fileId checksum:(NSString *)checksum sentencesJson:(NSString *)sentencesJson resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
-{
-  NSURL *url = AudioFile(fileId);
-  if (!url) { resolve(@"[]"); return; }
-  [GStudyAudioAlignment alignURL:url checksum:checksum sentences:sentencesJson completion:^(NSString *result) { resolve(result); }];
-}
 
 - (instancetype)init
 {

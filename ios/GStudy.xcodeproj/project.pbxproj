@@ -15,7 +15,6 @@
 		761780B52CA45674006654AA /* MediaPlayer.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 761780B42CA45674006654AA /* MediaPlayer.framework */; };
 		761780ED2CA45674006654EE /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EC2CA45674006654EE /* AppDelegate.swift */; };
 		761780EF2CA45674006654EF /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EE2CA45674006654EF /* SceneDelegate.swift */; };
-		761780FD2CA45674006654FA /* GStudyGemini.mm in Sources */ = {isa = PBXBuildFile; fileRef = 761780FC2CA45674006654FA /* GStudyGemini.mm */; };
 		81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */; };
 		A1B201012DF0000100112233 /* StudyWidgetTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B200012DF0000100112233 /* StudyWidgetTypes.swift */; };
 		A1B201022DF0000100112233 /* GStudyWidgetBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B200022DF0000100112233 /* GStudyWidgetBridge.swift */; };
@@ -73,7 +72,6 @@
 		761780B42CA45674006654AA /* MediaPlayer.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MediaPlayer.framework; path = System/Library/Frameworks/MediaPlayer.framework; sourceTree = SDKROOT; };
 		761780EC2CA45674006654EE /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = GStudy/AppDelegate.swift; sourceTree = "<group>"; };
 		761780EE2CA45674006654EF /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SceneDelegate.swift; path = GStudy/SceneDelegate.swift; sourceTree = "<group>"; };
-		761780FC2CA45674006654FA /* GStudyGemini.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = GStudyGemini.mm; path = GStudy/GStudyGemini.mm; sourceTree = "<group>"; };
 		81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = GStudy/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		8485CE8C4029BA497ADB0775 /* libPods-GStudy.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-GStudy.a"; sourceTree = BUILT_PRODUCTS_DIR; };
 		9AC396065B68A5E6556996C8 /* Pods-GStudy.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-GStudy.debug.xcconfig"; path = "Target Support Files/Pods-GStudy/Pods-GStudy.debug.xcconfig"; sourceTree = "<group>"; };
@@ -127,7 +125,6 @@
 				13B07F971A680F5B00A75B9A /* GStudy.entitlements */,
 				13B07FB51A68108700A75B9A /* Images.xcassets */,
 				761780EC2CA45674006654EE /* AppDelegate.swift */,
-				761780FC2CA45674006654FA /* GStudyGemini.mm */,
 				D25000012DF0000100112233 /* GStudyTranslation.mm */,
 				D26000012DF0000100112233 /* GStudyPronunciation.mm */,
 				761780AE2CA45674006654AA /* GStudyMedia.mm */,
@@ -394,7 +391,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				761780ED2CA45674006654EE /* AppDelegate.swift in Sources */,
-				761780FD2CA45674006654FA /* GStudyGemini.mm in Sources */,
 				D25000022DF0000100112233 /* GStudyTranslation.mm in Sources */,
 				D26000022DF0000100112233 /* GStudyPronunciation.mm in Sources */,
 				761780AF2CA45674006654AA /* GStudyMedia.mm in Sources */,

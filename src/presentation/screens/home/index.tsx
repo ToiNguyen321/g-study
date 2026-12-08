@@ -24,7 +24,6 @@ export function HomeScreen() {
     >
       {summary ? (
         <Block gap="xl">
-          {model.loading && <Loading testID="home.refreshing" />}
           {error && (
             <ErrorState
               variant="banner"

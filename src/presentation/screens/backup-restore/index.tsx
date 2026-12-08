@@ -137,35 +137,6 @@ export function BackupRestoreScreen() {
                   </Block>
                 </Card>
               )}
-
-              {model.confirmRestore && (
-                <Card testID="backup.confirm">
-                  <Block gap="sm">
-                    <Text
-                      t18n="backup.confirmTitle"
-                      variant="sectionTitle"
-                      accessibilityRole="alert"
-                    />
-                    <Text t18n="backup.confirmDescription" tone="secondary" />
-                    <View style={styles.actions}>
-                      <Button
-                        t18n="backup.confirmAction"
-                        variant="destructive"
-                        disabled={locked}
-                        onPress={model.commitRestore}
-                        testID="backup.confirm.proceed"
-                      />
-                      <Button
-                        t18n="common.dismiss"
-                        variant="outline"
-                        disabled={locked}
-                        onPress={model.cancelRestore}
-                        testID="backup.confirm.cancel"
-                      />
-                    </View>
-                  </Block>
-                </Card>
-              )}
             </Block>
           </Card>
 

@@ -8,11 +8,6 @@ export interface Spec extends TurboModule {
   load(session: string, fileId: string): Promise<string>;
   control(session: string, action: string, value: number): Promise<string>;
   stop(session: string): Promise<void>;
-  alignReferenceAudio(
-    fileId: string,
-    checksum: string,
-    sentencesJson: string,
-  ): Promise<string>;
   queueCapabilities(): Promise<string>;
   queueStart(session: string, payloadJson: string): Promise<string>;
   queueControl(session: string, action: string, value: number): Promise<string>;

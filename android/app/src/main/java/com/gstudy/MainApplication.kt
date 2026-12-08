@@ -16,7 +16,6 @@ class MainApplication : Application(), ReactApplication {
       useDevSupport = BuildConfig.DEBUG,
       packageList =
         PackageList(this).packages.apply {
-          add(GStudyGeminiPackage())
           add(GStudyMediaPackage())
           add(GStudyTranslationPackage())
         add(GStudyPronunciationPackage())

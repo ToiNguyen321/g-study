@@ -1,8 +1,8 @@
 /// <reference types="node" />
 
 import { createHash as mockCreateHash } from 'node:crypto';
-import { AppState, FlatList, TextInput } from 'react-native';
 import type { AppStateStatus } from 'react-native';
+import { AppState, FlatList, TextInput } from 'react-native';
 import { act } from 'react-test-renderer';
 
 import type { PlayerSnapshot } from '@/domain/entities/audio/sample-audio';
@@ -16,25 +16,44 @@ import {
   press,
   render,
 } from '../../../../../test-utils/render';
-import { wavFixture } from '../../../../../test-utils/wav-fixture';
 
 const mockConnection = openTestDatabase();
-const mockRequest = jest.fn();
+let mockCached = false;
+const mockGenerate = jest.fn(async () => {
+  mockCached = true;
+  return { kind: 'right', value: mockClip };
+});
+const mockClip = {
+  fileId: '00000000-0000-4000-8000-000000000001',
+  checksum: 'a'.repeat(64),
+  byteLength: 48044,
+  durationMs: 1000,
+};
+const mockConfig = { model: 'Mini', voice: 'Bella' };
+const mockTts = {
+  settingsFor: async () => ({ kind: 'right', value: mockConfig }),
+  readSentence: async () => ({
+    kind: 'right',
+    value: mockCached ? mockClip : null,
+  }),
+};
+jest.mock('@/di/sample-audio', () => ({
+  composeSampleAudio: () => ({
+    player: jest.requireActual('@/di/local-app').localApp.offlinePlayer,
+    offlineSettings: mockTts.settingsFor,
+    readSelected: mockTts.readSentence,
+    generateSelected: () => mockGenerate(),
+  }),
+}));
+jest.mock('@/presentation/hooks/use-offline-tts', () => ({
+  useOfflineTts: () => mockTts,
+}));
 const mockStop = jest.fn(async (_session: string) => {});
 let mockNextFile = 1;
 let mockPlayer: PlayerSnapshot;
 
-jest.mock('@/app/feature-flags', () => ({ isGeminiAvailable: () => true }));
-
 jest.mock('@/infrastructure/storage/open-local-database', () => ({
   openLocalDatabase: async () => mockConnection.database,
-}));
-jest.mock('@/specs/NativeGStudyGemini', () => ({
-  configurationId: async () => 'fixture-key-id',
-  request: (...args: unknown[]) => mockRequest(...args),
-  cancel: jest.fn(),
-  digest: async (text: string) =>
-    mockCreateHash('sha256').update(text).digest('hex'),
 }));
 jest.mock('@/specs/NativeGStudyMedia', () => ({
   put: async (base64: string) =>
@@ -77,29 +96,6 @@ afterEach(() => jest.restoreAllMocks());
 describe('[Reader] One-tap sentence audio playback', () => {
   it('opens cached sentence audio and retains the playing article on iOS background/return', async () => {
     const subscriptions = jest.spyOn(AppState, 'addEventListener');
-    mockRequest.mockResolvedValue(
-      JSON.stringify({
-        status: 200,
-        body: JSON.stringify({
-          candidates: [
-            {
-              finishReason: 'STOP',
-              content: {
-                parts: [
-                  {
-                    inlineData: {
-                      mimeType: 'audio/wav',
-                      data: Buffer.from(wavFixture()).toString('base64'),
-                    },
-                  },
-                ],
-              },
-            },
-          ],
-        }),
-      }),
-    );
-
     const root = await render(<App />);
     const skip = findNative(root, 'onboarding.skip')[0];
     if (skip) await press(skip);
@@ -124,16 +120,15 @@ describe('[Reader] One-tap sentence audio playback', () => {
     // First tap when uncached: skips options popup, opens player without auto-generating.
     await press(findNative(root, 'reader.audio.quick')[0]);
     expect(findNative(root, 'sampleAudio.root')).toHaveLength(1);
-    expect(findNative(root, 'sampleAudio.generate')).toHaveLength(0);
-    expect(findNative(root, 'reader.audio.provider.setup')).toHaveLength(1);
-    expect(mockRequest).not.toHaveBeenCalled();
+    expect(findNative(root, 'sampleAudio.generate')).toHaveLength(1);
+    expect(findNative(root, 'reader.audio.provider.setup')).toHaveLength(0);
+    expect(mockGenerate).not.toHaveBeenCalled();
     await press(findNative(root, 'reader.audio.open')[0]);
-    await press(findNative(root, 'reader.audio.provider.gemini')[0]);
     await press(findNative(root, 'reader.audio.sentence.open')[0]);
 
     // Generate audio, then close player.
     await press(findNative(root, 'sampleAudio.generate')[0]);
-    expect(mockRequest).toHaveBeenCalledTimes(1);
+    expect(mockGenerate).toHaveBeenCalledTimes(1);
     await press(findNative(root, 'sampleAudio.close')[0]);
     expect(findNative(root, 'sampleAudio.root')).toHaveLength(0);
 
@@ -141,7 +136,7 @@ describe('[Reader] One-tap sentence audio playback', () => {
     await press(findNative(root, 'reader.audio.quick')[0]);
     expect(findNative(root, 'sampleAudio.root')).toHaveLength(1);
     expect(mockPlayer.playing).toBe(true);
-    expect(mockRequest).toHaveBeenCalledTimes(1);
+    expect(mockGenerate).toHaveBeenCalledTimes(1);
 
     // Tapping quick listen again closes the sentence player and stops playback.
     await press(findNative(root, 'reader.audio.quick')[0]);
@@ -175,7 +170,6 @@ describe('[Reader] One-tap sentence audio playback', () => {
         input?.props.onChangeText('2');
       });
       await press(findNative(root, 'reader.audio.material.sentence.submit')[0]);
-      await press(findNative(root, 'reader.audio.material.generate')[0]);
       await act(
         async () =>
           new Promise<void>(resolve =>
@@ -208,9 +202,12 @@ describe('[Reader] One-tap sentence audio playback', () => {
         expect.stringMatching(/^material-audio-background-/),
       );
 
-      // Selecting a provider in "Choose how to listen" and dismissing with X applies it immediately.
+      await act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 350));
+      });
+
+      // Opening "Choose how to listen" and dismissing with X applies it immediately.
       await press(findNative(root, 'reader.audio.open')[0]);
-      await press(findNative(root, 'reader.audio.provider.kitten')[0]);
       await press(findNative(root, 'app.popup.dismiss')[0]);
       expect(findNative(root, 'reader.audio.material.cached')).toHaveLength(1);
       expect(findNative(root, 'reader.audio.material.generate')).toHaveLength(

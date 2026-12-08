@@ -18,7 +18,7 @@ Tên dưới là tên logic, không bắt buộc rename component hiện có. Ư
 | C09 RecorderPanel | permission, state, elapsed, limit, callbacks | Nút ghi 64 min, timer, nhãn Đang ghi, Dừng/Hủy; xử lý interruption; recording không chỉ dựa vào màu |
 | C10 BottomSheet/Dialog | title, content, actions, onDismiss | Safe area, max 85% chiều cao đề xuất, scroll, keyboard; focus restore; xác nhận destructive; fallback full-screen khi font lớn |
 | C13 Skeleton | variant | Giữ hình dạng layout; không hiển thị số/điểm giả; giảm chuyển động theo hệ thống |
-| C14 Toast | message, severity | Phản hồi ngắn không che CTA; lỗi cần thao tác dùng banner/dialog; screen reader announce |
+| C14 Toast | message, severity | Phản hồi ngắn không che CTA; mặc định tự ẩn sau 5 giây cho info/success/error, vẫn cho đóng sớm; thay toast khởi tạo lại timer và timer cũ không đóng toast mới; lỗi cần thao tác dùng banner/dialog; screen reader announce |
 | C15 SearchBar | query, onChange, onClear | Search icon, input label, clear có touch 48; debounce nếu cần; empty do filter khác empty dữ liệu |
 | C16 SectionHeader | title, action? | 18/26 semibold; action chữ primary; wrap |
 

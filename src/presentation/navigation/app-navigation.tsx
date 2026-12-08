@@ -1,56 +1,55 @@
-import { isGeminiAvailable } from '@/app/feature-flags';
-import { LearningLevelScreen } from '@/presentation/screens/learning-level';
-import { PlacementScreen } from '@/presentation/screens/placement';
 import { CatalogScreen } from '@/presentation/screens/catalog/screen';
+import { LearningLevelScreen } from '@/presentation/screens/learning-level';
 import { LessonDetailScreen } from '@/presentation/screens/lesson-detail';
 import { LessonQuizScreen } from '@/presentation/screens/lesson-quiz';
-import { useNavigation } from '@react-navigation/native';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { PlacementScreen } from '@/presentation/screens/placement';
 import type {
   BottomTabBarProps,
   BottomTabNavigationOptions,
 } from '@react-navigation/bottom-tabs';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { createStaticNavigation } from '@react-navigation/native';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import type { StaticParamList } from '@react-navigation/native';
+import {
+  createStaticNavigation,
+  useNavigation,
+} from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
-import { translate } from '@/locales/i18n';
 import type { TranslationKey } from '@/locales/i18n';
+import { translate } from '@/locales/i18n';
 import { Header } from '@/presentation/components/header';
 import { IconButton } from '@/presentation/components/icon-button';
 import { BackupRestoreScreen } from '@/presentation/screens/backup-restore';
 import { HomeScreen } from '@/presentation/screens/home';
-import { ListeningScreen } from '@/presentation/screens/listening';
 import { LibraryScreen } from '@/presentation/screens/library';
+import { ListeningScreen } from '@/presentation/screens/listening';
 import { MistakeDetailScreen } from '@/presentation/screens/mistake-detail';
 import { MistakesScreen } from '@/presentation/screens/mistakes';
-import { OfflineLessonAudioScreen } from '@/presentation/screens/offline-lesson-audio';
-import { OfflineVoiceScreen } from '@/presentation/screens/offline-voice';
 import { OfflineDictionaryScreen } from '@/presentation/screens/offline-dictionary';
-import { OfflineTranslationScreen } from '@/presentation/screens/offline-translation';
+import { OfflineLessonAudioScreen } from '@/presentation/screens/offline-lesson-audio';
 import { OfflinePronunciationScreen } from '@/presentation/screens/offline-pronunciation';
+import { OfflineTranslationScreen } from '@/presentation/screens/offline-translation';
+import { OfflineVoiceScreen } from '@/presentation/screens/offline-voice';
 import { PracticeScreen } from '@/presentation/screens/practice';
 import { PracticeResultScreen } from '@/presentation/screens/practice-result';
 import { ProgressScreen } from '@/presentation/screens/progress';
-import { StudyInsightsScreen } from '@/presentation/screens/study-insights';
-import { ReviewScreen } from '@/presentation/screens/review';
-import { TranslationScreen } from '@/presentation/screens/translation';
-import { RecordingScreen } from '@/presentation/screens/recording';
 import { ReaderScreen } from '@/presentation/screens/reader';
-import { StudyRemindersScreen } from '@/presentation/screens/study-reminders';
+import { RecordingScreen } from '@/presentation/screens/recording';
+import { ReviewScreen } from '@/presentation/screens/review';
+import { SettingsScreen } from '@/presentation/screens/settings';
 import {
   AboutAppScreen,
   PrivacyPolicyScreen,
   TermsOfUseScreen,
 } from '@/presentation/screens/settings/components/app-information';
-import { SettingsScreen } from '@/presentation/screens/settings';
-import { StudyTimeGoalScreen } from '@/presentation/screens/settings/study-time-goal';
 import { LearningSettingsScreen } from '@/presentation/screens/settings/learning-settings';
-import { GeminiSettingsScreen } from '@/presentation/screens/gemini-settings';
+import { StudyTimeGoalScreen } from '@/presentation/screens/settings/study-time-goal';
+import { StudyRemindersScreen } from '@/presentation/screens/study-reminders';
+import { TranslationScreen } from '@/presentation/screens/translation';
 import { VocabularyScreen } from '@/presentation/screens/vocabulary';
-import { VocabularyImportScreen } from '@/presentation/screens/vocabulary-import';
-import { VocabularyDecksScreen } from '@/presentation/screens/vocabulary-decks';
 import { VocabularyDeckDetailScreen } from '@/presentation/screens/vocabulary-deck-detail';
+import { VocabularyDecksScreen } from '@/presentation/screens/vocabulary-decks';
+import { VocabularyImportScreen } from '@/presentation/screens/vocabulary-import';
 import { WordDetailScreen } from '@/presentation/screens/word-detail';
 
 import { TabBar } from './tab-bar';
@@ -138,14 +137,12 @@ const AppStack = createNativeStackNavigator({
     LessonDetail: LessonDetailScreen,
     LessonQuiz: LessonQuizScreen,
     Progress: ProgressScreen,
-    StudyInsights: { screen: StudyInsightsScreen, if: isGeminiAvailable },
     StudyReminders: StudyRemindersScreen,
     AboutApp: AboutAppScreen,
     PrivacyPolicy: PrivacyPolicyScreen,
     TermsOfUse: TermsOfUseScreen,
     StudyTimeGoal: StudyTimeGoalScreen,
     LearningSettings: LearningSettingsScreen,
-    GeminiSettings: { screen: GeminiSettingsScreen, if: isGeminiAvailable },
     OfflineVoice: OfflineVoiceScreen,
     OfflineDictionary: OfflineDictionaryScreen,
     OfflineTranslation: OfflineTranslationScreen,

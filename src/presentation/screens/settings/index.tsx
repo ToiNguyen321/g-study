@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
-import { isGeminiAvailable } from '@/app/feature-flags';
+
 import { themeModes } from '@/domain/entities/local-profile/theme-mode';
-import { translate } from '@/locales/i18n';
 import type { TranslationKey } from '@/locales/i18n';
+import { translate } from '@/locales/i18n';
 import { Block } from '@/presentation/components/block';
 import { Card } from '@/presentation/components/card';
 import { Header } from '@/presentation/components/header';
@@ -12,9 +12,9 @@ import { ScreenWrapper } from '@/presentation/components/screen-wrapper';
 import { Text } from '@/presentation/components/text';
 import { useStudyGoalPreference } from '@/presentation/features/analytics/goal-settings';
 import { useLearningLevelSummary } from '@/presentation/features/learning/preferences-summary';
-import { SettingsLink } from './components/settings-link';
-import { OfflineResourceLinks } from './components/offline-resource-links';
 import { AppInformationLinks } from './components/app-information';
+import { OfflineResourceLinks } from './components/offline-resource-links';
+import { SettingsLink } from './components/settings-link';
 import { WidgetSettings } from './components/widget-settings';
 import { appearanceLabels, useSettingsViewModel } from './hook';
 import { styles } from './styles';
@@ -166,17 +166,6 @@ export function SettingsScreen() {
                   />
                 )}
               </SettingsGroup>
-              {isGeminiAvailable() && (
-                <SettingsGroup title="settings.ai.title" testID="settings.ai">
-                  <SettingsLink
-                    title="settings.gemini.title"
-                    descriptionText={model.geminiDescription}
-                    icon="sparkles"
-                    onPress={model.openGemini}
-                    testID="settings.gemini.open"
-                  />
-                </SettingsGroup>
-              )}
             </>
           )}
           <Card>

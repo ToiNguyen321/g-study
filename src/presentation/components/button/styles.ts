@@ -17,6 +17,14 @@ export const styles = StyleSheet.create(
       minWidth: dimensions.minTouchTarget,
       paddingHorizontal: spacing.sm,
     },
+    leftAligned: { justifyContent: 'flex-start' },
+    // Filled choices have no border; compensate its inset so selecting a row
+    // never nudges wrapped sentence text relative to the outlined choices.
+    leftBorderless: {
+      paddingHorizontal: spacing.lg + borderWidths.default,
+      paddingVertical: spacing.sm + borderWidths.default,
+    },
+    leftLabel: { flex: 1, minWidth: 0 },
     primary: { backgroundColor: colors.action.primary },
     secondary: { backgroundColor: colors.action.selected },
     outline: {

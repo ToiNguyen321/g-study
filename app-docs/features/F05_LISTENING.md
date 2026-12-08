@@ -1,6 +1,8 @@
 <!-- legacy-spec: {"featureId":"F05","ownerTasks":["T07","T08"]} -->
 # F05 — Luyện nghe và chép chính tả
 
+
+> Delta 08/12/2026 — chủ dự án yêu cầu loại hoàn toàn Gemini và không giữ luồng tương thích vì app chưa public. Các phần Gemini BYOK/TTS/alignment bên dưới là contract lịch sử, được thay bởi T24 v0.1.3; T14/T25/T26/T27/T28 sở hữu capability offline hiện hành. Không bật lại provider/route/key hoặc tải Sherpa từ tài liệu cũ.
 **Task:** T07, T08 · **Phụ thuộc:** T05, T02; T07 trước T08 · **UI:** S10 · **Sở hữu:** AudioAsset reference, dictation extension
 
 Áp dụng [rules](../rules/ENGINEERING.md), [data](../rules/DATA_SECURITY.md), [theme](../rules/THEME.md), [UI/UX](../rules/UI_UX.md). Tài liệu mô tả baseline; extension được duyệt tự chỉ rõ phần thay thế.

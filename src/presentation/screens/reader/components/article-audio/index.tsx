@@ -1,14 +1,9 @@
 import { useIsFocused } from '@react-navigation/native';
-import { useEffect, useMemo, useState } from 'react';
 import type { ComponentProps } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { View } from 'react-native';
 
-import { isGeminiAvailable } from '@/app/feature-flags';
-import { useLocalWorkspace } from '@/app/local-workspace-provider';
-import { composeSampleAudio } from '@/di/sample-audio';
-import { sampleAudioDefaultVoice } from '@/domain/entities/audio/sample-audio';
-import { planArticleSpeech } from '@/domain/use-cases/audio/chunk-text';
 import type { OfflineConfig } from '@/domain/entities/audio/offline-tts';
 import type {
   AudioResult,
@@ -30,12 +25,8 @@ type Props = Omit<ComponentProps<typeof MaterialAudio>, 'offlineConfig'> & {
 };
 
 /** Resolves the current offline configuration so both providers can play inside Reader. */
-export function ReaderArticleAudio({ provider, ...props }: Props) {
-  return !isGeminiAvailable() || provider === 'kitten' ? (
-    <KittenArticleAudio {...props} />
-  ) : (
-    <MaterialAudio {...props} embedded />
-  );
+export function ReaderArticleAudio({ provider: _provider, ...props }: Props) {
+  return <KittenArticleAudio {...props} />;
 }
 
 function KittenArticleAudio(props: Omit<Props, 'provider'>) {
@@ -49,65 +40,15 @@ function KittenArticleAudio(props: Omit<Props, 'provider'>) {
   );
   const tts = useOfflineTts();
   const focused = useIsFocused();
-  const { profile, languageProfile } = useLocalWorkspace();
-  const [useGeminiCache, setUseGeminiCache] = useState(false);
   const [selection, setSelection] =
     useState<AudioResult<OfflineConfig | null>>();
   useEffect(() => {
     if (!focused) return;
     let current = true;
     setSelection(undefined);
-    setUseGeminiCache(false);
     async function resolveAudio() {
       const result = await tts.settingsFor({ materialId: id, contentVersion });
-      const config = result.kind === 'right' ? result.value : null;
-      const offline =
-        isGeminiAvailable() && config
-          ? await Promise.all(
-              segments.map(segment =>
-                tts.readSentence(
-                  {
-                    materialId: id,
-                    contentVersion,
-                    segmentId: segment.id,
-                    text: segment.text,
-                  },
-                  config,
-                ),
-              ),
-            )
-          : [];
-      // Prefer a complete offline article; a saved Gemini article remains playable
-      // without installing a model or granting consent to synthesize it again.
-      let cachedGemini = false;
-      if (
-        isGeminiAvailable() &&
-        (!config || offline.some(clip => clip.kind === 'left' || !clip.value))
-      ) {
-        const { audio } = composeSampleAudio(
-          { ownerId: profile.id, languageProfileId: languageProfile.id },
-          languageProfile.locale,
-          languageProfile.preferredVoice ?? sampleAudioDefaultVoice,
-        );
-        for (const { source, sentences } of planArticleSpeech(audioDocument)) {
-          if (!current) return;
-          const clip = await audio.read(source);
-          if (clip.kind === 'right' && clip.value) {
-            cachedGemini = true;
-            break;
-          }
-          for (const sentence of sentences) {
-            const saved = await audio.read(sentence);
-            if (saved.kind === 'right' && saved.value) {
-              cachedGemini = true;
-              break;
-            }
-          }
-          if (cachedGemini) break;
-        }
-      }
       if (current) {
-        setUseGeminiCache(cachedGemini);
         setSelection(result);
       }
     }
@@ -117,22 +58,7 @@ function KittenArticleAudio(props: Omit<Props, 'provider'>) {
     return () => {
       current = false;
     };
-  }, [
-    tts,
-    id,
-    contentVersion,
-    focused,
-    audioDocument,
-    segments,
-    profile.id,
-    languageProfile.id,
-    languageProfile.locale,
-    languageProfile.preferredVoice,
-  ]);
-
-  if (selection && useGeminiCache) {
-    return <MaterialAudio {...props} embedded cacheOnly />;
-  }
+  }, [tts, id, contentVersion, focused, audioDocument, segments]);
 
   const config = selection?.kind === 'right' ? selection.value : null;
   if (config) {

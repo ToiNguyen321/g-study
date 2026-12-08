@@ -35,6 +35,8 @@ import type { SegmentTranslation } from '@/domain/entities/translation/translati
 
 import { AnnotationSheet } from './components/annotation-sheet';
 import { useOfflineArticle } from './use-offline-article';
+import { useCatalogReaderLesson } from '@/presentation/features/learning/use-catalog-reader-lesson';
+import { editorialTranslationReference } from '@/domain/use-cases/offline-language/translation-reference';
 
 export type ReaderSource = Pick<ReaderLocation, 'segmentId' | 'contentVersion'>;
 
@@ -129,6 +131,27 @@ export function useReaderViewModel(materialId: string, source?: ReaderSource) {
 
   const document = result?.kind === 'right' ? result.value : null;
   const version = document?.contentVersion;
+  const catalogLesson = useCatalogReaderLesson(materialId, version);
+  const catalogTranslations = useMemo(() => {
+    const values = new Map<string, string>();
+    for (const segment of document?.segments ?? []) {
+      const reference = editorialTranslationReference(
+        {
+          text: segment.text,
+          sourceLanguage: languageProfile.targetLanguage,
+          targetLanguage: languageProfile.explanationLanguage,
+        },
+        catalogLesson,
+      );
+      if (reference) values.set(segment.id, reference.text);
+    }
+    return values;
+  }, [
+    document?.segments,
+    catalogLesson,
+    languageProfile.targetLanguage,
+    languageProfile.explanationLanguage,
+  ]);
   const focused = useIsFocused();
   useEffect(() => {
     if (!focused) return;
@@ -418,12 +441,11 @@ export function useReaderViewModel(materialId: string, source?: ReaderSource) {
     );
   }
 
-  function editTranslation(segment: ReaderSegment, requestSuggestion = false) {
+  function editTranslation(segment: ReaderSegment) {
     if (version === undefined || !translations || refreshing || saving) return;
     overlay.current = showTranslationEditor({
       location: { materialId, contentVersion: version, segmentId: segment.id },
       source: segment.text,
-      requestSuggestion,
       original: translations.get(segment.id) ?? null,
       onSaved: value => {
         if (!mounted.current) return;
@@ -583,7 +605,17 @@ export function useReaderViewModel(materialId: string, source?: ReaderSource) {
     setTranslationMode,
     translations,
     editTranslation,
-    quickTranslate: (segment: ReaderSegment) => editTranslation(segment, true),
+    quickTranslate(segment: ReaderSegment) {
+      if (refreshing || saving || !translations) return;
+      setVisibilityOverrides(previous =>
+        new Map(previous).set(segment.id, true),
+      );
+      if (!catalogTranslations.has(segment.id))
+        offlineArticle.translateSentence(segment.id);
+    },
+    translatingSentenceId: offlineArticle.sentenceId,
+    catalogLesson,
+    catalogTranslations,
     translateAll,
     cancelTranslateAll: offlineArticle.cancel,
     translatingAll: offlineArticle.progress !== null,

@@ -62,6 +62,8 @@ export function PracticeScreen() {
             {model.segments.map((segment, index) => (
               <Button
                 key={segment.id}
+                align="left"
+                testID={`practice.segment.option.${segment.id}`}
                 text={`${translate('reader.sentence')} ${index + 1}: ${
                   segment.text
                 }`}
@@ -166,6 +168,7 @@ export function PracticeScreen() {
                     <Text t18n="practice.sentence" variant="label" />
                     <Button
                       text={model.selectedSegment.text}
+                      align="left"
                       variant="outline"
                       onPress={pickSegment}
                       testID="practice.selectSegment"

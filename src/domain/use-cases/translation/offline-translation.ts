@@ -1,18 +1,18 @@
-import type { MaterialScope } from '@/domain/entities/material/material';
 import type { AiResponse } from '@/domain/entities/ai/ai';
+import type { MaterialScope } from '@/domain/entities/material/material';
 import type { LanguagePair } from '@/domain/entities/translation/translation';
+import type {
+  OfflineTranslationResult,
+  OfflineTranslationRuntime,
+} from '@/domain/services/offline-translation';
 import {
   offlineTranslationFailure,
   offlineTranslationInputLimit,
   offlineTranslationOutputLimit,
   offlineTranslationPair,
 } from '@/domain/services/offline-translation';
-import type {
-  OfflineTranslationRuntime,
-  OfflineTranslationResult,
-} from '@/domain/services/offline-translation';
 
-/** Local translation only; never assesses answers, writes learning data or calls Gemini.
+/** Local translation only; never assesses answers, writes learning data or calls an external provider.
  * Exact-input cache is bounded and process-local because ML Kit does not expose a weight
  * revision. Saved Translation snapshots remain durable through their existing repository.
  */

@@ -1,7 +1,7 @@
 import BottomSheet from '@gorhom/bottom-sheet';
 import { AccessibilityInfo, FlatList, TextInput } from 'react-native';
-import { act } from 'react-test-renderer';
 import type { ReactTestInstance } from 'react-test-renderer';
+import { act } from 'react-test-renderer';
 
 import { translate } from '@/locales/i18n';
 
@@ -11,8 +11,6 @@ import { findByRole, findNative, press, render } from '../test-utils/render';
 
 const mockConnection = openTestDatabase();
 let setReducedMotion = (_value: boolean) => {};
-
-jest.mock('@/app/feature-flags', () => ({ isGeminiAvailable: () => true }));
 
 jest.mock('@/infrastructure/storage/open-local-database', () => ({
   openLocalDatabase: async () => mockConnection.database,
@@ -238,7 +236,10 @@ test('chọn cụm, đổi cỡ chữ và cập nhật Reader khi sửa văn b�
   await press(findNative(root, 'reader.annotation.word.0')[0]);
   await press(findNative(root, 'reader.annotation.word.11')[0]);
   expect(findNative(root, 'reader.annotation.selectedText')).toHaveLength(0);
-  for (const action of ['save', 'highlight', 'explainKeyword', 'vocabulary']) {
+  // Highlight is offered only for a valid selected range; other actions stay
+  // visible but disabled while the selection is empty/noncontiguous.
+  expect(findNative(root, 'reader.annotation.highlight')).toHaveLength(0);
+  for (const action of ['save', 'vocabulary']) {
     expect(
       findNative(root, `reader.annotation.${action}`)[0].props
         .accessibilityState.disabled,
@@ -249,9 +250,14 @@ test('chọn cụm, đổi cỡ chữ và cập nhật Reader khi sửa văn b�
   expect(sheet.props.snapPoints).toBe(snapPoints);
   expect(sheet.props.topInset).toBe(topInset);
   expect(
-    findNative(root, 'reader.annotation.save')[0].props.accessibilityState
+    findNative(root, 'reader.annotation.highlight')[0].props.accessibilityState
       .disabled,
   ).toBe(false);
+  // Saving a note additionally needs nonempty note text; highlighting does not.
+  expect(
+    findNative(root, 'reader.annotation.save')[0].props.accessibilityState
+      .disabled,
+  ).toBe(true);
   expect(
     findNative(root, 'reader.annotation.selectedText')[0].props.children,
   ).toBe('Alpha beta gamma');
@@ -293,10 +299,7 @@ test('chọn cụm, đổi cỡ chữ và cập nhật Reader khi sửa văn b�
   ).toBe('beta');
   await press(findNative(root, 'reader.annotation.word.6')[0]);
   expect(findNative(root, 'reader.annotation.selectedText')).toHaveLength(0);
-  expect(
-    findNative(root, 'reader.annotation.highlight')[0].props.accessibilityState
-      .disabled,
-  ).toBe(true);
+  expect(findNative(root, 'reader.annotation.highlight')).toHaveLength(0);
   await press(findNative(root, 'reader.annotation.word.0')[0]);
   await press(findNative(root, 'reader.annotation.word.6')[0]);
   expect(

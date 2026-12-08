@@ -26,6 +26,7 @@ function StudyTimeGoalForm() {
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const pending = useRef(false);
+  const lastEnabledDraft = useRef<string | undefined>(undefined);
   const persisted = goal.minutes == null ? goal.minutes : String(goal.minutes);
   const value = draft === undefined ? persisted : draft;
   const dirty = draft !== undefined && draft !== persisted;
@@ -41,10 +42,11 @@ function StudyTimeGoalForm() {
 
   async function save() {
     if (!ready || !dirty || pending.current || value === undefined) return;
-    const minutes = value === null ? null : Number(value);
+    const trimmed = value?.trim();
+    const minutes = value === null ? null : Number(trimmed);
     if (
       minutes !== null &&
-      (!/^\d+$/.test(value ?? '') || minutes < 5 || minutes > 180)
+      (!/^\d+$/.test(trimmed ?? '') || minutes < 5 || minutes > 180)
     ) {
       setInvalid(true);
       return;
@@ -120,6 +122,7 @@ function StudyTimeGoalForm() {
                 <>
                   <Input
                     labelKey="settings.minutes.field"
+                    placeholderKey="settings.minutes.placeholder"
                     value={value ?? ''}
                     onChangeText={change}
                     keyboardType="number-pad"
@@ -141,7 +144,16 @@ function StudyTimeGoalForm() {
                     : 'analytics.disableGoal'
                 }
                 variant="outline"
-                onPress={() => change(value === null ? persisted ?? '' : null)}
+                onPress={() => {
+                  // Toggling off is a draft, not a save. Restore what the user
+                  // was editing instead of silently replacing it with persisted data.
+                  if (value === null)
+                    change(lastEnabledDraft.current ?? persisted ?? '20');
+                  else {
+                    lastEnabledDraft.current = value ?? '20';
+                    change(null);
+                  }
+                }}
                 disabled={saving}
                 testID="analytics.goal.toggle"
               />

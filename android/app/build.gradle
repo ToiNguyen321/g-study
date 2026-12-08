@@ -113,7 +113,6 @@ android {
 dependencies {
     // T25 downloads model data explicitly; translate() never initiates a transfer.
     implementation("com.google.mlkit:translate:17.0.3")
-    implementation files('../../vendor/audio-alignment/android/sherpa-onnx-2.0.3.jar')
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
 
@@ -125,8 +124,14 @@ dependencies {
 }
 
 // Generated, pinned build-time artifacts; never downloaded by the running app.
-android.sourceSets.main.assets.srcDirs += [file('../../vendor/audio-alignment/assets'), file('../../resources')]
-android.sourceSets.main.jniLibs.srcDirs += [file('../../vendor/audio-alignment/android/jniLibs')]
+// Only the approved Basic dictionary is a native asset. resources/ also holds
+// authoring/QA inputs (including raw+gzip catalog drafts), never app payloads.
+def prepareDictionaryAssets = tasks.register('prepareDictionaryAssets', Sync) {
+    from('../../resources/dictionary') { into 'dictionary' }
+    into(layout.buildDirectory.dir('generated/gstudy-dictionary-assets'))
+}
+android.sourceSets.main.assets.srcDirs += [layout.buildDirectory.dir('generated/gstudy-dictionary-assets').get().asFile]
+tasks.named('preBuild').configure { dependsOn(prepareDictionaryAssets) }
 
 // Reuse the headers/shared library extracted by the existing RN ORT package.
 // This adds no AAR, runtime version override or duplicate-library pickFirst rule.

@@ -4,7 +4,7 @@
 ```json
 {
   "featureId": "T26",
-  "specVersion": "0.1.1",
+  "specVersion": "0.1.4",
   "ownerTasks": [
     "T26"
   ],
@@ -98,3 +98,9 @@ Quality evaluation mandatory: independent held-out English pronunciation dataset
 Pronunciada là ứng viên, chưa duyệt native SDK; chưa có bằng chứng GStudy build được. License code/model, mobile linkage và chất lượng là gate quyết định. P0 chấm theo câu mẫu, không chấm nói tự do. Không thêm Whisper hoặc bản ORT khác nếu chưa chứng minh cần thiết. Baseline không chấm âm vị của F06/PROJECT chỉ thay đúng phạm vi T26/T27 được duyệt. Rollback tắt capability, giữ attempt/lịch sử. Upload asset hoặc phát hành cần quyền riêng. T27 có thể phát triển UI bằng fixture sau khi duyệt contract kết quả, nhưng không dùng fixture làm feature release giả.
 
 Delta v0.1.1 đề nghị pin source Pronunciada `255fe7a5da6903eae9f94d690fcc77e9d1125cb7`, model repository revision `568fda17cd0064dc49fd4ded480e5dd7c002e3a0`; phạm vi duyệt và bằng chứng hiện thực theo status tổng, chưa nghiệm thu native/quality hoặc phát hành artifact. Đọc C API/source tại revision này xác định input mono 16 kHz và output JSON có human-scale `scores.total`/`scores.accuracy` trong `[0,1]` khi bật heads; phải kiểm thực tế trước enable. C++ target frontend hiện ở ngoài thiết bị/Python, nên cần target artifact chính xác hoặc local frontend tương đương đã được duyệt; không nhận IPA từ user/model để giả target, không thêm Python/server vào app. Metadata Hugging Face chưa có language bundle C++ EN rời; cần build/review reproducible English artifact và giấy phép, không bật catalog có URL/hash suy đoán. Delta lưu trữ mục 4 và quyền tích hợp source/chuẩn bị pack đã có quyết định của chủ dự án trong status ngày 07/12/2026; không đồng nghĩa quality approval. Có thể chuẩn bị validator/adapter/rules độc lập trong khi chờ, không coi chúng là engine native đã chạy.
+
+Delta v0.1.2 ngày 08/12/2026: chủ dự án cho phép upload gói local đã chuẩn bị lên GitHub Release assets và nối URL thật để tải/cài, phục vụ test máy thật. Tag resource dùng `pronunciation-en-v1.0.0-<full manifest SHA-256>` vì GitHub từ chối tag chỉ gồm 40/64 ký tự hex; giữ nguyên manifest/ZIP/model bytes. Debug được phép chấm thử với nhãn “Bản thử nghiệm chấm phát âm. Kết quả chưa được nghiệm thu chất lượng.”; quality approval vẫn false và Release không được bật chấm khi chưa đạt gate. Không coi quyền publish resource preview là quality approval, không chấm bằng fixture hoặc giả score. Không push code hoặc phát hành binary trong phạm vi này.
+
+Delta v0.1.3 ngày 08/12/2026 theo yêu cầu hiển thị dung lượng tải của chủ dự án: Card tải gói hiển thị đã tải/tổng MiB, phần trăm và thanh tiến trình từ byte đo thực của T24, tổng gồm tất cả file pack. Xác minh và cài đặt là phase riêng; 100% tải không được coi là cài xong. Hủy/lỗi/retry phải reset tiến độ, callback cũ không ghi state mới. Không đổi quality gate, model hoặc kết quả chấm.
+
+Delta v0.1.4 ngày 08/12/2026 theo yêu cầu giảm thao tác chấm: khi runtime khả dụng, màn ghi âm có CTA “Dừng và chấm” thực hiện finish → lưu draft verified → submit attempt → mở kết quả và chấm một lần theo ý định explicit đó. Draft có “Nộp và chấm phát âm”. Vẫn giữ Dừng và lưu/Lưu bài nói để không chấm, không tự chấm khi dừng tự động do đủ thời lượng hoặc khi mở lịch sử. Route intent optional assessPronunciation được consume trước inference, không lưu DB; khóa tap trùng xuyên finish/submit, bảo toàn draft nếu submit lỗi và bảo toàn attempt nếu scoring lỗi. Retry explicit thêm assessment vào cùng attempt; Back/background/profile fence giữ nguyên. Không thay audio format, model, scoring, approval hoặc schema.

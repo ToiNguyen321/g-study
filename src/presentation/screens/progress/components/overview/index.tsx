@@ -1,18 +1,18 @@
 import { useWindowDimensions, View } from 'react-native';
 import { styles } from '../../styles';
-import { isGeminiAvailable } from '@/app/feature-flags';
-import { styles as meterStyles } from '@/presentation/features/analytics/styles';
+
 import type {
   AnalyticsSummary,
   StudyActivity,
   StudyInsight,
 } from '@/domain/analytics/analytics';
-import { studyInsights, activityShares } from '@/domain/analytics/analytics';
+import { activityShares, studyInsights } from '@/domain/analytics/analytics';
 import { translate } from '@/locales/i18n';
 import { Block } from '@/presentation/components/block';
+import { Button } from '@/presentation/components/button';
 import { Card } from '@/presentation/components/card';
 import { Text } from '@/presentation/components/text';
-import { Button } from '@/presentation/components/button';
+import { styles as meterStyles } from '@/presentation/features/analytics/styles';
 import { StudyTimeChart } from '../study-chart';
 import { ActivityCalendar } from '../study-chart/activity-calendar';
 
@@ -45,14 +45,12 @@ function insightDescription({ key, count, total }: StudyInsight) {
 export function ProgressOverview({
   summary,
   onDay,
-  onAnalyze,
   onReview,
   onPractice,
   onMistakes,
 }: {
   summary: AnalyticsSummary;
   onDay: (day: string) => void;
-  onAnalyze: () => void;
   onReview: () => void;
   onPractice: () => void;
   onMistakes: () => void;
@@ -181,24 +179,6 @@ export function ProgressOverview({
           </Block>
         </Card>
       ))}
-      {isGeminiAvailable() && (
-        <Card>
-          <Block gap="sm">
-            <Text t18n="studyReport.title" variant="sectionTitle" />
-            <Text
-              t18n="studyReport.entryDescription"
-              tone="secondary"
-              variant="bodySmall"
-            />
-            <Button
-              t18n="studyReport.open"
-              variant="outline"
-              onPress={onAnalyze}
-              testID="studyReport.open"
-            />
-          </Block>
-        </Card>
-      )}
     </Block>
   );
 }

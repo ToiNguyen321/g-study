@@ -19,6 +19,7 @@ export function useDictionaryLookup(
     contextKey: string;
     context: string;
     contextual: boolean;
+    fullNotInstalled: boolean;
     senses: DictionarySense[];
   } | null>(null);
   const [error, setError] = useState(false);
@@ -62,8 +63,15 @@ export function useDictionaryLookup(
     setError(false);
     setResult(null);
     try {
-      const dictionary = await (await localApp.offlineDictionary()).lookup();
+      const manager = await localApp.offlineDictionary();
+      const dictionary = await manager.lookup();
       const value = await dictionary.lookup(term, current.signal);
+      if (id !== request.current || current.signal.aborted) return;
+      // A no-match in Basic can suggest the larger pack, without claiming that
+      // Full contains this word. An installed but unusable Full needs recovery,
+      // not another download prompt. Check metadata only after a genuine miss.
+      const fullNotInstalled =
+        value.kind === 'missing' && (await manager.installed()) === null;
       if (id !== request.current || current.signal.aborted) return;
       if (value.kind === 'match' || value.kind === 'missing')
         setResult({
@@ -72,6 +80,7 @@ export function useDictionaryLookup(
           contextKey,
           context,
           contextual: orderByContext && contextualAvailable,
+          fullNotInstalled,
           senses:
             value.kind === 'match'
               ? orderByContext && contextualAvailable
@@ -90,25 +99,22 @@ export function useDictionaryLookup(
     }
   }
   const clear = useCallback(() => setResult(null), []);
+  const currentResult =
+    result?.term === term &&
+    result.profileId === profileId &&
+    result.contextKey === contextKey &&
+    result.context === context
+      ? result
+      : null;
   return {
     ready,
     busy,
     error,
-    senses:
-      result?.term === term &&
-      result.profileId === profileId &&
-      result.contextKey === contextKey &&
-      result.context === context
-        ? result.senses
-        : null,
+    senses: currentResult?.senses ?? null,
+    suggestFullDownload: currentResult?.fullNotInstalled ?? false,
     lookup,
     contextualAvailable,
-    contextual:
-      result?.context === context &&
-      result.term === term &&
-      result.profileId === profileId &&
-      result.contextKey === contextKey &&
-      result.contextual,
+    contextual: currentResult?.contextual ?? false,
     lookupByContext: () => lookup(true),
     clear,
   };

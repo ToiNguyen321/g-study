@@ -1,11 +1,11 @@
+import type {
+  PronunciationDetails,
+  PronunciationResult,
+} from '@/domain/entities/pronunciation/pronunciation';
 import {
   pronunciationFailure,
   pronunciationMaxResultBytes,
   pronunciationMaxTextLength,
-} from '@/domain/entities/pronunciation/pronunciation';
-import type {
-  PronunciationDetails,
-  PronunciationResult,
 } from '@/domain/entities/pronunciation/pronunciation';
 import { utf8Bytes } from '@/domain/use-cases/ai/validation';
 import { parsePronunciationDetails } from '@/domain/use-cases/pronunciation/validation';
@@ -82,6 +82,7 @@ export function mapPronunciadaResult(input: {
       codePointOffsets.push(offset);
     }
     const words: PronunciationDetails['words'] = [];
+    let unalignedPhoneTiming = false;
     for (let index = 0; index < raw.words.length; index++) {
       const word: unknown = raw.words[index];
       const expected: unknown = target.words[index];
@@ -113,8 +114,8 @@ export function mapPronunciadaResult(input: {
       if (
         expectedPhones.length !== word.phones.length ||
         word.phones.some(
-          (phone, index) =>
-            !record(phone) || phone.ipa !== expectedPhones[index],
+          (phone, phoneIndex) =>
+            !record(phone) || phone.ipa !== expectedPhones[phoneIndex],
         )
       )
         return pronunciationFailure('invalidResult');
@@ -141,15 +142,24 @@ export function mapPronunciadaResult(input: {
           typeof phone.ipa !== 'string' ||
           !unit(phone.prob) ||
           !seconds(phone.start) ||
-          !seconds(phone.end)
+          !seconds(phone.end) ||
+          phone.end < phone.start ||
+          phone.end * 1000 > input.durationMs
         )
           return pronunciationFailure('invalidResult');
+        // The pinned lattice emits a zero-length location for an unaligned
+        // phone, sometimes at the next word. That is not an acoustic interval.
+        // Preserve its real probability, omit optional timing instead of
+        // clamping it into the parent word or discarding the entire assessment.
+        const hasInterval = phone.end > phone.start;
+        if (!hasInterval) unalignedPhoneTiming = true;
         phones.push({
           expected: phone.ipa,
           score: uncertain ? null : phone.prob * 100,
           rawProbability: uncertain ? null : phone.prob,
-          startMs: phone.start * 1000,
-          endMs: phone.end * 1000,
+          ...(hasInterval
+            ? { startMs: phone.start * 1000, endMs: phone.end * 1000 }
+            : {}),
           // No observed phoneme identity is returned by this engine. A weak
           // expected-phone probability cannot prove substitution or omission.
           kind: 'unknown',
@@ -186,6 +196,7 @@ export function mapPronunciadaResult(input: {
         words,
         // Warnings may contain target words. Persist stable limitation identifiers only.
         limitations: [
+          ...(unalignedPhoneTiming ? ['unalignedPhoneTiming'] : []),
           ...(raw.warnings.length ? ['upstreamWarnings'] : []),
           ...(words.some(word => word.score === null)
             ? ['uncertainTarget']

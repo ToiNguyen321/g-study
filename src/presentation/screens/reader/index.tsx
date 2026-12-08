@@ -1,7 +1,10 @@
+import {
+  TranslationAttribution,
+  TranslationReferenceHeading,
+} from '@/presentation/features/offline-translation/attribution';
 import { useStudyInteraction } from '@/presentation/features/analytics/use-study-tracking';
 import { CatalogReaderFooter } from '@/presentation/features/learning/reader-footer';
 import { ReaderSuggestionsButton } from '@/presentation/features/learning/reader-suggestions';
-import { useCatalogReaderLesson } from '@/presentation/features/learning/use-catalog-reader-lesson';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentRef } from 'react';
 import { AccessibilityInfo, FlatList, Pressable, View } from 'react-native';
@@ -21,7 +24,6 @@ import type {
 import { translate } from '@/locales/i18n';
 import type { TranslationKey } from '@/locales/i18n';
 import { Block } from '@/presentation/components/block';
-import { TranslationAttribution } from '@/presentation/features/offline-translation/attribution';
 import { Button } from '@/presentation/components/button';
 import { EmptyState } from '@/presentation/components/empty-state';
 import { ErrorState } from '@/presentation/components/error-state';
@@ -38,6 +40,8 @@ import { vocabularyStatusLabels } from '@/presentation/components/vocabulary-edi
 
 import { ReaderAudioOptions } from './components/audio-options';
 import { ReaderArticleAudio } from './components/article-audio';
+import { ReaderSentenceActions } from './components/sentence-actions';
+import { ReaderSampleGuide } from './components/sample-guide';
 import { ReaderSentenceHighlight } from './components/sentence-highlight';
 import { SentenceText } from './components/sentence-text';
 import { visibleVocabularyGlosses } from './components/sentence-text/runs';
@@ -145,10 +149,7 @@ function ReaderContent({
     materialId,
     document?.contentVersion,
   );
-  const catalogLesson = useCatalogReaderLesson(
-    materialId,
-    document?.contentVersion,
-  );
+  const catalogLesson = model.catalogLesson;
   const { theme } = useUnistyles();
   const { showPopup, showToast } = useOverlays();
   const shownVersionNotice = useRef(false);
@@ -714,11 +715,16 @@ function ReaderContent({
         padding="none"
         testID="reader.screen.root"
       >
-        {sampleHint &&
+        {!focusMode &&
+          sampleHint &&
           document?.segments.some(segment => /\bhabit\b/i.test(segment.text)) &&
           document.segments.some(segment =>
             /clear my mind/i.test(segment.text),
-          ) && <Text t18n="onboarding.hint" tone="secondary" />}
+          ) && (
+            <View style={[styles.column, styles.screenTop]}>
+              <ReaderSampleGuide />
+            </View>
+          )}
         {result === null ? (
           <View style={[styles.column, styles.screenTop]}>
             <Loading testID="reader.loading" />
@@ -864,6 +870,9 @@ function ReaderContent({
                   const current = index === currentIndex;
                   const items = annotations.get(item.id) ?? [];
                   const savedTranslation = model.translations?.get(item.id);
+                  const translationText =
+                    savedTranslation?.text ??
+                    model.catalogTranslations?.get(item.id);
                   const marks = model.readerMarks?.(item) ?? [];
                   const statuses = [...new Set(marks.map(mark => mark.status))];
                   const statusText = statuses
@@ -920,8 +929,12 @@ function ReaderContent({
                             lineSpacing={lineSpacing}
                           />
                         </Pressable>
-                        {savedTranslation && translationVisible ? (
+                        {translationText && translationVisible ? (
                           <View style={styles.translationBox}>
+                            {savedTranslation?.origin === 'ai' &&
+                              savedTranslation.provider === 'google-mlkit' && (
+                                <TranslationReferenceHeading />
+                              )}
                             <Text
                               testID={
                                 current
@@ -930,9 +943,9 @@ function ReaderContent({
                               }
                               tone="secondary"
                             >
-                              {savedTranslation.text}
+                              {translationText}
                             </Text>
-                            {savedTranslation.origin === 'ai' &&
+                            {savedTranslation?.origin === 'ai' &&
                               savedTranslation.provider === 'google-mlkit' && (
                                 <TranslationAttribution />
                               )}
@@ -940,7 +953,7 @@ function ReaderContent({
                         ) : (
                           !focusMode &&
                           translationVisible &&
-                          !savedTranslation &&
+                          !translationText &&
                           model.translations && (
                             <Text
                               t18n="reader.translationMissing"
@@ -951,42 +964,47 @@ function ReaderContent({
                         )}
                         {current && !focusMode && !materialAudio && (
                           <>
-                            <View style={styles.sentenceToolsRow}>
-                              <IconButton
-                                icon="volume"
-                                labelKey="sampleAudio.title"
-                                onPress={() => quickListenSentence(item)}
-                                disabled={controlsDisabled}
-                                testID="reader.audio.quick"
-                              />
-                              <IconButton
-                                icon="listening"
-                                labelKey="reader.audio.options"
-                                onPress={() => showAudioOptions(item)}
-                                disabled={controlsDisabled}
-                                testID="reader.audio.open"
-                              />
-                              <IconButton
-                                icon="more"
-                                labelKey="reader.sentenceTools"
-                                onPress={() => showSentenceTools(item)}
-                                disabled={controlsDisabled}
-                                testID="reader.sentenceTools.open"
-                              />
-                              {statusText.length > 0 && (
-                                <View style={styles.sentenceStatus}>
-                                  <Text
-                                    variant="caption"
-                                    tone="secondary"
-                                    testID="reader.vocabulary.status"
-                                  >
-                                    {`${translate(
+                            <ReaderSentenceActions
+                              translation={
+                                model.offlineTranslationAvailable ||
+                                translationText
+                                  ? {
+                                      label: translationText
+                                        ? translationVisible
+                                          ? 'reader.hideTranslation'
+                                          : 'reader.showTranslation'
+                                        : 'offlineTranslation.translate',
+                                      loading:
+                                        model.translatingSentenceId === item.id,
+                                      disabled:
+                                        controlsDisabled ||
+                                        !model.translations ||
+                                        model.translatingAll ||
+                                        (model.translatingSentenceId !== null &&
+                                          model.translatingSentenceId !==
+                                            item.id),
+                                      run: () =>
+                                        translationText && translationVisible
+                                          ? model.toggleTranslationVisibility(
+                                              item.id,
+                                              items,
+                                            )
+                                          : model.quickTranslate(item),
+                                    }
+                                  : undefined
+                              }
+                              disabled={controlsDisabled}
+                              listen={() => quickListenSentence(item)}
+                              audioOptions={() => showAudioOptions(item)}
+                              more={() => showSentenceTools(item)}
+                              status={
+                                statusText.length > 0
+                                  ? `${translate(
                                       'vocabulary.status.match',
-                                    )} · ${statusText}`}
-                                  </Text>
-                                </View>
-                              )}
-                            </View>
+                                    )} · ${statusText}`
+                                  : ''
+                              }
+                            />
                             {audioSegmentId === item.id && (
                               <SampleAudioPlayer
                                 onPlaybackChange={listeningActivity.playback}

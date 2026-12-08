@@ -1,8 +1,8 @@
 import { TextInput } from 'react-native';
 import { act } from 'react-test-renderer';
 
-import { translate } from '@/locales/i18n';
 import { localApp } from '@/di/local-app';
+import { translate } from '@/locales/i18n';
 
 import App from '../../../../../App';
 import { openTestDatabase } from '../../../../../test-utils/open-test-database';
@@ -264,10 +264,20 @@ test('offline dictionary suggestions preserve manual notes and apply only to the
       'nghĩa khác',
     ]);
     expect(note()).toBe('Ghi chú của tôi');
+    // T28 uses the actual Reader version/segment before resolving candidates.
+    // Preview is read-only and applying remains explicit next to the meaning.
+    await click('reader.annotation.contextMeaning.explain');
+    expect(
+      findNative(root, 'reader.annotation.contextMeaning.choose.qa-hello'),
+    ).toHaveLength(1);
+    expect(note()).toBe('Ghi chú của tôi');
     // Equal text at another range must hide the old choices and keep its own draft.
     await click('reader.annotation.word.0');
     await click('reader.annotation.word.6');
     expect(note()).toBe('');
+    expect(
+      findNative(root, 'reader.annotation.contextMeaning.choose.qa-hello'),
+    ).toHaveLength(0);
     expect(
       findByRole(root, 'button').filter(
         button => button.props.accessibilityLabel === sense.meaning,

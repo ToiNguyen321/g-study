@@ -47,3 +47,5 @@ F  [Nộp bài]
 
 ## Theo dõi triển khai
 Xem [IMPLEMENTATION_STATUS](../IMPLEMENTATION_STATUS.md) cho trạng thái và bằng chứng thực tế; không ghi trùng status trong đặc tả.
+
+Delta Reader T25 v0.1.1 (08/12/2026): action Dịch với Google chủ động có thể dịch/lưu/hiện ngay snapshot mới khi chưa có bản dịch. Không bắt mở form/Áp dụng/Lưu cho action này. Bản thủ công/catalog/đã lưu được tái sử dụng; thao tác sửa và confirm thay thế trong editor giữ nguyên. Không tự chấm hay tạo Assessment khi dịch.

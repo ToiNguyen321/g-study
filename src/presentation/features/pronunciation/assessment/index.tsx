@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
 import { Block } from '@/presentation/components/block';
 import { Button } from '@/presentation/components/button';
@@ -13,6 +13,7 @@ import { usePronunciationAssessment } from './hook';
  */
 export function PronunciationAssessmentPanel({
   attemptId,
+  requested = false,
   disabled,
   onActivityChange,
   referenceText,
@@ -21,6 +22,7 @@ export function PronunciationAssessmentPanel({
   onStopPreview,
 }: {
   attemptId: string;
+  requested?: boolean;
   disabled: boolean;
   onActivityChange: (busy: boolean) => void;
   referenceText: string;
@@ -28,22 +30,42 @@ export function PronunciationAssessmentPanel({
   onPlayRecording: () => void;
   onStopPreview: () => void;
 }) {
-  const model = usePronunciationAssessment(attemptId);
+  const [hasResults, setHasResults] = useState(false);
+  const model = usePronunciationAssessment(
+    attemptId,
+    requested,
+    disabled || playing,
+  );
   useEffect(() => {
     onActivityChange(model.busy);
     return () => onActivityChange(false);
   }, [model.busy, onActivityChange]);
   return (
     <Block gap="md">
+      <PronunciationHistory
+        attemptId={attemptId}
+        refreshRevision={model.revision}
+        referenceText={referenceText}
+        disabled={disabled || model.busy}
+        playing={playing}
+        onPlayRecording={onPlayRecording}
+        onStopPreview={onStopPreview}
+        onResultsChange={setHasResults}
+      />
       {model.available && (
         <Block gap="sm">
-          <Text
-            t18n="pronunciation.localNotice"
-            tone="secondary"
-            variant="bodySmall"
-          />
+          {model.qaPreview && (
+            <Text
+              t18n="pronunciation.previewShort"
+              variant="caption"
+              tone="secondary"
+            />
+          )}
+          <Text t18n="pronunciation.actionTitle" variant="cardTitle" />
           <Button
-            t18n="pronunciation.assess"
+            t18n={
+              hasResults ? 'pronunciation.reassess' : 'pronunciation.assess'
+            }
             onPress={model.assess}
             loading={model.busy}
             disabled={disabled || playing || !model.canStart}
@@ -75,15 +97,6 @@ export function PronunciationAssessmentPanel({
           )}
         </Block>
       )}
-      <PronunciationHistory
-        attemptId={attemptId}
-        refreshRevision={model.revision}
-        referenceText={referenceText}
-        disabled={disabled || model.busy}
-        playing={playing}
-        onPlayRecording={onPlayRecording}
-        onStopPreview={onStopPreview}
-      />
     </Block>
   );
 }

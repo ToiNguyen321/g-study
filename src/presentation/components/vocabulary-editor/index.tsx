@@ -1,10 +1,10 @@
 import { ContextMeaning } from '@/presentation/features/offline-language/context-meaning';
-import { isGeminiAvailable } from '@/app/feature-flags';
-import { FormLayout } from '@/presentation/components/form-layout';
-import { useState } from 'react';
-import { useDictionaryLookup } from '@/presentation/hooks/use-dictionary-lookup';
-import { DictionarySuggestions } from '@/presentation/components/dictionary-suggestions';
+
 import { useLocalWorkspace } from '@/app/local-workspace-provider';
+import { DictionarySuggestions } from '@/presentation/components/dictionary-suggestions';
+import { FormLayout } from '@/presentation/components/form-layout';
+import { useDictionaryLookup } from '@/presentation/hooks/use-dictionary-lookup';
+import { useState } from 'react';
 import { View } from 'react-native';
 
 import { vocabularyTypes } from '@/domain/entities/vocabulary/vocabulary';
@@ -12,11 +12,10 @@ import { Block } from '@/presentation/components/block';
 import { Button } from '@/presentation/components/button';
 import { Card } from '@/presentation/components/card';
 import { Input } from '@/presentation/components/input';
-import { studyAiErrorKey } from '@/presentation/utils/study-ai-error';
 import { Text } from '@/presentation/components/text';
 
-import { isSuggestedVocabulary, useVocabularyEditor } from './hook';
 import type { VocabularyEditorProps } from './hook';
+import { isSuggestedVocabulary, useVocabularyEditor } from './hook';
 import { vocabularyErrorKey, vocabularyTypeLabels } from './labels';
 import { styles } from './styles';
 import { SuggestedWordSummary } from './suggested-word-summary';
@@ -33,7 +32,7 @@ export function VocabularyEditor(props: VocabularyEditorProps) {
     '',
     mode.kind === 'create' ? mode.context ?? '' : '',
   );
-  const locked = model.saving || model.confirmDiscard || model.ai.loading;
+  const locked = model.saving || model.confirmDiscard;
   const detailsExpanded = showMore || (!compact && model.appliedSuggestion);
   const archived = model.match?.archived === true;
   const canEnterSense =
@@ -346,6 +345,7 @@ export function VocabularyEditor(props: VocabularyEditorProps) {
               busy={dictionary.busy}
               error={dictionary.error}
               senses={dictionary.senses}
+              suggestFullDownload={dictionary.suggestFullDownload}
               disabled={locked || !model.term.trim()}
               onLookup={() => {
                 void dictionary.lookup();
@@ -413,57 +413,7 @@ export function VocabularyEditor(props: VocabularyEditorProps) {
             )}
           </>
         )}
-        {isGeminiAvailable() &&
-          canEnterSense &&
-          !model.confirmDiscard &&
-          (!compact || detailsExpanded) && (
-            <Block gap="sm">
-              <Text
-                t18n="studyAi.sendVocabulary"
-                tone="secondary"
-                variant="bodySmall"
-              />
-              <Button
-                variant="outline"
-                t18n="vocabulary.suggest"
-                loading={model.ai.loading}
-                disabled={model.saving || !model.term.trim()}
-                onPress={model.suggest}
-                testID="vocabulary.editor.suggest"
-              />
-              {model.ai.error && (
-                <Text
-                  t18n={studyAiErrorKey(model.ai.error)}
-                  tone="error"
-                  accessibilityRole="alert"
-                />
-              )}
-              {model.suggestion && (
-                <Card>
-                  <Block gap="sm">
-                    <Text t18n="studyAi.suggestion" variant="label" />
-                    <Text testID="vocabulary.editor.suggestion">
-                      {model.suggestion.meaning}
-                    </Text>
-                    {model.suggestion.example && (
-                      <Text>{model.suggestion.example}</Text>
-                    )}
-                    <Button
-                      t18n="studyAi.apply"
-                      disabled={locked}
-                      onPress={model.applySuggestion}
-                      testID="vocabulary.editor.apply"
-                    />
-                    <Button
-                      t18n="common.dismiss"
-                      variant="outline"
-                      onPress={model.dismissSuggestion}
-                    />
-                  </Block>
-                </Card>
-              )}
-            </Block>
-          )}
+
         {model.error &&
           !['termRequired', 'meaningRequired'].includes(model.error.code) &&
           (model.error.code !== 'duplicateWord' || !model.match) && (

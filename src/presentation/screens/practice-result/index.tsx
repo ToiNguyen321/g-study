@@ -1,9 +1,8 @@
 import { OfflineTranslationPreview } from '@/presentation/features/offline-translation/preview';
-import { useNavigation } from '@react-navigation/native';
 import type { StaticScreenProps } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
 import { View } from 'react-native';
 
-import { isGeminiAvailable } from '@/app/feature-flags';
 import type { TranslationAssessment } from '@/domain/entities/translation/translation';
 import type { TranslationKey } from '@/locales/i18n';
 import { Block } from '@/presentation/components/block';
@@ -24,8 +23,8 @@ import { mistakeErrorKey } from '@/presentation/utils/mistake-error';
 
 import { DictationResultContent } from './components/dictation-result';
 import { SpeakingResultContent } from './components/speaking-result';
-import { usePracticeResultRoute } from './route-hook';
 import { usePracticeResultViewModel } from './hook';
+import { usePracticeResultRoute } from './route-hook';
 import { styles } from './styles';
 
 const issueLabels = {
@@ -115,16 +114,31 @@ function Assessment({
 
 export function PracticeResultScreen({
   route,
-}: StaticScreenProps<{ attemptId: string }>) {
+}: StaticScreenProps<{ attemptId: string; assessPronunciation?: boolean }>) {
   const attemptId = route.params?.attemptId ?? '';
-  return <PracticeResultRoute key={attemptId} attemptId={attemptId} />;
+  return (
+    <PracticeResultRoute
+      key={attemptId}
+      attemptId={attemptId}
+      assessPronunciation={route.params?.assessPronunciation}
+    />
+  );
 }
 
-function PracticeResultRoute({ attemptId }: { attemptId: string }) {
+function PracticeResultRoute({
+  attemptId,
+  assessPronunciation,
+}: {
+  attemptId: string;
+  assessPronunciation?: boolean;
+}) {
   const model = usePracticeResultRoute(attemptId);
   if (model.kind?.kind === 'right') {
     return model.kind.value === 'speaking' ? (
-      <SpeakingResultContent attemptId={attemptId} />
+      <SpeakingResultContent
+        attemptId={attemptId}
+        assessPronunciation={assessPronunciation}
+      />
     ) : model.kind.value === 'dictation' ? (
       <DictationResultContent attemptId={attemptId} />
     ) : (
@@ -201,7 +215,7 @@ function PracticeResultContent({ attemptId }: { attemptId: string }) {
               </Block>
             </Card>
             <OfflineTranslationPreview
-              key={model.result.value.attempt.id}
+              key={`reference:${model.result.value.attempt.id}`}
               input={{
                 text: model.result.value.attempt.referenceText,
                 sourceLanguage: model.result.value.attempt.sourceLanguage,
@@ -210,44 +224,13 @@ function PracticeResultContent({ attemptId }: { attemptId: string }) {
               testID="translation.result.reference"
             />
             <TranslationSelfCheck
-              key={model.result.value.attempt.id}
+              key={`self-check:${model.result.value.attempt.id}`}
               attempt={model.result.value.attempt}
             />
-            {(isGeminiAvailable() ||
-              model.result.value.assessments.length > 0) && (
+            {(false || model.result.value.assessments.length > 0) && (
               <Text t18n="translation.assessmentTitle" variant="sectionTitle" />
             )}
-            {isGeminiAvailable() && (
-              <>
-                {model.result.value.assessments.length === 0 && (
-                  <Text t18n="translation.ungraded" tone="secondary" />
-                )}
-                <Text
-                  t18n="studyAi.sendAttempt"
-                  tone="secondary"
-                  variant="bodySmall"
-                />
-                <Button
-                  t18n={
-                    model.result.value.assessments.length
-                      ? 'translation.regrade'
-                      : model.error
-                      ? 'translation.retryGrade'
-                      : 'translation.grade'
-                  }
-                  onPress={model.grade}
-                  loading={model.grading}
-                  testID="translation.grade"
-                />
-                {model.error && (
-                  <Text
-                    t18n={translationErrorKey(model.error)}
-                    tone="error"
-                    accessibilityRole="alert"
-                  />
-                )}
-              </>
-            )}
+
             {mistakes.saveError && (
               <Text
                 t18n={mistakeErrorKey(mistakes.saveError)}

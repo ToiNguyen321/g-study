@@ -1,3 +1,4 @@
+import type { DownloadProgress } from './download-progress';
 import type { ResultState } from '@/core/result-state';
 import type { LanguagePair } from '@/domain/entities/translation/translation';
 
@@ -10,6 +11,8 @@ export type OfflineTranslationError = {
     | 'invalidInput'
     | 'tooLong'
     | 'invalidResponse'
+    | 'wifiRequired'
+    | 'networkUnavailable'
     | 'downloadFailed'
     | 'modelError';
 };
@@ -22,12 +25,15 @@ export type OfflineTranslationStatus = {
   ready: boolean;
   /** SDK identification is known; SDK-managed weight revision remains unknown. */
   model: string | null;
+  /** Absent when the platform SDK does not expose measured transfer progress. */
+  downloadProgress?: DownloadProgress;
+  downloadState?: 'waitingForWifi' | 'waitingForNetwork' | 'downloading';
 };
 export const offlineTranslationInputLimit = 2_000;
 export const offlineTranslationOutputLimit = 8_000;
 
 /** SDK boundary for EN↔VI. Status never initializes a translator or downloads a model.
- * Download is explicit and indeterminate; callers wait for the SDK rather than fake cancellation.
+ * Download is explicit; measured progress is optional and callers wait for the SDK rather than fake cancellation.
  * Translate must never download. It retains its lease until native actually settles.
  */
 export interface OfflineTranslationRuntime {

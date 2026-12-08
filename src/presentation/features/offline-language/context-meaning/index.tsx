@@ -1,10 +1,10 @@
 import type { DictionarySense } from '@/domain/services/offline-dictionary';
+import type { ReaderContextRequest } from '@/domain/use-cases/offline-language/context';
 import { Block } from '@/presentation/components/block';
 import { Button } from '@/presentation/components/button';
 import { Card } from '@/presentation/components/card';
 import { Text } from '@/presentation/components/text';
 import { useContextMeaning } from './hook';
-import type { ContextMeaningInput } from './hook';
 
 /** Explicit local context lookup shared by Reader and the F03 editor. The caller
  * owns choosing/applying a sense and the final save; this preview never mutates DB.
@@ -15,7 +15,7 @@ export function ContextMeaning({
   onSelect,
   testID,
 }: {
-  input: ContextMeaningInput | null;
+  input: ReaderContextRequest | null;
   disabled: boolean;
   onSelect: (sense: DictionarySense, exampleTranslation?: string) => void;
   testID: string;

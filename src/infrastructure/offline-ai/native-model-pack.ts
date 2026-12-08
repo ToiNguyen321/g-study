@@ -52,6 +52,35 @@ export async function createNativeModelPackInstaller(
       native.cancelOfflineModelDownload().catch(() => {});
     };
     signal.addEventListener('abort', cancel, { once: true });
+    // Sample the file the native streaming writer owns; never estimate from elapsed time.
+    let open = true;
+    let sampling = false;
+    const sample = async () => {
+      if (!open || signal.aborted || sampling || !input.onProgress) return;
+      sampling = true;
+      try {
+        const info = await fs.stat(`${path(input.stage)}/${input.file}`);
+        const bytes = Number(info.size);
+        if (
+          open &&
+          !signal.aborted &&
+          info.isFile() &&
+          Number.isSafeInteger(bytes) &&
+          bytes >= 0 &&
+          bytes <= input.maxBytes
+        )
+          input.onProgress(bytes);
+      } catch {
+        // Before the response arrives, the native writer has not created its target yet.
+      } finally {
+        sampling = false;
+      }
+    };
+    const timer = input.onProgress
+      ? setInterval(() => {
+          sample().catch(() => {});
+        }, 400)
+      : undefined;
     try {
       const downloadTask = native.downloadOfflineModelFile(
         input.url,
@@ -64,6 +93,8 @@ export async function createNativeModelPackInstaller(
       if (signal.aborted) cancel();
       await downloadTask;
     } finally {
+      open = false;
+      clearInterval(timer);
       signal.removeEventListener('abort', cancel);
     }
   };

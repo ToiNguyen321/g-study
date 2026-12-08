@@ -1,0 +1,96 @@
+[
+  {
+    "id": "pronunciation-en",
+    "title": "Pronunciation EN v1.0.0 · Pronunciada / ZIPA",
+    "source": "https://github.com/moglearn/pronunciada/tree/255fe7a5da6903eae9f94d690fcc77e9d1125cb7",
+    "parts": [
+      {
+        "file": "pronunciation-pack-NOTICE.txt",
+        "sha256": "d2f785fe0de31ee76dbc744de55546351a5fcfb4224f9fe1988bc125104c4c31"
+      },
+      {
+        "file": "pronunciation-pack-LICENSE.txt",
+        "sha256": "e908bc682ac5112f07d283833f22c88d9dcc2f49fec9ab47aae20dcd9c649910"
+      }
+    ]
+  },
+  {
+    "id": "fbank",
+    "title": "kaldi-native-fbank",
+    "source": "https://github.com/csukuangfj/kaldi-native-fbank",
+    "parts": [
+      {
+        "file": "fbank-LICENSE.txt",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  {
+    "id": "kissfft",
+    "title": "KISS FFT · Mark Borgerding",
+    "source": "https://github.com/mborgerding/kissfft",
+    "parts": [
+      {
+        "file": "kissfft-COPYING.txt",
+        "sha256": "a2840585f8411be8e6826a31ef15ae65c950bd74a2437a73b013398a934ad0c6"
+      }
+    ]
+  },
+  {
+    "id": "dictionary",
+    "title": "Skypedia / MinhQND / Wiktionary · English–Vietnamese",
+    "source": "https://github.com/skypediacode/english-vietnamese-dictionary/tree/68a5594836e6df8a3fab6eae5efda870ec8044f1",
+    "parts": [
+      {
+        "file": "skypedia-license.txt",
+        "sha256": "9778073443aa790b47513f54aef4c49844a56ffe4e12bf937045e7d5d378612f"
+      },
+      {
+        "file": "skypedia-attribution.txt",
+        "sha256": "c02a60928b132b0466779dfca3978fd559ddca3f2a084d39d0d5b3b8ea09585c"
+      },
+      {
+        "file": "full-attribution.txt",
+        "sha256": "33e436da4dae610dd1a74ab7ae3a0615fcf3213e6ad5e315b6f299a36a6ddf96"
+      }
+    ]
+  },
+  {
+    "id": "kitten-models",
+    "title": "KittenML · Kitten TTS 0.8 models",
+    "source": "https://huggingface.co/KittenML",
+    "parts": [
+      {
+        "file": "kitten-nano-readme.txt",
+        "sha256": "287503cec684a9f1d737b7f7d6c2663ecc7268c3851b143ac2f0ceca58e8d2ba"
+      },
+      {
+        "file": "kitten-nano-int8-readme.txt",
+        "sha256": "ff39adbcb653e9beaa612b405c4e301ee62eb4201b32dd77ae36f4078537b8ef"
+      },
+      {
+        "file": "kitten-micro-readme.txt",
+        "sha256": "bdee9c78ef3877a7993dceff93394ce3d58117c32768114da6a055a90e5b2905"
+      },
+      {
+        "file": "kitten-mini-readme.txt",
+        "sha256": "cab0af19aa75f409684d165407c32a0d845cc8fc660606c379f4b0663f87abae"
+      }
+    ]
+  },
+  {
+    "id": "espeak-data",
+    "title": "eSpeak NG · English pronunciation rules and word list",
+    "source": "https://github.com/espeak-ng/espeak-ng/tree/59eb19938f12e30881c81d86ce4a7de25414c9f4",
+    "parts": [
+      {
+        "file": "espeak-NOTICE.txt",
+        "sha256": "699389c4744bb8e2e384ddf7ad3e9e7791d3914a41b90e0293bdbc62fb78b9bd"
+      },
+      {
+        "file": "espeak-license.txt",
+        "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+      }
+    ]
+  }
+]

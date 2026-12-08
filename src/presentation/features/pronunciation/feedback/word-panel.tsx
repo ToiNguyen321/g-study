@@ -2,7 +2,9 @@ import type { PronunciationAssessment } from '@/domain/services/pronunciation';
 import { canSavePronunciationEvidence } from '@/domain/use-cases/pronunciation/feedback';
 import { Block } from '@/presentation/components/block';
 import { Button } from '@/presentation/components/button';
-import { Card } from '@/presentation/components/card';
+import { View } from 'react-native';
+import { Icon } from '@/presentation/components/icon';
+import { styles } from './styles';
 import { Text } from '@/presentation/components/text';
 import type { useAttemptMistakes } from '@/presentation/hooks/use-attempt-mistakes';
 
@@ -35,8 +37,8 @@ export function PronunciationWordPanel({
     .slice(0, wordIndex)
     .reduce((sum, item) => sum + item.phones.length, 0);
   return (
-    <Card testID="pronunciation.wordPanel">
-      <Block gap="md">
+    <View style={styles.wordPanel} testID="pronunciation.wordPanel">
+      <Block gap="sm">
         <Text variant="sectionTitle" accessibilityRole="header">
           {word.text}
         </Text>
@@ -44,12 +46,7 @@ export function PronunciationWordPanel({
           .map(phone => phone.expected)
           .join('')}/`}</Text>
         <Text
-          t18n="pronunciation.probabilityNotice"
-          tone="secondary"
-          variant="bodySmall"
-        />
-        <Text
-          t18n="pronunciation.wholeRecordingFallback"
+          t18n="pronunciation.phoneHint"
           tone="secondary"
           variant="bodySmall"
         />
@@ -60,6 +57,7 @@ export function PronunciationWordPanel({
           onPress={onPlayRecording}
           disabled={disabled}
           variant="outline"
+          icon={<Icon name="play" tone="action" />}
           testID="pronunciation.listenRecording"
         />
         {!word.phones.length && <Text t18n="pronunciation.band.unknown" />}
@@ -67,30 +65,43 @@ export function PronunciationWordPanel({
           const errorIndex = offset + index;
           const saved = mistakes.isSaved(assessment.id, errorIndex);
           return (
-            <Block key={index} gap="sm">
-              <Text variant="label">{`/${phone.expected}/`}</Text>
-              <Text t18n={bandLabels[displayBand(phone.score)]} />
-              <Text>
-                {phone.score === null ? '—' : `${Math.round(phone.score)}/100`}
-              </Text>
+            <View key={index} style={styles.phone}>
+              <View style={styles.row}>
+                <View style={styles.phoneLabel}>
+                  <Text variant="cardTitle">{`/${phone.expected}/`}</Text>
+                  <Text
+                    variant="caption"
+                    tone="secondary"
+                    t18n={bandLabels[displayBand(phone.score)]}
+                  />
+                </View>
+                <Text variant="label">
+                  {phone.score === null
+                    ? '—'
+                    : `${Math.round(phone.score)}/100`}
+                </Text>
+              </View>
               {phone.observed && (
                 <Block gap="xs">
                   <Text t18n="pronunciation.observed" variant="label" />
                   <Text>{`/${phone.observed}/`}</Text>
                 </Block>
               )}
-              <Text
-                t18n={
-                  phone.kind === 'omission'
-                    ? 'pronunciation.kind.omission'
-                    : phone.kind === 'substitution' && phone.observed
-                    ? 'pronunciation.kind.substitution'
-                    : phone.kind === 'matched'
-                    ? 'pronunciation.kind.matched'
-                    : 'pronunciation.kind.unknown'
-                }
-              />
-              <PronunciationGuidance ipa={phone.expected} />
+              {phone.kind !== 'unknown' && (
+                <Text
+                  variant="bodySmall"
+                  t18n={
+                    phone.kind === 'omission'
+                      ? 'pronunciation.kind.omission'
+                      : phone.kind === 'substitution' && phone.observed
+                      ? 'pronunciation.kind.substitution'
+                      : phone.kind === 'matched'
+                      ? 'pronunciation.kind.matched'
+                      : 'pronunciation.kind.unknown'
+                  }
+                />
+              )}
+              <PronunciationGuidance ipa={phone.expected} hideUnavailable />
               {canSavePronunciationEvidence(phone) && (
                 <Button
                   t18n={
@@ -107,10 +118,10 @@ export function PronunciationWordPanel({
                   testID={`pronunciation.save.${errorIndex}`}
                 />
               )}
-            </Block>
+            </View>
           );
         })}
       </Block>
-    </Card>
+    </View>
   );
 }

@@ -1,0 +1,9 @@
+Pronunciation EN v1.0.0 resource preview
+
+Pinned Pronunciada 255fe7a5da6903eae9f94d690fcc77e9d1125cb7 and model repository 568fda17cd0064dc49fd4ded480e5dd7c002e3a0. ZIPA Q4 mixed 4/8-bit graph, English calibration/lexicon/LTS only; no raw audio, other-language packs, Python, browser or native runtime.
+
+The ZIP and loose assets contain identical verified files. Existing T24 installer downloads the loose files at pinned URLs/hashes; ZIP is the reproducible complete resource archive. Release tag combines the version and full SHA-256 of manifest.json; GitHub forbids bare 40/64-hex tag names.
+
+Artifact smoke PASS: final ZIP extraction + actual C++ inference on five exposed fixtures; source EN scoring parity; actual app mapper validation; invalid audio rejected; existing T24 installer with local transport promotes verified bytes and retains the old generation on corrupt replacement. Mac Catalyst ORT C 1.30.0 plus Android arm64 emulator ORT C 1.32.0: five scored fixtures accepted by the app mapper, silence/nonfinite audio rejected. Emulator evidence is not physical-device, held-out quality or production activation approval.
+
+Licenses: ZIPA CC BY 4.0; Pronunciada Apache-2.0; CMUdict BSD-2-Clause-style; panphon MIT notice. The shared stress head has an upstream share-alike classification question: distribution preserves Apache-2.0 and also complies with CC BY-SA 4.0, including Wiktionary/WikiPron attribution. See LICENSE, NOTICE, PROVENANCE.json and license-review.json.

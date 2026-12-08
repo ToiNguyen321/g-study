@@ -1,0 +1,55 @@
+{
+  "status": "redistribution-conditions-prepared-for-owner-publication-review",
+  "scope": "Pinned Q4 scoring graph, EN calibrated bundle, EN lexicon/LTS; no raw corpus audio/training data/runtime/code in pack.",
+  "sourceEvidence": [
+    {
+      "url": "https://huggingface.co/kimitonatsu/pronunciada/raw/568fda17cd0064dc49fd4ded480e5dd7c002e3a0/README.md",
+      "bytes": 12271,
+      "sha256": "1c1571400d13047b9e5609b4d918c6af313abead93df9132d9b8a6b8dfb98fb8"
+    },
+    {
+      "url": "https://huggingface.co/kimitonatsu/pronunciada/raw/568fda17cd0064dc49fd4ded480e5dd7c002e3a0/zipa-small-crctc-500k/README.md",
+      "bytes": 1475,
+      "sha256": "efbe14599ace72734fad9b952b0c02a762a07ea05935a591921f65d15d6f1e49"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/moglearn/pronunciada/255fe7a5da6903eae9f94d690fcc77e9d1125cb7/docs/LICENSING.md",
+      "bytes": 24821,
+      "sha256": "7fe05e3aec250a667a2392733be603074c82868030cbb0696160ffec3c46c093"
+    }
+  ],
+  "files": [
+    {
+      "name": "model.onnx",
+      "grant": "CC-BY-4.0",
+      "conditions": "Creator/source/license attribution and prior modification statement retained in NOTICE; full license in LICENSE."
+    },
+    {
+      "name": "pronunciada-en.bin",
+      "grant": "Apache-2.0; conservative additional CC-BY-SA-4.0 compliance",
+      "conditions": "Upstream declares Apache-2.0 and documents a classification question for shared stress_v3 from lexicon-derived labels. Preserve both full licenses, copyright/NOTICE, Wiktionary/WikiPron attribution and statement of changes. No blanket relicensing of app."
+    },
+    {
+      "name": "en.lex.tsv/en.lts.tsv",
+      "grant": "CMUdict BSD-2-Clause-style",
+      "conditions": "Exact CMU copyright, conditions and disclaimer included in LICENSE; upstream per-file lexicon notice retained."
+    },
+    {
+      "name": "phone-distance table within bundle",
+      "grant": "Upstream Apache-2.0; underlying panphon MIT notice retained",
+      "conditions": "Full panphon MIT license/copyright included in LICENSE."
+    }
+  ],
+  "upstreamOpenQuestion": "stress_v3 share-alike classification remains documented, not represented as resolved by upstream. Distribution complies with both candidate terms rather than omitting the notice.",
+  "notShipped": [
+    "other-language bundles and lexicons",
+    "carrier speech recordings",
+    "nativeness projection",
+    "browser/WASM",
+    "Python/dev/test/training files",
+    "native ORT/FFT/fbank runtime"
+  ],
+  "sharedRuntimeDependencies": "ZIPA inventory and stress head are retained because actual English scoring consumes them; calibrated models are learned parameters, not raw training data.",
+  "quality": "Q4 is byte-equivalent to upstream Q4 weights/nodes and smoke matches source EN output. No claim of independent GStudy held-out quality acceptance.",
+  "publication": "Not published; owner approval required for this concrete artifact."
+}

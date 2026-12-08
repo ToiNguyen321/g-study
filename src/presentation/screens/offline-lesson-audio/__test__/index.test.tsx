@@ -65,6 +65,9 @@ jest.mock('@/app/local-workspace-provider', () => ({
 jest.mock('@/di/local-app', () => ({
   localApp: {
     reader: () => mockReader,
+    offlineQueue: {
+      capabilities: async () => ({ backgroundQueue: false, nowPlaying: false }),
+    },
     offlinePlayer: { stop: async () => {}, command: async () => {} },
   },
 }));

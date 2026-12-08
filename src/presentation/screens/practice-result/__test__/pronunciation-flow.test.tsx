@@ -96,6 +96,10 @@ test('saved recording → explicit local scoring → retry appends history witho
   expect(findNative(root, 'pronunciation.overall')[0].props.children).toBe(
     '80/100',
   );
+  expect(findNative(root, 'pronunciation.details')).toHaveLength(0);
+  await tap(root, 'pronunciation.details.toggle');
+  expect(findNative(root, 'pronunciation.coverage')).toHaveLength(1);
+  await tap(root, 'pronunciation.details.toggle');
   await tap(root, 'pronunciation.word.0');
   expect(findNative(root, 'pronunciation.wordPanel')).toHaveLength(1);
   expect(findNative(root, 'pronunciation.expectedIpa')[0].props.children).toBe(
@@ -109,7 +113,8 @@ test('saved recording → explicit local scoring → retry appends history witho
     return { kind: 'right' as const, value: details };
   });
   await tap(root, 'pronunciation.assess');
-  expect(findNative(root, 'pronunciation.assessment')).toHaveLength(2);
+  expect(findNative(root, 'pronunciation.assessment')).toHaveLength(1);
+  expect(findNative(root, 'pronunciation.history.item.0')).toHaveLength(1);
   await tap(root, 'pronunciation.word.0');
   await tap(root, 'pronunciation.save.0');
   expect(
@@ -137,6 +142,14 @@ test('saved recording → explicit local scoring → retry appends history witho
       )
     ).rows,
   ).toEqual(before);
+  const scored = mockAssess.mock.calls.length;
+  await tap(root, 'pronunciation.history.item.0');
+  expect(findNative(root, 'pronunciation.wordPanel')).toHaveLength(0);
+  expect(findNative(root, 'pronunciation.assessment')).toHaveLength(1);
+  expect(findNative(root, 'pronunciation.history.latest')).toHaveLength(1);
+  await tap(root, 'pronunciation.history.latest');
+  expect(findNative(root, 'pronunciation.history.latest')).toHaveLength(0);
+  expect(mockAssess).toHaveBeenCalledTimes(scored);
 });
 
 // Foreground is an explicit native boundary condition; RN Jest supplies an unknown state.

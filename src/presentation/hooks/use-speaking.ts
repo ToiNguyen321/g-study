@@ -1,8 +1,7 @@
-import { useMemo } from 'react';
 import { useLocalWorkspace } from '@/app/local-workspace-provider';
 import { localApp } from '@/di/local-app';
-import { personalGemini } from '@/di/personal-gemini';
 import { readSpeakingAudio } from '@/infrastructure/media/native-recording';
+import { useMemo } from 'react';
 
 export function useSpeaking() {
   const { profile, languageProfile } = useLocalWorkspace();
@@ -14,7 +13,7 @@ export function useSpeaking() {
         { ownerId, languageProfileId },
         locale,
         readSpeakingAudio,
-        () => personalGemini.service(ownerId, 'speaking'),
+        async () => null,
       ),
     [ownerId, languageProfileId, locale],
   );

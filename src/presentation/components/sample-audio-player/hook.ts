@@ -2,14 +2,8 @@ import { useIsFocused } from '@react-navigation/native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { isGeminiAvailable } from '@/app/feature-flags';
-import {
-  useLocalWorkspace,
-  useLocalWorkspaceActions,
-} from '@/app/local-workspace-provider';
-import { localApp } from '@/di/local-app';
+import { useLocalWorkspace } from '@/app/local-workspace-provider';
 import { composeSampleAudio } from '@/di/sample-audio';
-import { sampleAudioDefaultVoice } from '@/domain/entities/audio/sample-audio';
 import type { OfflineConfig } from '@/domain/entities/audio/offline-tts';
 import type {
   AudioFailure,
@@ -18,7 +12,6 @@ import type {
   SampleAudioAsset,
   SampleAudioProvider,
   SampleAudioSource,
-  SampleAudioVoice,
 } from '@/domain/entities/audio/sample-audio';
 
 let nextSession = 0;
@@ -32,17 +25,15 @@ export function useSampleAudioPlayer(
   autoPlay = false,
 ) {
   const { profile, languageProfile } = useLocalWorkspace();
-  const { updateLanguageProfile } = useLocalWorkspaceActions();
   const ownerId = profile.id;
-  const { id: languageProfileId, locale } = languageProfile;
-  const voice = languageProfile.preferredVoice ?? sampleAudioDefaultVoice;
+  const { id: languageProfileId } = languageProfile;
   const source = useMemo(
     () => ({ materialId, segmentId, contentVersion, text }),
     [materialId, segmentId, contentVersion, text],
   );
   const { player, readSelected, generateSelected, offlineSettings } = useMemo(
-    () => composeSampleAudio({ ownerId, languageProfileId }, locale, voice),
-    [ownerId, languageProfileId, locale, voice],
+    () => composeSampleAudio({ ownerId, languageProfileId }),
+    [ownerId, languageProfileId],
   );
 
   const focused = useIsFocused();
@@ -57,9 +48,6 @@ export function useSampleAudioPlayer(
   const [state, setState] = useState<PlayerSnapshot | null>(null);
   const [error, setError] = useState<AudioFailure | null>(null);
   const [generating, setGenerating] = useState(false);
-  const [savingVoice, setSavingVoice] = useState(false);
-  const [voiceError, setVoiceError] = useState(false);
-  const voicePending = useRef(false);
   const [attempt, setAttempt] = useState(0);
   const session = useRef<{
     id: string;
@@ -97,31 +85,15 @@ export function useSampleAudioPlayer(
     setError(null);
     const { signal } = current.controller;
     async function read() {
-      const settings =
-        provider === 'gemini'
-          ? ({ kind: 'right', value: null } as const)
-          : await offlineSettings(source);
+      const settings = await offlineSettings(source);
       if (signal.aborted) return;
       if (settings.kind === 'left') {
         setError(settings.error);
         return;
       }
-      let resolvedConfig = settings.value;
-      let result = await readSelected(source, resolvedConfig, cacheOnly);
+      const resolvedConfig = settings.value;
+      const result = await readSelected(source, resolvedConfig, cacheOnly);
       if (signal.aborted) return;
-      // Provider preference controls generation; cached playback can reuse Gemini.
-      if (
-        isGeminiAvailable() &&
-        provider !== 'gemini' &&
-        (result.kind === 'left' || !result.value)
-      ) {
-        const cached = await readSelected(source, null, cacheOnly);
-        if (signal.aborted) return;
-        if (cached.kind === 'right' && cached.value) {
-          resolvedConfig = null;
-          result = cached;
-        }
-      }
       if (
         provider === 'kitten' &&
         !resolvedConfig &&
@@ -220,7 +192,7 @@ export function useSampleAudioPlayer(
   }, [player, playing]);
 
   async function generate() {
-    if (cacheOnly || voicePending.current) return;
+    if (cacheOnly) return;
     if (provider === 'kitten' && !offlineConfig) {
       setError({ code: 'offlineModelMissing' });
       return;
@@ -249,13 +221,7 @@ export function useSampleAudioPlayer(
     relative = false,
   ) {
     const current = session.current;
-    if (
-      !current ||
-      !asset ||
-      voicePending.current ||
-      current.controller.signal.aborted
-    )
-      return;
+    if (!current || !asset || current.controller.signal.aborted) return;
     if (current.pending) {
       if (command === 'seek' && value !== undefined)
         current.seeks?.push({ value, relative });
@@ -319,32 +285,9 @@ export function useSampleAudioPlayer(
     }
   }
 
-  async function selectVoice(next: SampleAudioVoice) {
-    if (next === voice || voicePending.current || session.current?.pending)
-      return;
-    voicePending.current = true;
-    setSavingVoice(true);
-    setVoiceError(false);
-    try {
-      const result = await localApp.updateLearningPreferences(
-        { id: languageProfileId, ownerId },
-        { preferredVoice: next },
-      );
-      if (result.kind === 'left') setVoiceError(true);
-      else updateLanguageProfile(result.value);
-    } finally {
-      voicePending.current = false;
-      setSavingVoice(false);
-    }
-  }
-
   return {
     asset,
     offlineConfig,
-    voice,
-    selectVoice,
-    savingVoice,
-    voiceError,
     state,
     error,
     generating,

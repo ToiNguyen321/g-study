@@ -2,14 +2,8 @@ import type { ResultState } from '@/core/result-state';
 import type { AiFailureCode } from '@/domain/entities/ai/ai';
 import type { ReaderLocation } from '@/domain/entities/reader/reader';
 
-export const sampleAudioModel = 'gemini-3.8-flash-lite-tts';
-export const sampleAudioPrompt = 'speech-1';
-export const sampleAudioVoices = ['Kore', 'Puck', 'Aoede'] as const;
-export type SampleAudioVoice = (typeof sampleAudioVoices)[number];
-export type SampleAudioProvider = 'gemini' | 'kitten';
-export const sampleAudioDefaultVoice = sampleAudioVoices[0];
+export type SampleAudioProvider = 'kitten';
 export const sampleAudioMaxBytes = 3 * 1024 * 1024;
-export const sampleAudioVoicePreviewText = 'A little practice goes a long way.';
 export const playbackSpeedMin = 0.75;
 export const playbackSpeedMax = 1.5;
 export const playbackSpeedStep = 0.05;

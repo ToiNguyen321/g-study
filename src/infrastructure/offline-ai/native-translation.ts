@@ -21,6 +21,8 @@ const owner = 'mlkit-translation';
 const success = <T>(value: T) => ({ kind: 'right', value } as const);
 const sdkErrors: readonly OfflineTranslationError['code'][] = [
   'unsupported',
+  'wifiRequired',
+  'networkUnavailable',
   'modelMissing',
   'busy',
   'invalidInput',
@@ -147,6 +149,40 @@ export function createNativeTranslationRuntime(
           ready: value.ready,
           model: value.model,
         };
+        if (
+          'downloadState' in value &&
+          (value.downloadState === 'waitingForWifi' ||
+            value.downloadState === 'waitingForNetwork' ||
+            value.downloadState === 'downloading')
+        ) {
+          status.downloadState = value.downloadState;
+        }
+        if (
+          'downloadProgress' in value &&
+          value.downloadProgress &&
+          typeof value.downloadProgress === 'object'
+        ) {
+          const progress = value.downloadProgress;
+          if (
+            'completed' in progress &&
+            'total' in progress &&
+            'unit' in progress &&
+            typeof progress.completed === 'number' &&
+            Number.isSafeInteger(progress.completed) &&
+            progress.completed >= 0 &&
+            typeof progress.total === 'number' &&
+            Number.isSafeInteger(progress.total) &&
+            progress.total > 0 &&
+            progress.completed <= progress.total &&
+            (progress.unit === 'bytes' || progress.unit === 'units')
+          ) {
+            status.downloadProgress = {
+              completed: progress.completed,
+              total: progress.total,
+              unit: progress.unit,
+            };
+          }
+        }
         return success(status);
       } catch (error) {
         return failure(error, 'modelError');
@@ -157,9 +193,18 @@ export function createNativeTranslationRuntime(
         return offlineTranslationFailure('unsupported');
       if (managing || running) return offlineTranslationFailure('busy');
       managing = true;
-      generation++;
-      setOperation('downloading');
+      let started = false;
       try {
+        // The SDK's durable model registry survives process/runtime recreation.
+        // Reopening Reader must not turn an installed model into another transfer.
+        const installed = await runtime.status();
+        if (installed.kind === 'left') return installed;
+        if (!installed.value.supported)
+          return offlineTranslationFailure('unsupported');
+        if (installed.value.ready) return success(undefined);
+        started = true;
+        generation++;
+        setOperation('downloading');
         const result = await offlineModelDownloads.run(async () => {
           await close();
           await native.download(allowCellular);
@@ -171,8 +216,10 @@ export function createNativeTranslationRuntime(
         return failure(error, 'downloadFailed');
       } finally {
         managing = false;
-        generation++;
-        setOperation(null);
+        if (started) {
+          generation++;
+          setOperation(null);
+        }
       }
     },
     async remove() {

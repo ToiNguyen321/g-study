@@ -1,10 +1,13 @@
+import { View } from 'react-native';
 import type { PronunciationAssessment } from '@/domain/services/pronunciation';
-import { pronunciationCoverage } from '@/domain/use-cases/pronunciation/feedback';
-import { translate } from '@/locales/i18n';
 import { Block } from '@/presentation/components/block';
 import { Card } from '@/presentation/components/card';
 import { Text } from '@/presentation/components/text';
 import type { useAttemptMistakes } from '@/presentation/hooks/use-attempt-mistakes';
+
+import { PronunciationScoreSummary } from './score-summary';
+import { PronunciationResultDetails } from './result-details';
+import { styles } from './styles';
 
 import { PronunciationWordChips } from './word-chips';
 import { PronunciationWordPanel } from './word-panel';
@@ -31,40 +34,36 @@ export function PronunciationFeedback({
   playing: boolean;
   onPlayRecording: () => void;
 }) {
-  const details = assessment.pronunciationDetails,
-    coverage = pronunciationCoverage(details);
+  const details = assessment.pronunciationDetails;
   return (
     <Card testID="pronunciation.assessment">
       <Block gap="md">
-        <Text variant="caption" tone="secondary">
-          {new Date(assessment.createdAt).toLocaleString('vi-VN')}
-        </Text>
-        <Text t18n="pronunciation.estimatedOffline" variant="label" />
-        <Text t18n="pronunciation.overall" variant="label" />
-        <Text testID="pronunciation.overall">{`${Math.round(
-          details.rawScores.overall * 100,
-        )}/100`}</Text>
-        <Text t18n="pronunciation.accuracy" variant="label" />
-        <Text testID="pronunciation.accuracy">{`${Math.round(
-          details.rawScores.accuracy * 100,
-        )}/100`}</Text>
+        <View style={styles.row}>
+          <View style={styles.badge}>
+            <Text
+              t18n="pronunciation.offlineBadge"
+              variant="caption"
+              tone="onSelected"
+            />
+          </View>
+          <Text variant="caption" tone="secondary">
+            {new Date(assessment.createdAt).toLocaleString('vi-VN')}
+          </Text>
+        </View>
+        <PronunciationScoreSummary details={details} />
         <Text
+          t18n="pronunciation.scoreNotice"
           variant="caption"
           tone="secondary"
-        >{`en-US · ${assessment.metadata.provider} · ${details.artifactVersion} · ${details.scoringVersion}`}</Text>
-        <Text testID="pronunciation.coverage">{`${translate(
-          'pronunciation.coverageWords',
-        )} ${coverage.words}/${coverage.totalWords} · ${translate(
-          'pronunciation.coveragePhones',
-        )} ${coverage.phones}/${coverage.totalPhones}`}</Text>
-        <Text
-          t18n="pronunciation.coverageNotice"
-          tone="secondary"
-          variant="bodySmall"
         />
-        {!!details.limitations.length && (
-          <Text t18n="pronunciation.partialEvidence" tone="secondary" />
-        )}
+        <Block gap="xs">
+          <Text t18n="pronunciation.wordsTitle" variant="cardTitle" />
+          <Text
+            t18n="pronunciation.wordsHint"
+            variant="bodySmall"
+            tone="secondary"
+          />
+        </Block>
         <PronunciationWordChips
           details={details}
           referenceText={referenceText}
@@ -81,6 +80,7 @@ export function PronunciationFeedback({
             onPlayRecording={onPlayRecording}
           />
         )}
+        <PronunciationResultDetails assessment={assessment} />
       </Block>
     </Card>
   );
