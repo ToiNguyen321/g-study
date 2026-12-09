@@ -1465,7 +1465,7 @@ RCT_EXPORT_MODULE(GStudyMedia)
   NSInteger idx = MAX(0, MIN((NSInteger)_queueItems.count - 1, [self activeQueueIndex]));
   NSString *label = _queueItems[idx][@"label"] ?: @"";
   NSMutableDictionary *info = [NSMutableDictionary dictionaryWithDictionary:@{
-    MPMediaItemPropertyTitle : @"GStudy",
+    MPMediaItemPropertyTitle : @"GStudy English",
     MPMediaItemPropertyArtist : label,
     MPMediaItemPropertyPlaybackDuration : @(_queueTotalDurationMs / 1000.0),
     MPNowPlayingInfoPropertyElapsedPlaybackTime : @(MAX(0LL, timelineMs) / 1000.0),

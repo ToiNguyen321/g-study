@@ -47,6 +47,8 @@ test('returning to Home refreshes counts without inserting a row above existing 
     createUpdateChecker(
       {
         read: async () => ({ cache: null }),
+        readAppPolicy: async () => null,
+        commitAppPolicy: async () => {},
         commit: async () => {},
       },
       async () => {

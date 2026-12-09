@@ -97,6 +97,8 @@ const mockInitialize = jest.fn<Promise<ResultState<LocalWorkspace>>, []>();
 const mockUpdateChecker = createUpdateChecker(
   {
     read: async () => ({ cache: null }),
+    readAppPolicy: async () => null,
+    commitAppPolicy: async () => {},
     commit: async () => {},
   },
   () => new Promise<string>(() => {}),

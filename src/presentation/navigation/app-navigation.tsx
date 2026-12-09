@@ -82,7 +82,9 @@ function tabOptions(
     title: translate(titleKey),
     header: () => (
       <Header
-        {...(titleKey === 'home.title' ? { title: 'GStudy' } : { titleKey })}
+        {...(titleKey === 'home.title'
+          ? { title: 'GStudy English' }
+          : { titleKey })}
         rightAction={
           settingsTestID && remoteUpdatesEnabled ? (
             <UpdateHeaderActions />

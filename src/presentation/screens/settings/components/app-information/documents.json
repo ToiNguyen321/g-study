@@ -3,23 +3,23 @@
     "vi": [
       {
         "title": "Về chính sách này",
-        "body": "Phiên bản ngày 08/12/2026, áp dụng cho bản GStudy phát hành kèm tài liệu này. Chính sách mô tả cách ứng dụng xử lý dữ liệu trên iOS và Android. Liên hệ hỗ trợ và quyền riêng tư: GTop.06368@gmail.com. GStudy là tên ứng dụng; thông tin nhà phát triển được hiển thị trên trang cửa hàng nơi bạn tải app."
+        "body": "Phiên bản ngày 08/12/2026, áp dụng cho bản GStudy English phát hành kèm tài liệu này. Chính sách mô tả cách ứng dụng xử lý dữ liệu trên iOS và Android. Liên hệ hỗ trợ và quyền riêng tư: GTop.06368@gmail.com. GStudy English là tên ứng dụng; thông tin nhà phát triển được hiển thị trên trang cửa hàng nơi bạn tải app."
       },
       {
         "title": "Dữ liệu học được lưu trên thiết bị",
-        "body": "GStudy dùng hồ sơ học cục bộ và không yêu cầu tài khoản GStudy. Ứng dụng lưu nội dung bạn nhập hoặc nhập từ tệp, từ vựng, bộ thẻ, ghi chú, bản dịch, bản ghi âm, câu trả lời, kết quả luyện tập, thời gian học và cài đặt để tiếp tục bài, ôn tập, gợi ý nội dung và tính tiến độ. Các hoạt động học cốt lõi xử lý dữ liệu trên thiết bị. Các trường hợp có kết nối ra ngoài được mô tả bên dưới."
+        "body": "GStudy English dùng hồ sơ học cục bộ và không yêu cầu tài khoản GStudy English. Ứng dụng lưu nội dung bạn nhập hoặc nhập từ tệp, từ vựng, bộ thẻ, ghi chú, bản dịch, bản ghi âm, câu trả lời, kết quả luyện tập, thời gian học và cài đặt để tiếp tục bài, ôn tập, gợi ý nội dung và tính tiến độ. Các hoạt động học cốt lõi xử lý dữ liệu trên thiết bị. Các trường hợp có kết nối ra ngoài được mô tả bên dưới."
       },
       {
         "title": "Tài khoản, quảng cáo và theo dõi",
-        "body": "Phiên bản này không yêu cầu đăng nhập, không có đồng bộ đám mây GStudy, quảng cáo, thuê bao hay SDK phân tích hành vi do GStudy tự tích hợp. Hồ sơ học là hồ sơ cục bộ. Điều này không có nghĩa mọi SDK đều không gửi dữ liệu: thông tin kỹ thuật của ML Kit và các kết nối tải tài nguyên được trình bày riêng bên dưới. GStudy không bán dữ liệu học hoặc dùng dữ liệu học để quảng cáo."
+        "body": "Phiên bản này không yêu cầu đăng nhập, không có đồng bộ đám mây GStudy English, quảng cáo, thuê bao hay SDK phân tích hành vi do GStudy English tự tích hợp. Hồ sơ học là hồ sơ cục bộ. Điều này không có nghĩa mọi SDK đều không gửi dữ liệu: thông tin kỹ thuật của ML Kit và các kết nối tải tài nguyên được trình bày riêng bên dưới. GStudy English không bán dữ liệu học hoặc dùng dữ liệu học để quảng cáo."
       },
       {
         "title": "Micro, thông báo và màn hình khóa",
-        "body": "GStudy xin quyền micro khi bạn chọn ghi âm để luyện nói, không tự ghi âm khi bạn mở app. Bạn có thể quản lý quyền micro và thông báo trong cài đặt thiết bị. Nhắc học dùng thông báo trên thiết bị. Khi bật hiển thị nội dung học, tiêu đề bài, câu đang nghe, bản dịch hoặc từ ôn có thể hiện trên màn hình khóa, widget, Live Activity hoặc thiết bị phát âm thanh được kết nối, tùy nền tảng. Bạn có thể tắt tùy chọn hiển thị nội dung trong GStudy. Người nhìn thấy các màn hình này cũng có thể đọc nội dung được hiển thị."
+        "body": "GStudy English xin quyền micro khi bạn chọn ghi âm để luyện nói, không tự ghi âm khi bạn mở app. Bạn có thể quản lý quyền micro và thông báo trong cài đặt thiết bị. Nhắc học dùng thông báo trên thiết bị. Khi bật hiển thị nội dung học, tiêu đề bài, câu đang nghe, bản dịch hoặc từ ôn có thể hiện trên màn hình khóa, widget, Live Activity hoặc thiết bị phát âm thanh được kết nối, tùy nền tảng. Bạn có thể tắt tùy chọn hiển thị nội dung trong GStudy English. Người nhìn thấy các màn hình này cũng có thể đọc nội dung được hiển thị."
       },
       {
         "title": "Tải tài nguyên và truy cập trang tài liệu",
-        "body": "Khi bạn tải từ điển, mô hình hoặc gói âm thanh, máy chủ cung cấp tài nguyên nhận thông tin cần thiết cho kết nối như địa chỉ IP và tệp được yêu cầu. Tùy tài nguyên, nhà cung cấp gồm GitHub, Hugging Face, Google và máy chủ upstream được chỉ định trong gói. Trang tài liệu công khai, nếu được mở trong trình duyệt, cũng chịu cách xử lý kết nối của đơn vị lưu trữ. Chính sách của từng nhà cung cấp áp dụng với dữ liệu họ nhận; GStudy không kiểm soát nhật ký của họ. Tải gói có thể phát sinh phí mạng."
+        "body": "Khi bạn tải từ điển, mô hình hoặc gói âm thanh, máy chủ cung cấp tài nguyên nhận thông tin cần thiết cho kết nối như địa chỉ IP và tệp được yêu cầu. Tùy tài nguyên, nhà cung cấp gồm GitHub, Hugging Face, Google và máy chủ upstream được chỉ định trong gói. Trang tài liệu công khai, nếu được mở trong trình duyệt, cũng chịu cách xử lý kết nối của đơn vị lưu trữ. Chính sách của từng nhà cung cấp áp dụng với dữ liệu họ nhận; GStudy English không kiểm soát nhật ký của họ. Tải gói có thể phát sinh phí mạng."
       },
       {
         "title": "Dịch văn bản ngoại tuyến với ML Kit",
@@ -28,19 +28,19 @@
       },
       {
         "title": "Phát âm và giọng đọc ngoại tuyến",
-        "body": "Khi tính năng khả dụng và bạn chọn chấm phát âm, mô hình xử lý bản ghi và câu mẫu trên thiết bị để tạo điểm và phản hồi tham khảo. GStudy không gửi bản ghi đến máy chủ để chấm. Giọng đọc AI ngoại tuyến cũng tạo âm thanh trên thiết bị sau khi tải tài nguyên; giọng hệ thống do hệ điều hành quản lý và có thể cần tải thêm. Gói mô hình được giữ để dùng lại đến khi bạn gỡ hoặc dữ liệu bị xóa. Câu mẫu, bản ghi, kết quả và âm thanh đã lưu có vòng đời riêng với mô hình."
+        "body": "Khi tính năng khả dụng và bạn chọn chấm phát âm, mô hình xử lý bản ghi và câu mẫu trên thiết bị để tạo điểm và phản hồi tham khảo. GStudy English không gửi bản ghi đến máy chủ để chấm. Giọng đọc AI ngoại tuyến cũng tạo âm thanh trên thiết bị sau khi tải tài nguyên; giọng hệ thống do hệ điều hành quản lý và có thể cần tải thêm. Gói mô hình được giữ để dùng lại đến khi bạn gỡ hoặc dữ liệu bị xóa. Câu mẫu, bản ghi, kết quả và âm thanh đã lưu có vòng đời riêng với mô hình."
       },
       {
         "title": "Khi bạn liên hệ hỗ trợ",
-        "body": "GStudy nhận địa chỉ email, nội dung và tệp bạn chủ động gửi để xác minh yêu cầu, hỗ trợ hoặc giải quyết khiếu nại. Hộp thư Gmail chuyển và lưu thư cho mục đích này. Chỉ gửi thông tin cần thiết. Tránh gửi mật khẩu, hồ sơ sức khỏe, giấy tờ định danh hoặc thông tin riêng tư của trẻ. Nếu cần xác minh, GStudy có thể yêu cầu thông tin vừa đủ để xác nhận người yêu cầu hoặc quyền đại diện."
+        "body": "GStudy English nhận địa chỉ email, nội dung và tệp bạn chủ động gửi để xác minh yêu cầu, hỗ trợ hoặc giải quyết khiếu nại. Hộp thư Gmail chuyển và lưu thư cho mục đích này. Chỉ gửi thông tin cần thiết. Tránh gửi mật khẩu, hồ sơ sức khỏe, giấy tờ định danh hoặc thông tin riêng tư của trẻ. Nếu cần xác minh, GStudy English có thể yêu cầu thông tin vừa đủ để xác nhận người yêu cầu hoặc quyền đại diện."
       },
       {
         "title": "Trẻ em và người đại diện",
-        "body": "GStudy có người học dưới 16 tuổi. Cha mẹ hoặc người đại diện theo pháp luật có thể hỗ trợ trẻ quản lý quyền micro, hiển thị trên màn hình khóa, bản sao lưu và liên hệ hỗ trợ, đồng thời thực hiện quyền về dữ liệu thay mặt trẻ theo luật. Khi xử lý nhằm công bố hoặc tiết lộ thông tin về đời sống riêng tư, bí mật cá nhân của trẻ từ đủ 7 tuổi, luật yêu cầu sự đồng ý của cả trẻ và người đại diện theo pháp luật."
+        "body": "GStudy English có người học dưới 16 tuổi. Cha mẹ hoặc người đại diện theo pháp luật có thể hỗ trợ trẻ quản lý quyền micro, hiển thị trên màn hình khóa, bản sao lưu và liên hệ hỗ trợ, đồng thời thực hiện quyền về dữ liệu thay mặt trẻ theo luật. Khi xử lý nhằm công bố hoặc tiết lộ thông tin về đời sống riêng tư, bí mật cá nhân của trẻ từ đủ 7 tuổi, luật yêu cầu sự đồng ý của cả trẻ và người đại diện theo pháp luật."
       },
       {
         "title": "Sao lưu và chia sẻ theo lựa chọn của bạn",
-        "body": "Bản sao lưu có thể chứa tiến độ, ghi chú, nội dung học và tệp âm thanh. Khi xuất bản sao lưu, bạn chọn nơi lưu hoặc ứng dụng nhận tệp. Bản sao iOS, iCloud hoặc bản sao của ứng dụng nhận tệp có thể tồn tại độc lập với dữ liệu gốc. GStudy có thể cung cấp dữ liệu do mình nắm giữ cho cơ quan có thẩm quyền khi có căn cứ pháp luật."
+        "body": "Bản sao lưu có thể chứa tiến độ, ghi chú, nội dung học và tệp âm thanh. Khi xuất bản sao lưu, bạn chọn nơi lưu hoặc ứng dụng nhận tệp. Bản sao iOS, iCloud hoặc bản sao của ứng dụng nhận tệp có thể tồn tại độc lập với dữ liệu gốc. GStudy English có thể cung cấp dữ liệu do mình nắm giữ cho cơ quan có thẩm quyền khi có căn cứ pháp luật."
       },
       {
         "title": "Lưu giữ, xóa và bảo vệ dữ liệu",
@@ -48,11 +48,11 @@
       },
       {
         "title": "Căn cứ xử lý và quyền của bạn",
-        "body": "GStudy xử lý dữ liệu theo mục đích đã nêu, dựa trên sự đồng ý hợp lệ khi luật yêu cầu hoặc căn cứ khác được pháp luật cho phép. Theo pháp luật áp dụng, bạn có thể được biết, truy cập và yêu cầu cung cấp dữ liệu, chỉnh sửa, xóa, hạn chế hoặc phản đối xử lý, rút lại sự đồng ý và khiếu nại, tố cáo, khởi kiện hoặc yêu cầu bồi thường. Việc rút lại đồng ý áp dụng cho xử lý tiếp theo theo luật."
+        "body": "GStudy English xử lý dữ liệu theo mục đích đã nêu, dựa trên sự đồng ý hợp lệ khi luật yêu cầu hoặc căn cứ khác được pháp luật cho phép. Theo pháp luật áp dụng, bạn có thể được biết, truy cập và yêu cầu cung cấp dữ liệu, chỉnh sửa, xóa, hạn chế hoặc phản đối xử lý, rút lại sự đồng ý và khiếu nại, tố cáo, khởi kiện hoặc yêu cầu bồi thường. Việc rút lại đồng ý áp dụng cho xử lý tiếp theo theo luật."
       },
       {
         "title": "Gửi yêu cầu về quyền riêng tư",
-        "body": "Gửi yêu cầu đến GTop.06368@gmail.com và mô tả loại dữ liệu, quyền bạn muốn thực hiện và cách phản hồi phù hợp. GStudy xử lý yêu cầu theo thời hạn luật định và giải thích nếu việc thực hiện bị giới hạn theo luật. Với dữ liệu chỉ có trên thiết bị, GStudy có thể hướng dẫn thao tác tại chỗ. Với dữ liệu do Google, Apple hoặc nơi lưu tệp quản lý, bạn có thể cần dùng công cụ quyền riêng tư của bên đó."
+        "body": "Gửi yêu cầu đến GTop.06368@gmail.com và mô tả loại dữ liệu, quyền bạn muốn thực hiện và cách phản hồi phù hợp. GStudy English xử lý yêu cầu theo thời hạn luật định và giải thích nếu việc thực hiện bị giới hạn theo luật. Với dữ liệu chỉ có trên thiết bị, GStudy English có thể hướng dẫn thao tác tại chỗ. Với dữ liệu do Google, Apple hoặc nơi lưu tệp quản lý, bạn có thể cần dùng công cụ quyền riêng tư của bên đó."
       },
       {
         "title": "Thay đổi chính sách",
@@ -62,23 +62,23 @@
     "en": [
       {
         "title": "About this policy",
-        "body": "Version dated 8 December 2026, applicable to the GStudy release supplied with this document. This policy describes data handling on iOS and Android. For support and privacy requests, email GTop.06368@gmail.com. GStudy is the app name; developer information is shown on the store page where you download the app."
+        "body": "Version dated 8 December 2026, applicable to the GStudy English release supplied with this document. This policy describes data handling on iOS and Android. For support and privacy requests, email GTop.06368@gmail.com. GStudy English is the app name; developer information is shown on the store page where you download the app."
       },
       {
         "title": "Study data stored on your device",
-        "body": "GStudy uses a local study profile and does not require a GStudy account. It stores content you type or import, vocabulary, flashcard decks, notes, translations, recordings, answers, practice results, study time and settings to resume lessons, schedule reviews, suggest content and measure progress. Core study activities process data on your device. The sections below explain when connections go outside the device."
+        "body": "GStudy English uses a local study profile and does not require a GStudy English account. It stores content you type or import, vocabulary, flashcard decks, notes, translations, recordings, answers, practice results, study time and settings to resume lessons, schedule reviews, suggest content and measure progress. Core study activities process data on your device. The sections below explain when connections go outside the device."
       },
       {
         "title": "Accounts, advertising and tracking",
-        "body": "This version does not require sign-in and has no GStudy cloud sync, advertising, subscriptions or separately integrated GStudy behavioral analytics SDK. Study profiles are local. This does not mean that every SDK sends no data: ML Kit technical metrics and resource download connections are described separately below. GStudy does not sell study data or use it for advertising."
+        "body": "This version does not require sign-in and has no GStudy English cloud sync, advertising, subscriptions or separately integrated GStudy English behavioral analytics SDK. Study profiles are local. This does not mean that every SDK sends no data: ML Kit technical metrics and resource download connections are described separately below. GStudy English does not sell study data or use it for advertising."
       },
       {
         "title": "Microphone, notifications and the lock screen",
-        "body": "GStudy requests microphone access when you choose to record speaking practice; opening the app does not start recording. You can manage microphone and notification permissions in device settings. Study reminders use on-device notifications. If you enable study content display, a lesson title, current sentence, translation or review word may appear on the lock screen, widgets, Live Activities or connected audio devices, where supported. You can disable content display in GStudy. Anyone who can see these displays may also read the content."
+        "body": "GStudy English requests microphone access when you choose to record speaking practice; opening the app does not start recording. You can manage microphone and notification permissions in device settings. Study reminders use on-device notifications. If you enable study content display, a lesson title, current sentence, translation or review word may appear on the lock screen, widgets, Live Activities or connected audio devices, where supported. You can disable content display in GStudy English. Anyone who can see these displays may also read the content."
       },
       {
         "title": "Resource downloads and visits to our legal pages",
-        "body": "When you download dictionaries, models or audio packs, the resource server receives information needed for the connection, such as your IP address and the requested file. Depending on the resource, providers include GitHub, Hugging Face, Google and upstream hosts identified by the pack. Public legal pages opened in a browser are also subject to the host’s handling of connection data. Each provider’s policy applies to data it receives; GStudy does not control its logs. Downloads may incur network charges."
+        "body": "When you download dictionaries, models or audio packs, the resource server receives information needed for the connection, such as your IP address and the requested file. Depending on the resource, providers include GitHub, Hugging Face, Google and upstream hosts identified by the pack. Public legal pages opened in a browser are also subject to the host’s handling of connection data. Each provider’s policy applies to data it receives; GStudy English does not control its logs. Downloads may incur network charges."
       },
       {
         "title": "Offline text translation with ML Kit",
@@ -87,19 +87,19 @@
       },
       {
         "title": "Offline pronunciation and speech",
-        "body": "When available and you choose pronunciation assessment, the model processes your recording and reference sentence on the device to produce reference scores and feedback. GStudy does not upload recordings to a server for assessment. Offline AI voices also generate speech on the device after downloading resources; system voices are managed by the operating system and may need additional downloads. Model packs are kept for reuse until removed or their data is deleted. Reference sentences, recordings, results and saved audio have a separate lifecycle from models."
+        "body": "When available and you choose pronunciation assessment, the model processes your recording and reference sentence on the device to produce reference scores and feedback. GStudy English does not upload recordings to a server for assessment. Offline AI voices also generate speech on the device after downloading resources; system voices are managed by the operating system and may need additional downloads. Model packs are kept for reuse until removed or their data is deleted. Reference sentences, recordings, results and saved audio have a separate lifecycle from models."
       },
       {
         "title": "When you contact support",
-        "body": "GStudy receives the email address, message and files you choose to send to verify and handle requests, provide support or resolve complaints. The Gmail mailbox transmits and stores these messages. Share only the information needed. Avoid sending passwords, health records, identity documents or private information about a child. GStudy may ask for proportionate information to verify the requester or their authority to act."
+        "body": "GStudy English receives the email address, message and files you choose to send to verify and handle requests, provide support or resolve complaints. The Gmail mailbox transmits and stores these messages. Share only the information needed. Avoid sending passwords, health records, identity documents or private information about a child. GStudy English may ask for proportionate information to verify the requester or their authority to act."
       },
       {
         "title": "Children and legal representatives",
-        "body": "GStudy has learners under 16. Parents or legal representatives can help children manage microphone access, lock screen content, backups and support requests. Legal representatives can exercise data rights on children’s behalf as provided by law. When processing publicly discloses or reveals private information or personal secrets about a child aged 7 or older, Vietnamese law requires consent from both the child and their legal representative."
+        "body": "GStudy English has learners under 16. Parents or legal representatives can help children manage microphone access, lock screen content, backups and support requests. Legal representatives can exercise data rights on children’s behalf as provided by law. When processing publicly discloses or reveals private information or personal secrets about a child aged 7 or older, Vietnamese law requires consent from both the child and their legal representative."
       },
       {
         "title": "Backups and sharing you choose",
-        "body": "Backups may contain learning progress, notes, study content and audio files. When exporting a backup, you choose the destination or app that receives it. iOS or iCloud backups and copies kept by other apps can exist separately from the original. GStudy may provide data in its possession to a competent authority where there is a lawful basis."
+        "body": "Backups may contain learning progress, notes, study content and audio files. When exporting a backup, you choose the destination or app that receives it. iOS or iCloud backups and copies kept by other apps can exist separately from the original. GStudy English may provide data in its possession to a competent authority where there is a lawful basis."
       },
       {
         "title": "Retention, deletion and security",
@@ -107,11 +107,11 @@
       },
       {
         "title": "Basis for processing and your rights",
-        "body": "GStudy processes data for the stated purposes on the basis of valid consent where legally required or another basis permitted by law. Subject to applicable law, you can be informed, access and request a copy of data, correct or delete it, restrict or object to processing, withdraw consent, file a complaint or report, bring legal proceedings or seek compensation. Withdrawal applies to subsequent processing as provided by law."
+        "body": "GStudy English processes data for the stated purposes on the basis of valid consent where legally required or another basis permitted by law. Subject to applicable law, you can be informed, access and request a copy of data, correct or delete it, restrict or object to processing, withdraw consent, file a complaint or report, bring legal proceedings or seek compensation. Withdrawal applies to subsequent processing as provided by law."
       },
       {
         "title": "How to make a privacy request",
-        "body": "Email GTop.06368@gmail.com with the type of data, the right you wish to exercise and a suitable way to respond. GStudy handles requests within the time required by law and explains any legally applicable limitation. If information exists only on your device, GStudy can guide you through the local controls. For information held by Google, Apple or a file destination, you may need to use that provider’s privacy controls."
+        "body": "Email GTop.06368@gmail.com with the type of data, the right you wish to exercise and a suitable way to respond. GStudy English handles requests within the time required by law and explains any legally applicable limitation. If information exists only on your device, GStudy English can guide you through the local controls. For information held by Google, Apple or a file destination, you may need to use that provider’s privacy controls."
       },
       {
         "title": "Changes to this policy",
@@ -123,19 +123,19 @@
     "vi": [
       {
         "title": "Phạm vi điều khoản",
-        "body": "Phiên bản ngày 08/12/2026, áp dụng cho bản GStudy phát hành kèm tài liệu này trên iOS và Android. GStudy là tên ứng dụng; thông tin nhà phát triển được hiển thị trên trang cửa hàng nơi bạn tải app. Liên hệ hỗ trợ: GTop.06368@gmail.com. Các điều khoản này bổ sung điều kiện của cửa hàng phân phối và không loại trừ quyền bắt buộc của bạn theo pháp luật."
+        "body": "Phiên bản ngày 08/12/2026, áp dụng cho bản GStudy English phát hành kèm tài liệu này trên iOS và Android. GStudy English là tên ứng dụng; thông tin nhà phát triển được hiển thị trên trang cửa hàng nơi bạn tải app. Liên hệ hỗ trợ: GTop.06368@gmail.com. Các điều khoản này bổ sung điều kiện của cửa hàng phân phối và không loại trừ quyền bắt buộc của bạn theo pháp luật."
       },
       {
         "title": "Mục đích học tập",
-        "body": "GStudy giúp bạn tự học tiếng Anh qua bài đọc, nghe, luyện nói, ghi chú, từ vựng, thẻ ôn tập và thống kê tiến độ. Kết quả, mức độ và gợi ý là thông tin tham khảo để chọn nội dung học. GStudy không cấp chứng chỉ, không xác nhận trình độ chính thức và không bảo đảm điểm thi hay kết quả học tập cụ thể."
+        "body": "GStudy English giúp bạn tự học tiếng Anh qua bài đọc, nghe, luyện nói, ghi chú, từ vựng, thẻ ôn tập và thống kê tiến độ. Kết quả, mức độ và gợi ý là thông tin tham khảo để chọn nội dung học. GStudy English không cấp chứng chỉ, không xác nhận trình độ chính thức và không bảo đảm điểm thi hay kết quả học tập cụ thể."
       },
       {
         "title": "Người học chưa thành niên",
-        "body": "Người học chưa thành niên sử dụng ứng dụng với sự hướng dẫn của cha mẹ hoặc người đại diện theo pháp luật phù hợp với độ tuổi. Người đại diện đồng ý hoặc thực hiện giao dịch thay mặt người học khi pháp luật yêu cầu. Người đại diện có thể xem Chính sách quyền riêng tư và liên hệ GStudy để hỗ trợ bảo vệ dữ liệu của trẻ."
+        "body": "Người học chưa thành niên sử dụng ứng dụng với sự hướng dẫn của cha mẹ hoặc người đại diện theo pháp luật phù hợp với độ tuổi. Người đại diện đồng ý hoặc thực hiện giao dịch thay mặt người học khi pháp luật yêu cầu. Người đại diện có thể xem Chính sách quyền riêng tư và liên hệ GStudy English để hỗ trợ bảo vệ dữ liệu của trẻ."
       },
       {
         "title": "Bản dịch máy Google Translate",
-        "body": "Bản dịch máy chỉ để tham khảo, có thể sai và không phải nội dung biên tập hay điểm đánh giá của GStudy. Google không bảo đảm độ chính xác, độ tin cậy, tính phù hợp hoặc việc không xâm phạm quyền đối với bản dịch. Bạn nên tự kiểm tra kết quả trước khi sử dụng.",
+        "body": "Bản dịch máy chỉ để tham khảo, có thể sai và không phải nội dung biên tập hay điểm đánh giá của GStudy English. Google không bảo đảm độ chính xác, độ tin cậy, tính phù hợp hoặc việc không xâm phạm quyền đối với bản dịch. Bạn nên tự kiểm tra kết quả trước khi sử dụng.",
         "requiresOfflineTranslation": true
       },
       {
@@ -144,41 +144,41 @@
       },
       {
         "title": "Quyền sử dụng và học liệu",
-        "body": "Bạn được sử dụng GStudy để học tập trong phạm vi quyền được cấp. Bản quyền đối với phần do GStudy phát triển thuộc chủ sở hữu tương ứng; tên và nhận diện GStudy không chuyển thành quyền của bạn khi dùng app. Nội dung bạn đưa vào app vẫn thuộc bạn hoặc bên có quyền. Thư viện, biểu tượng, từ điển, mô hình và học liệu của bên thứ ba chịu giấy phép riêng, kể cả quyền sao chép, sửa đổi và phân phối theo các giấy phép đó. Mục Nguồn và giấy phép trong Giới thiệu giữ thông báo và ghi công. Điều khoản này không thu hẹp các quyền theo giấy phép mã nguồn mở, giấy phép dữ liệu hoặc pháp luật."
+        "body": "Bạn được sử dụng GStudy English để học tập trong phạm vi quyền được cấp. Bản quyền đối với phần do GStudy English phát triển thuộc chủ sở hữu tương ứng; tên và nhận diện GStudy English không chuyển thành quyền của bạn khi dùng app. Nội dung bạn đưa vào app vẫn thuộc bạn hoặc bên có quyền. Thư viện, biểu tượng, từ điển, mô hình và học liệu của bên thứ ba chịu giấy phép riêng, kể cả quyền sao chép, sửa đổi và phân phối theo các giấy phép đó. Mục Nguồn và giấy phép trong Giới thiệu giữ thông báo và ghi công. Điều khoản này không thu hẹp các quyền theo giấy phép mã nguồn mở, giấy phép dữ liệu hoặc pháp luật."
       },
       {
         "title": "Nội dung bạn nhập",
-        "body": "Bạn giữ quyền của mình đối với nội dung, ghi chú, bản ghi và tệp đưa vào ứng dụng. Hãy sử dụng nội dung mà bạn có quyền sử dụng, nhất là khi nhập, chia sẻ hoặc gửi đi. GStudy xử lý dữ liệu trong phạm vi cần thiết để thực hiện tính năng bạn chọn theo Chính sách quyền riêng tư. Không sử dụng ứng dụng để xâm phạm quyền riêng tư, quyền sở hữu trí tuệ hoặc phát tán nội dung trái pháp luật."
+        "body": "Bạn giữ quyền của mình đối với nội dung, ghi chú, bản ghi và tệp đưa vào ứng dụng. Hãy sử dụng nội dung mà bạn có quyền sử dụng, nhất là khi nhập, chia sẻ hoặc gửi đi. GStudy English xử lý dữ liệu trong phạm vi cần thiết để thực hiện tính năng bạn chọn theo Chính sách quyền riêng tư. Không sử dụng ứng dụng để xâm phạm quyền riêng tư, quyền sở hữu trí tuệ hoặc phát tán nội dung trái pháp luật."
       },
       {
         "title": "Chi phí và dịch vụ ngoài",
-        "body": "Phiên bản được mô tả ở đây không có tài khoản trả phí, thanh toán hay thuê bao trong GStudy. Phí mạng hoặc phí phát sinh từ dịch vụ bạn chọn sử dụng riêng do nhà cung cấp đó thông báo và tính theo thỏa thuận của bạn với họ. Việc tải và sử dụng ứng dụng qua App Store cũng chịu điều kiện cấp phép áp dụng của Apple."
+        "body": "Phiên bản được mô tả ở đây không có tài khoản trả phí, thanh toán hay thuê bao trong GStudy English. Phí mạng hoặc phí phát sinh từ dịch vụ bạn chọn sử dụng riêng do nhà cung cấp đó thông báo và tính theo thỏa thuận của bạn với họ. Việc tải và sử dụng ứng dụng qua App Store cũng chịu điều kiện cấp phép áp dụng của Apple."
       },
       {
         "title": "Sử dụng, dừng sử dụng và cập nhật",
-        "body": "Bạn có thể dừng sử dụng bất cứ lúc nào và xuất bản sao lưu nếu muốn giữ dữ liệu trước khi xóa ứng dụng. Một số tính năng cần thiết bị tương thích, dung lượng, quyền hệ thống hoặc kết nối mạng. Khi điều khoản thay đổi đáng kể, GStudy công bố nội dung và ngày bắt đầu áp dụng theo luật. Thay đổi không làm mất quyền đã phát sinh của bạn."
+        "body": "Bạn có thể dừng sử dụng bất cứ lúc nào và xuất bản sao lưu nếu muốn giữ dữ liệu trước khi xóa ứng dụng. Một số tính năng cần thiết bị tương thích, dung lượng, quyền hệ thống hoặc kết nối mạng. Khi điều khoản thay đổi đáng kể, GStudy English công bố nội dung và ngày bắt đầu áp dụng theo luật. Thay đổi không làm mất quyền đã phát sinh của bạn."
       },
       {
         "title": "Hỗ trợ, khiếu nại và giải quyết tranh chấp",
-        "body": "Gửi phản ánh hoặc yêu cầu giải quyết tranh chấp đến GTop.06368@gmail.com. GStudy tiếp nhận và xử lý theo thời hạn, thủ tục của pháp luật áp dụng. Bạn có thể liên hệ cơ quan có thẩm quyền hoặc dùng phương thức giải quyết tranh chấp được pháp luật cho phép. Pháp luật Việt Nam áp dụng trong phạm vi được phép; điều khoản này không làm mất quyền bắt buộc của người tiêu dùng hoặc miễn trách nhiệm mà pháp luật không cho phép miễn."
+        "body": "Gửi phản ánh hoặc yêu cầu giải quyết tranh chấp đến GTop.06368@gmail.com. GStudy English tiếp nhận và xử lý theo thời hạn, thủ tục của pháp luật áp dụng. Bạn có thể liên hệ cơ quan có thẩm quyền hoặc dùng phương thức giải quyết tranh chấp được pháp luật cho phép. Pháp luật Việt Nam áp dụng trong phạm vi được phép; điều khoản này không làm mất quyền bắt buộc của người tiêu dùng hoặc miễn trách nhiệm mà pháp luật không cho phép miễn."
       }
     ],
     "en": [
       {
         "title": "Scope of these terms",
-        "body": "Version dated 8 December 2026, applicable to the GStudy release supplied with this document on iOS and Android. GStudy is the app name; developer information is shown on the store page where you download the app. Contact support at GTop.06368@gmail.com. These terms supplement the distribution store’s conditions and do not exclude your mandatory legal rights."
+        "body": "Version dated 8 December 2026, applicable to the GStudy English release supplied with this document on iOS and Android. GStudy English is the app name; developer information is shown on the store page where you download the app. Contact support at GTop.06368@gmail.com. These terms supplement the distribution store’s conditions and do not exclude your mandatory legal rights."
       },
       {
         "title": "Learning purpose",
-        "body": "GStudy helps you study English independently through reading, listening, speaking practice, notes, vocabulary, flashcards and progress statistics. Results, levels and recommendations can guide your choice of study material. GStudy does not issue certificates, formally certify proficiency or guarantee exam scores or specific learning outcomes."
+        "body": "GStudy English helps you study English independently through reading, listening, speaking practice, notes, vocabulary, flashcards and progress statistics. Results, levels and recommendations can guide your choice of study material. GStudy English does not issue certificates, formally certify proficiency or guarantee exam scores or specific learning outcomes."
       },
       {
         "title": "Underage learners",
-        "body": "Underage learners should use the app with age-appropriate guidance from a parent or legal representative. A legal representative consents or acts on the learner’s behalf where the law requires it. Representatives can read the Privacy Policy and contact GStudy for help protecting a child’s data."
+        "body": "Underage learners should use the app with age-appropriate guidance from a parent or legal representative. A legal representative consents or acts on the learner’s behalf where the law requires it. Representatives can read the Privacy Policy and contact GStudy English for help protecting a child’s data."
       },
       {
         "title": "Google Translate machine translations",
-        "body": "Machine translations are references, can be inaccurate, and are not editorial content or GStudy grades. Google provides no warranty of translation accuracy, reliability, fitness for purpose or non-infringement. Review results before using them.",
+        "body": "Machine translations are references, can be inaccurate, and are not editorial content or GStudy English grades. Google provides no warranty of translation accuracy, reliability, fitness for purpose or non-infringement. Review results before using them.",
         "requiresOfflineTranslation": true
       },
       {
@@ -187,23 +187,23 @@
       },
       {
         "title": "Permitted use and study materials",
-        "body": "You may use GStudy for learning within the rights granted to you. Rights in GStudy-developed material remain with the relevant rights holder; using the app does not transfer ownership of its name or branding. Material you add remains yours or the relevant owner’s. Third-party libraries, icons, dictionaries, models and study materials have separate licenses, including any rights to copy, modify and redistribute under those licenses. Sources and licenses in About retain notices and attribution. These terms do not restrict rights granted by open-source licenses, data licenses or law."
+        "body": "You may use GStudy English for learning within the rights granted to you. Rights in GStudy English-developed material remain with the relevant rights holder; using the app does not transfer ownership of its name or branding. Material you add remains yours or the relevant owner’s. Third-party libraries, icons, dictionaries, models and study materials have separate licenses, including any rights to copy, modify and redistribute under those licenses. Sources and licenses in About retain notices and attribution. These terms do not restrict rights granted by open-source licenses, data licenses or law."
       },
       {
         "title": "Content you add",
-        "body": "You retain your rights in the content, notes, recordings and files you add. Only use material you have the right to use, particularly when importing, sharing or sending it. GStudy handles that data as needed for the feature you choose and as described in the Privacy Policy. Do not use the app to violate privacy or intellectual property rights or to distribute unlawful content."
+        "body": "You retain your rights in the content, notes, recordings and files you add. Only use material you have the right to use, particularly when importing, sharing or sending it. GStudy English handles that data as needed for the feature you choose and as described in the Privacy Policy. Do not use the app to violate privacy or intellectual property rights or to distribute unlawful content."
       },
       {
         "title": "Charges and external services",
-        "body": "The version described here has no paid GStudy account, in-app payments or GStudy subscription. Your network provider or a separate service you choose may charge you under its own terms. The applicable Apple license also governs your App Store download and use."
+        "body": "The version described here has no paid GStudy English account, in-app payments or GStudy English subscription. Your network provider or a separate service you choose may charge you under its own terms. The applicable Apple license also governs your App Store download and use."
       },
       {
         "title": "Use, discontinuation and updates",
-        "body": "You can stop using GStudy at any time and export a backup before deleting the app if you want to keep your data. Some features require a compatible device, storage, system permissions or internet access. For material changes, GStudy will publish the updated terms and their effective date as required by law. Changes do not remove rights already accrued."
+        "body": "You can stop using GStudy English at any time and export a backup before deleting the app if you want to keep your data. Some features require a compatible device, storage, system permissions or internet access. For material changes, GStudy English will publish the updated terms and their effective date as required by law. Changes do not remove rights already accrued."
       },
       {
         "title": "Support, complaints and disputes",
-        "body": "Send feedback or dispute resolution requests to GTop.06368@gmail.com. GStudy handles requests within the procedures and time limits required by applicable law. You may contact competent authorities or use legally available dispute resolution methods. Vietnamese law applies where permitted; these terms do not remove mandatory consumer rights or exclude liability that cannot legally be excluded."
+        "body": "Send feedback or dispute resolution requests to GTop.06368@gmail.com. GStudy English handles requests within the procedures and time limits required by applicable law. You may contact competent authorities or use legally available dispute resolution methods. Vietnamese law applies where permitted; these terms do not remove mandatory consumer rights or exclude liability that cannot legally be excluded."
       }
     ]
   }

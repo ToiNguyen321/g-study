@@ -30,7 +30,9 @@ const publisher: {
   copyrightYear: number;
 } = publisherInfo;
 
-const copyright = `© ${publisher.copyrightYear} ${publisher.name ?? 'GStudy'}`;
+const copyright = `© ${publisher.copyrightYear} ${
+  publisher.name ?? 'GStudy English'
+}`;
 
 function useVersionLabel() {
   const buildInfo = useAppBuildInfo();
@@ -129,7 +131,7 @@ export function AboutAppScreen() {
       <Card>
         <Block gap="sm">
           <Text variant="sectionTitle" accessibilityRole="header">
-            GStudy
+            GStudy English
           </Text>
           <Text tone="secondary" testID="settings.about.version">
             {version}

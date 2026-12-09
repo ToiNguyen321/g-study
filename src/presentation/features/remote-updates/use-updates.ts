@@ -4,7 +4,7 @@ import { localApp } from '@/di/local-app';
 import { useLocalWorkspace } from '@/app/local-workspace-provider';
 import nativeMedia from '@/specs/NativeGStudyMedia';
 
-/** Debug rollout only until T30 compatibility and native QA gates are met; no release approval is implied. */
+/** Learning-content rollout remains gated. App-version policy checks run in Release too. */
 export const remoteUpdatesEnabled = __DEV__;
 
 export function useUpdates() {
@@ -20,16 +20,16 @@ export function useUpdates() {
 export function useUpdateLifecycle() {
   const { profile, languageProfile } = useLocalWorkspace();
   useEffect(() => {
-    if (!remoteUpdatesEnabled) return;
     let alive = true;
     const checker = localApp.remoteUpdates();
-    localApp.reconcileRemoteContent().catch(() => {});
+    if (remoteUpdatesEnabled) localApp.reconcileRemoteContent().catch(() => {});
     const refresh = () => {
       if (AppState.currentState !== 'active') return;
       checker
         .checkAtStartup()
         .then(() => {
           if (
+            !remoteUpdatesEnabled ||
             !alive ||
             AppState.currentState !== 'active' ||
             checker.getSnapshot().online === false

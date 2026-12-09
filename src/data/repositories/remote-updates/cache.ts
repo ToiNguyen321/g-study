@@ -2,6 +2,7 @@ import type { SqliteDatabase } from '@/data/datasources/local/sqlite/database';
 import {
   parseManifest,
   parseRemoteCatalog,
+  canonicalJson,
 } from '@/domain/remote-updates/contract';
 import {
   buildNotices,
@@ -17,6 +18,39 @@ import type { UpdateNotice } from '@/domain/remote-updates/notices';
 /** Cache pointer and revision CAS share a transaction; no personal profile data is read or mutated. */
 export function createUpdateRepository(db: SqliteDatabase): UpdateRepository {
   return {
+    async readAppPolicy() {
+      const { rows } = await db.execute(
+        'SELECT manifest_raw FROM remote_app_update_policy WHERE singleton=1',
+      );
+      const raw = rows[0]?.manifest_raw;
+      if (raw === undefined) return null;
+      if (typeof raw !== 'string') throw new Error('invalidAppPolicy');
+      return raw;
+    },
+    async commitAppPolicy(raw, valid) {
+      const next = parseManifest(raw);
+      await db.transaction(async tx => {
+        if (!valid()) throw new Error('canceled');
+        const { rows } = await tx.execute(
+          'SELECT manifest_raw FROM remote_app_update_policy WHERE singleton=1',
+        );
+        const previousRaw = rows[0]?.manifest_raw;
+        if (typeof previousRaw === 'string') {
+          const previous = parseManifest(previousRaw);
+          if (
+            next.revision < previous.revision ||
+            (next.revision === previous.revision &&
+              canonicalJson(raw) !== canonicalJson(previousRaw))
+          )
+            throw new Error('revisionConflict');
+        }
+        await tx.execute(
+          'INSERT INTO remote_app_update_policy(singleton,manifest_raw) VALUES(1,?) ON CONFLICT(singleton) DO UPDATE SET manifest_raw=excluded.manifest_raw',
+          [raw],
+        );
+        if (!valid()) throw new Error('canceled');
+      });
+    },
     async read() {
       const { rows } = await db.execute(
         'SELECT * FROM remote_update_cache WHERE singleton=1',

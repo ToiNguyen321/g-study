@@ -27,7 +27,7 @@ def render_page(kind, documents, publisher, notices):
     vi_title, en_title = titles[kind]
     blocks = []
     for locale, title in [('vi', vi_title), ('en', en_title)]:
-        blocks.append(f'<section lang="{locale}" id="{locale}"><h1>{escape(title)} · GStudy</h1>')
+        blocks.append(f'<section lang="{locale}" id="{locale}"><h1>{escape(title)} · GStudy English</h1>')
         if kind == 'copyright':
             rights_text = ('Quyền của bên thứ ba và giấy phép riêng được bảo lưu.' if locale == 'vi'
                            else 'Third-party rights and separate licenses are preserved.')
@@ -47,7 +47,7 @@ def render_page(kind, documents, publisher, notices):
     return '\n'.join([
         '<!doctype html>', '<html lang="vi"><head><meta charset="utf-8">',
         '<meta name="viewport" content="width=device-width, initial-scale=1">',
-        f'<title>{escape(vi_title)} · GStudy</title>',
+        f'<title>{escape(vi_title)} · GStudy English</title>',
         '<style>body{font:1rem/1.65 system-ui,sans-serif;max-width:52rem;margin:auto;padding:1.5rem;'
         'color:#0f172a;background:#f8fafc}h1{font-size:1.8rem}h2{font-size:1.2rem;margin-top:2rem}'
         'a{color:#0f766e}p,pre{white-space:pre-wrap;overflow-wrap:anywhere}'

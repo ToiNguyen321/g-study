@@ -13,7 +13,7 @@ struct StudyLiveActivityWidget: Widget {
       VStack(alignment: .leading, spacing: 6) {
         HStack {
           Label(
-            context.state.contentVisible ? context.state.title : "GStudy",
+            context.state.contentVisible ? context.state.title : "GStudy English",
             systemImage: "headphones"
           )
           .font(.subheadline.weight(.semibold))
@@ -50,7 +50,7 @@ struct StudyLiveActivityWidget: Widget {
       let url = URL(string: context.state.deepLinkURL)
       return DynamicIsland {
         DynamicIslandExpandedRegion(.leading) {
-          Label("GStudy", systemImage: "headphones")
+          Label("GStudy English", systemImage: "headphones")
             .font(.caption.weight(.semibold))
             .foregroundColor(WidgetTheme.primary)
         }
@@ -112,7 +112,7 @@ struct ReviewLiveActivityWidget: Widget {
           .foregroundColor(WidgetTheme.primary)
           .accessibilityHidden(true)
         VStack(alignment: .leading, spacing: 8) {
-          Text(context.state.vietnamese ? "Ôn từ cùng GStudy" : "Review with GStudy")
+          Text(context.state.vietnamese ? "Ôn từ cùng GStudy English" : "Review with GStudy English")
             .font(.headline)
           if !context.isStale {
             Text(context.state.vietnamese
@@ -140,7 +140,7 @@ struct ReviewLiveActivityWidget: Widget {
     } dynamicIsland: { context in
       DynamicIsland {
         DynamicIslandExpandedRegion(.leading) {
-          Label("GStudy", systemImage: "rectangle.stack.fill").foregroundColor(WidgetTheme.primary)
+          Label("GStudy English", systemImage: "rectangle.stack.fill").foregroundColor(WidgetTheme.primary)
         }
         DynamicIslandExpandedRegion(.trailing) {
           if !context.isStale { Text("\(context.state.reviewed)/\(context.state.total)") }

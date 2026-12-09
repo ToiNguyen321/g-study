@@ -17,6 +17,14 @@ export async function render(element: ReactElement) {
 
 const mounted = new Set<ReturnType<typeof create>>();
 
+/** Ends a mounted app process explicitly so restart tests cannot accidentally reuse its in-memory stores. */
+export async function unmount(root: ReactTestInstance) {
+  const renderer = [...mounted].find(item => item.root === root);
+  if (!renderer) throw new Error('Expected a mounted test tree.');
+  await act(() => renderer.unmount());
+  mounted.delete(renderer);
+}
+
 afterEach(async () => {
   for (const renderer of mounted) {
     await act(() => renderer.unmount());

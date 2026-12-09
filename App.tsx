@@ -31,6 +31,7 @@ import { ThemePreferenceProvider } from '@/styles/theme-provider';
 import { UnsupportedProfileScreen } from '@/presentation/screens/unsupported-profile';
 import { useUpdateLifecycle } from '@/presentation/features/remote-updates/use-updates';
 import { useStartupUpdateToast } from '@/presentation/features/remote-updates/use-startup-toast';
+import { RequiredUpdateGate } from '@/presentation/features/remote-updates/required-update';
 
 function ThemedStatusBar() {
   const { rt } = useUnistyles();
@@ -114,16 +115,18 @@ function ReadyApp() {
   return (
     <ThemePreferenceProvider preference={preference}>
       <ThemedStatusBar />
-      <OverlayProvider onBlockingChange={studyActivity.block}>
-        {languageProfile.targetLanguage !== 'en' ||
-        languageProfile.explanationLanguage !== 'vi' ? (
-          <UnsupportedProfileScreen />
-        ) : settings.onboardingCompleted ? (
-          <ThemedNavigation />
-        ) : (
-          <OnboardingScreen />
-        )}
-      </OverlayProvider>
+      <RequiredUpdateGate>
+        <OverlayProvider onBlockingChange={studyActivity.block}>
+          {languageProfile.targetLanguage !== 'en' ||
+          languageProfile.explanationLanguage !== 'vi' ? (
+            <UnsupportedProfileScreen />
+          ) : settings.onboardingCompleted ? (
+            <ThemedNavigation />
+          ) : (
+            <OnboardingScreen />
+          )}
+        </OverlayProvider>
+      </RequiredUpdateGate>
     </ThemePreferenceProvider>
   );
 }

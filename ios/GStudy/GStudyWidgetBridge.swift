@@ -255,7 +255,7 @@ public final class GStudyWidgetBridge: NSObject {
         .replacingOccurrences(of: "0×", with: "×")
       let safeTitle = contentAllowed && !metadata.title.isEmpty
         ? truncateGraphemes(metadata.title, maxCount: 64)
-        : "GStudy"
+        : "GStudy English"
       var sentence: String? = nil
       var translation: String? = nil
       if contentAllowed && itemIndex >= 0 && itemIndex < metadata.items.count {
@@ -458,7 +458,7 @@ public final class GStudyWidgetBridge: NSObject {
             interrupted: prev.interrupted,
             rangeLabel: prev.rangeLabel,
             speedLabel: prev.speedLabel,
-            title: "GStudy",
+            title: "GStudy English",
             sentencePreview: nil,
             translationPreview: nil,
             contentVisible: false,

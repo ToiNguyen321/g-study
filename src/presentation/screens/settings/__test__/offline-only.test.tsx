@@ -54,7 +54,7 @@ test('the app removes cloud entry points and still offers local study tools', as
   expect(findNative(root, 'settings.audio.offline')).toHaveLength(1);
   expect(findNative(root, 'settings.dictionary.offline')).toHaveLength(1);
   await tap('settings.about.open');
-  expect(screenText('settings.about.screen')).toContain('GStudy');
+  expect(screenText('settings.about.screen')).toContain('GStudy English');
   expect(findNative(root, 'settings.about.highlights')).toHaveLength(1);
   await tap('settings.about.licenses.toggle');
   expect(screenText('settings.about.license.content')).toContain(

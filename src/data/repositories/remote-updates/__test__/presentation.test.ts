@@ -81,6 +81,7 @@ test('upgrades schema 34 without losing notices or read/dismiss state', async ()
   await db.database.execute(
     'ALTER TABLE remote_update_notices DROP COLUMN presented_at',
   );
+  await db.database.execute('DROP TABLE remote_app_update_policy');
   await db.database.execute('PRAGMA user_version=34');
   await migrateLocalDatabase(db.database);
   expect((await repository.list())[0]).toMatchObject({

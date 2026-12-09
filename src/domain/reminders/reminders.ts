@@ -81,21 +81,21 @@ export function buildReminderPlan(p: ReminderPreferences): ReminderPlan[] {
       id: 'gstudy.reminder.study',
       time: p.dailyStudyLocalTime,
       target: 'today',
-      title: 'GStudy',
+      title: 'GStudy English',
       body: merged
         ? vi
           ? 'Đến giờ học và ôn từ vựng.'
           : 'Time to study and review vocabulary.'
         : vi
-        ? 'Đến giờ học cùng GStudy.'
-        : 'Time to study with GStudy.',
+        ? 'Đến giờ học cùng GStudy English.'
+        : 'Time to study with GStudy English.',
     });
   if (p.reviewEnabled && !merged)
     result.push({
       id: 'gstudy.reminder.review',
       time: p.reviewLocalTime,
       target: 'review',
-      title: 'GStudy',
+      title: 'GStudy English',
       body: vi ? 'Đến giờ ôn từ vựng.' : 'Time to review vocabulary.',
     });
   return result;

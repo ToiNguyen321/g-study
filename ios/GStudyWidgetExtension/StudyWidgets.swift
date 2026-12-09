@@ -85,7 +85,7 @@ struct ReviewWidgetView: View {
         .font(.caption.weight(.semibold))
         .foregroundColor(WidgetTheme.primary)
       Spacer(minLength: 0)
-      Text("Mở GStudy để cập nhật")
+      Text("Mở GStudy English để cập nhật")
         .font(.footnote)
         .foregroundColor(.secondary)
     }
@@ -124,7 +124,7 @@ struct ReviewWidgetView: View {
             .font(.subheadline.weight(.semibold))
             .foregroundColor(WidgetTheme.primary)
           Spacer()
-          Text("GStudy")
+          Text("GStudy English")
             .font(.caption2)
             .foregroundColor(.secondary)
         }
@@ -325,7 +325,7 @@ struct ContinueReadingWidgetView: View {
         .font(.caption.weight(.semibold))
         .foregroundColor(WidgetTheme.primary)
       Spacer(minLength: 0)
-      Text("Mở GStudy để cập nhật")
+      Text("Mở GStudy English để cập nhật")
         .font(.footnote)
         .foregroundColor(.secondary)
     }
@@ -553,7 +553,7 @@ struct VocabularyWidgetView: View {
         .font(.caption.weight(.semibold))
         .foregroundColor(WidgetTheme.primary)
       Spacer(minLength: 0)
-      Text("Mở GStudy để cập nhật")
+      Text("Mở GStudy English để cập nhật")
         .font(.footnote)
         .foregroundColor(.secondary)
     }

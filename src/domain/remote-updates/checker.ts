@@ -18,11 +18,14 @@ export type UpdateSnapshot = {
   online: boolean | null;
   cache: UpdateCache | null;
   manifest: UpdateManifest | null;
+  appPolicy: UpdateManifest | null;
   catalog: RemoteCatalog | null;
   refreshing: boolean;
   error: 'incompatible' | 'unavailable' | 'network' | null;
 };
 export type UpdateRepository = {
+  readAppPolicy(): Promise<string | null>;
+  commitAppPolicy(raw: string, valid: () => boolean): Promise<void>;
   read(): Promise<{ cache: UpdateCache | null }>;
   commit(
     cache: UpdateCache,
@@ -47,6 +50,7 @@ export function createUpdateChecker(
     online: null,
     cache: null,
     manifest: null,
+    appPolicy: null,
     catalog: null,
     refreshing: false,
     error: null,
@@ -64,9 +68,11 @@ export function createUpdateChecker(
     listeners.forEach(fn => fn());
   };
   const hydrate = () =>
-    (hydrated ??= repository
-      .read()
-      .then(saved => {
+    (hydrated ??= Promise.all([repository.read(), repository.readAppPolicy()])
+      .then(([saved, policyRaw]) => {
+        // Enforcement is independent of reconstructible learning indexes and has no expiry.
+        const appPolicy = policyRaw === null ? null : parseManifest(policyRaw);
+        publish({ appPolicy });
         if (!saved.cache) {
           return;
         }
@@ -75,7 +81,12 @@ export function createUpdateChecker(
           const catalog = parseRemoteCatalog(saved.cache.catalogRaw, manifest);
           if (!Number.isFinite(Date.parse(saved.cache.lastSuccess)))
             throw new Error('invalidDate');
-          publish({ ...saved, manifest, catalog });
+          publish({
+            ...saved,
+            manifest,
+            catalog,
+            appPolicy: appPolicy ?? manifest,
+          });
         } catch {
           publish({ error: 'unavailable' });
         }
@@ -159,6 +170,10 @@ export function createUpdateChecker(
                   canonicalJson(snapshot.cache!.manifestRaw)))
           )
             throw new Error('revisionConflict');
+          // Persist before presenting the gate. Catalog failure or process death must not undo it.
+          await repository.commitAppPolicy(manifestRaw, valid);
+          if (!valid()) return;
+          publish({ appPolicy: manifest });
           const catalogRaw =
             previous?.learningContent.sha256 ===
               manifest.learningContent.sha256 && snapshot.cache

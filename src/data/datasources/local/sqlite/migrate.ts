@@ -39,6 +39,7 @@ import { studySegmentCheckpointMetadataMigration } from './migrations/029-study-
 import { studySegmentAttemptMigration } from './migrations/030-study-segment-attempt';
 import { pronunciationDetailsMigration } from './migrations/031-pronunciation-details';
 import { remoteUpdatesMigration } from './migrations/032-remote-updates';
+import { appUpdatePolicyMigration } from './migrations/036-app-update-policy';
 
 const migrations = [
   localProfileMigration,
@@ -76,6 +77,7 @@ const migrations = [
   dailyEnglishMigration,
   dailyEnglishRotationMigration,
   updateNoticePresentationMigration,
+  appUpdatePolicyMigration,
 ];
 
 /** Enables connection constraints and upgrades to the current schema without dropping data. */

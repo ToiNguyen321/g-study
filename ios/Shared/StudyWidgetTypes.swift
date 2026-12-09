@@ -5,7 +5,7 @@ import ActivityKit
 #endif
 
 public enum StudyWidgetConstants {
-  public static let appGroupId = "group.com.danik.gstudy"
+  public static let appGroupId = "group.com.danik.gstudy.en"
   public static let snapshotFileName = "study-widget-snapshot.json"
   public static let privacyFileName = "study-widget-privacy.json"
   public static let maxSnapshotBytes = 512 * 1024

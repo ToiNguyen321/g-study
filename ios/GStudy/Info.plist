@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>GStudy</string>
+	<string>GStudy EN</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -37,7 +37,7 @@
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string></string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>GStudy dùng micro khi bạn bấm ghi âm để nghe lại phần luyện nói trên thiết bị.</string>
+	<string>GStudy English dùng micro khi bạn bấm ghi âm để nghe lại phần luyện nói trên thiết bị.</string>
 	<key>RCTNewArchEnabled</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>
@@ -63,7 +63,7 @@
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
 			<key>CFBundleURLName</key>
-			<string>com.danik.gstudy</string>
+			<string>com.danik.gstudy.en</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>gstudy</string>

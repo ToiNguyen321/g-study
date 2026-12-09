@@ -100,7 +100,7 @@ android {
         cmake { path file('../../native/pronunciation/android/CMakeLists.txt') }
     }
     defaultConfig {
-        applicationId "com.danik.gstudy"
+        applicationId "com.danik.gstudy.en"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1

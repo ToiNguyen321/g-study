@@ -35,11 +35,11 @@ export function buildAppNotice(
     publishedAt: at,
     vi: {
       title: 'Có phiên bản app mới',
-      message: `GStudy ${release.latestVersion} (${release.latestBuild})`,
+      message: `GStudy English ${release.latestVersion} (${release.latestBuild})`,
     },
     en: {
       title: 'App update available',
-      message: `GStudy ${release.latestVersion} (${release.latestBuild})`,
+      message: `GStudy English ${release.latestVersion} (${release.latestBuild})`,
     },
     read: false,
     dismissed: false,
@@ -157,6 +157,34 @@ export function availableAppUpdate(
       ? manifest?.app.android
       : null;
   return release && release.latestBuild > build ? release : null;
+}
+
+/** A successful native upgrade always supersedes cached mandatory policy, even offline.
+ * Compare the minimum supported native build, not the latest optional build or marketing-version strings.
+ * Cached legacy policies without a minimum retain their original latest-build requirement.
+ * Unknown native build cannot prove the requirement has been met.
+ */
+export function requiredAppUpdate(
+  manifest: UpdateManifest | null,
+  platform: string,
+  installed?: { build?: string },
+): AppRelease | null {
+  const release =
+    platform === 'ios'
+      ? manifest?.app.ios
+      : platform === 'android'
+      ? manifest?.app.android
+      : null;
+  if (!release?.forceUpdate) return null;
+  const build =
+    installed?.build && /^\d+$/.test(installed.build)
+      ? Number(installed.build)
+      : null;
+  return build !== null &&
+    Number.isSafeInteger(build) &&
+    build >= (release.minSupportedBuild ?? release.latestBuild)
+    ? null
+    : release;
 }
 
 export function installedItemKey(

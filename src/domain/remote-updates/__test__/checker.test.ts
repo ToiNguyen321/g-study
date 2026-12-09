@@ -183,8 +183,14 @@ describe('foreground metadata update flow', () => {
       await checker.refresh(true);
       expect(checker.getSnapshot().error).not.toBeNull();
       expect(await repo.read()).toEqual(before);
+      // Valid app policy is persisted independently even if the learning catalog fails.
+      // Recovery must publish a higher revision; replaying revision 1 would roll back that policy.
+      const corrected = JSON.stringify({
+        ...JSON.parse(manifestRaw),
+        revision: 3,
+      });
       fetch.mockImplementation(async url =>
-        url.endsWith('manifest.json') ? manifestRaw : catalogRaw,
+        url.endsWith('manifest.json') ? corrected : catalogRaw,
       );
       await checker.refresh(true);
       expect(checker.getSnapshot().error).toBeNull();

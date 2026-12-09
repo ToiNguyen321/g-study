@@ -452,7 +452,7 @@ test('migration 4 rollback khi không tạo được bảng và giữ cấu hìn
       autoSaveHighlightedVocabulary: true,
     });
     expect((await database.execute('PRAGMA user_version')).rows).toEqual([
-      { user_version: 35 },
+      { user_version: 36 },
     ]);
     expect(
       (await database.execute('PRAGMA table_info(app_settings)')).rows,

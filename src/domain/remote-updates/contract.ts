@@ -19,7 +19,17 @@ export type DailyDescriptor = DownloadDescriptor & {
   version: number;
   itemCount: number;
 };
-export type AppRelease = { latestVersion: string; latestBuild: number };
+export type AppRelease = {
+  latestVersion: string;
+  latestBuild: number;
+  /** Publisher-supplied Store listing. Older cached manifests may omit it. */
+  storeUrl?: string | null;
+  /** Missing is optional update; mandatory policy still yields to a sufficient installed native build. */
+  forceUpdate?: boolean;
+  /** Minimum supported release is independent of the latest optional update; compare its native build at enforcement time. */
+  minSupportedVersion?: string | null;
+  minSupportedBuild?: number | null;
+};
 export type LearningPack = DownloadDescriptor & {
   id: string;
   level: LearningLevel | 'all';
@@ -144,12 +154,80 @@ function dailyDescriptor(value: unknown): DailyDescriptor {
     itemCount: integer(d.itemCount, 1, 5000),
   };
 }
-function release(value: unknown): AppRelease | null {
+/** Store navigation is limited to HTTPS listings; metadata cannot launch arbitrary schemes or hosts. */
+function storeUrl(value: unknown, platform: 'ios' | 'android'): string | null {
+  if (value === null) return null;
+  const url = text(value, 500);
+  const allowed =
+    platform === 'android'
+      ? /^https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.danik\.gstudy\.en(?:&(?:hl|gl)=[a-zA-Z_-]+)*$/.test(
+          url,
+        )
+      : /^https:\/\/apps\.apple\.com\/(?:[a-z]{2}\/)?app\/(?:[a-zA-Z0-9_-]+\/)?id[1-9][0-9]*$/.test(
+          url,
+        );
+  if (!allowed || /\s/.test(url)) throw new Error('invalidStoreUrl');
+  return url;
+}
+function appVersion(value: unknown): string {
+  const version = text(value, 40);
+  if (
+    !/^\d+\.\d+(?:\.\d+)?$/.test(version) ||
+    !version.split('.').every(part => Number.isSafeInteger(Number(part)))
+  )
+    throw new Error('invalidVersion');
+  return version;
+}
+function versionAfter(a: string, b: string): boolean {
+  const left = a.split('.').map(Number),
+    right = b.split('.').map(Number);
+  for (let i = 0; i < 3; i++) {
+    const difference = (left[i] ?? 0) - (right[i] ?? 0);
+    if (difference) return difference > 0;
+  }
+  return false;
+}
+function release(
+  value: unknown,
+  platform: 'ios' | 'android',
+): AppRelease | null {
   if (value === null) return null;
   const r = object(value);
-  const version = text(r.latestVersion, 40);
-  if (!/^\d+\.\d+(?:\.\d+)?$/.test(version)) throw new Error('invalidVersion');
-  return { latestVersion: version, latestBuild: integer(r.latestBuild) };
+  const version = appVersion(r.latestVersion);
+  const build = integer(r.latestBuild);
+  if (r.forceUpdate !== undefined && typeof r.forceUpdate !== 'boolean')
+    throw new Error('invalidForceUpdate');
+  const url =
+    r.storeUrl === undefined ? undefined : storeUrl(r.storeUrl, platform);
+  if (r.forceUpdate === true && !url)
+    throw new Error('forceUpdateNeedsStoreUrl');
+  let minimum: Pick<AppRelease, 'minSupportedVersion' | 'minSupportedBuild'> =
+    {};
+  if (
+    r.minSupportedVersion !== undefined ||
+    r.minSupportedBuild !== undefined
+  ) {
+    if (r.minSupportedVersion === null && r.minSupportedBuild === null) {
+      if (r.forceUpdate === true) throw new Error('forceUpdateNeedsMinimum');
+      minimum = { minSupportedVersion: null, minSupportedBuild: null };
+    } else {
+      const minVersion = appVersion(r.minSupportedVersion);
+      const minBuild = integer(r.minSupportedBuild, 1, build);
+      if (versionAfter(minVersion, version))
+        throw new Error('invalidMinimumVersion');
+      minimum = {
+        minSupportedVersion: minVersion,
+        minSupportedBuild: minBuild,
+      };
+    }
+  }
+  return {
+    latestVersion: version,
+    latestBuild: build,
+    ...(url === undefined ? {} : { storeUrl: url }),
+    ...(r.forceUpdate === undefined ? {} : { forceUpdate: r.forceUpdate }),
+    ...minimum,
+  };
 }
 function localized(value: unknown) {
   const v = object(value);
@@ -233,7 +311,10 @@ export function parseManifest(raw: string): UpdateManifest {
   return {
     schemaVersion: 1,
     revision: integer(m.revision),
-    app: { ios: release(app.ios), android: release(app.android) },
+    app: {
+      ios: release(app.ios, 'ios'),
+      android: release(app.android, 'android'),
+    },
     learningContent: {
       ...descriptor(content, updateLimits.catalog),
       catalogVersion: identity(content.catalogVersion),

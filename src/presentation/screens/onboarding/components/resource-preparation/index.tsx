@@ -81,7 +81,7 @@ export function ResourcePreparation({
             disabled={finishing || model.busy}
             testID="onboarding.resources.back"
           />
-          <Text variant="screenTitle">GStudy.</Text>
+          <Text variant="screenTitle">GStudy English.</Text>
         </View>
         <View style={styles.heading}>
           <View style={styles.hero}>

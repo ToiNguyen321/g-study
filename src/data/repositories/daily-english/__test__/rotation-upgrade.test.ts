@@ -46,12 +46,13 @@ test.each([false, true])(
       await db.database.execute(
         'ALTER TABLE remote_update_notices DROP COLUMN presented_at',
       );
+      await db.database.execute('DROP TABLE remote_app_update_policy');
       await db.database.execute('PRAGMA user_version=33');
       if (!hasRotation)
         await expect(service.read(scope, 'A2')).rejects.toThrow();
       await migrateLocalDatabase(db.database);
       expect((await db.database.execute('PRAGMA user_version')).rows).toEqual([
-        { user_version: 35 },
+        { user_version: 36 },
       ]);
       expect(
         await db.database.execute('SELECT * FROM daily_english_snapshots'),

@@ -7,6 +7,8 @@ Một người học, ban đầu học tiếng Anh với giải thích tiếng V
 Khởi động tạo hồ sơ local và hồ sơ học tiếng Anh không cần đăng nhập. Dán văn bản → đọc → chọn cụm từ → lưu từ kèm ngữ cảnh → nghe audio câu → chép chính tả → ghi âm nhắc lại/shadowing → tùy chọn nhận phản hồi → ôn từ → đóng/mở lại app vẫn còn dữ liệu. Backup và restore bảo toàn nội dung, lịch sử và media. AI lỗi hoặc offline không cản trở đọc, sửa, ôn và nghe audio đã cache.
 
 ## Quyết định mặc định
+Tên dưới icon/nhãn hệ điều hành Android và iOS: **GStudy EN**, rút gọn để tránh launcher cắt tên. Tên đầy đủ trong giao diện và nội dung sản phẩm/pháp lý: **GStudy English**. Định danh Android applicationId/iOS bundle ID: `com.danik.gstudy.en`; widget ID `com.danik.gstudy.en.GStudyWidgetExtension`, App Group `group.com.danik.gstudy.en`. Giữ tên module kỹ thuật GStudy; biểu tượng cuốn sách teal dùng chung cho app icon và splash.
+
 Locale en-US, giải thích vi; người dùng chọn voice/locale được hỗ trợ. UI tiếng Việt, định danh code tiếng Anh. ID hồ sơ local ổn định; chưa liên kết tài khoản. Luôn cho nhập thủ công từ và bản dịch. Kết quả luyện tập giữ snapshot lịch sử. Điểm chỉ tham khảo, không chứng nhận trình độ. Không gửi toàn văn bản cho AI nếu không có hành động rõ ràng. Xem [AI Provider](../features/AI_PROVIDER.md).
 
 ## Phát hành

@@ -11,7 +11,7 @@
      <rect key="frame" x="40" y="332" width="313" height="188"/>
      <subviews>
       <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" image="BrandLogo" translatesAutoresizingMaskIntoConstraints="NO" id="logo"><rect key="frame" x="118.5" y="0" width="76" height="76"/><constraints><constraint firstAttribute="width" constant="76" id="logo-width"/><constraint firstAttribute="height" constant="76" id="logo-height"/></constraints></imageView>
-      <label opaque="NO" userInteractionEnabled="NO" contentMode="left" text="GStudy." textAlignment="center" translatesAutoresizingMaskIntoConstraints="NO" id="wordmark"><rect key="frame" x="84" y="92" width="145" height="41"/><fontDescription key="fontDescription" type="boldSystem" pointSize="34"/><color key="textColor" name="LaunchText"/></label>
+      <label opaque="NO" userInteractionEnabled="NO" contentMode="left" text="GStudy English." textAlignment="center" translatesAutoresizingMaskIntoConstraints="NO" id="wordmark"><rect key="frame" x="84" y="92" width="145" height="41"/><fontDescription key="fontDescription" type="boldSystem" pointSize="34"/><color key="textColor" name="LaunchText"/></label>
       <label opaque="NO" userInteractionEnabled="NO" contentMode="left" text="Learn. Practice. Remember." textAlignment="center" translatesAutoresizingMaskIntoConstraints="NO" id="slogan"><rect key="frame" x="52" y="149" width="209" height="20"/><fontDescription key="fontDescription" type="system" pointSize="16"/><color key="textColor" name="LaunchSecondary"/></label>
      </subviews>
     </stackView>

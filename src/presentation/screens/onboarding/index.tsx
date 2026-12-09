@@ -53,7 +53,7 @@ export function OnboardingScreen() {
     >
       <View style={styles.content}>
         <View style={styles.header}>
-          <Text variant="screenTitle">GStudy.</Text>
+          <Text variant="screenTitle">GStudy English.</Text>
           <Button
             t18n="onboarding.skip"
             variant="ghost"

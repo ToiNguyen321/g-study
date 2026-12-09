@@ -90,7 +90,7 @@ export const pronunciationGuidance: readonly PronunciationGuidance[] =
     ...entry,
     locale: 'en-US',
     version: 'en-us-guidance-draft-1',
-    source: 'GStudy original project draft',
+    source: 'GStudy English original project draft',
     license: 'Project-owned original text',
     review: 'draft',
   }));
