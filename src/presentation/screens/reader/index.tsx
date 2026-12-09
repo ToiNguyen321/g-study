@@ -11,7 +11,6 @@ import { AccessibilityInfo, FlatList, Pressable, View } from 'react-native';
 import type { StaticScreenProps } from '@react-navigation/native';
 import { useNavigation } from '@react-navigation/native';
 import { useUnistyles } from 'react-native-unistyles';
-import type { SampleAudioProvider } from '@/domain/entities/audio/sample-audio';
 
 import {
   highlightColors,
@@ -32,14 +31,15 @@ import { Icon } from '@/presentation/components/icon';
 import { IconButton } from '@/presentation/components/icon-button';
 import { Loading } from '@/presentation/components/loading';
 import { useOverlays } from '@/presentation/components/overlay-host/hook';
-import { SampleAudioPlayer } from '@/presentation/components/sample-audio-player';
 import { ScreenWrapper } from '@/presentation/components/screen-wrapper';
 import { Text } from '@/presentation/components/text';
 import { ThemedSafeAreaView } from '@/presentation/components/themed-safe-area-view';
 import { vocabularyStatusLabels } from '@/presentation/components/vocabulary-editor/labels';
 
-import { ReaderAudioOptions } from './components/audio-options';
+import { ReaderSentenceAudio } from './components/sentence-audio';
 import { ReaderArticleAudio } from './components/article-audio';
+import { ReaderArticleTools } from './components/article-tools';
+import type { ReaderToolAction } from './components/article-tools';
 import { ReaderSentenceActions } from './components/sentence-actions';
 import { ReaderSampleGuide } from './components/sample-guide';
 import { ReaderSentenceHighlight } from './components/sentence-highlight';
@@ -173,9 +173,11 @@ function ReaderContent({
   const [materialAudio, setMaterialAudio] = useState(false);
   const [playingSegmentId, setPlayingSegmentId] = useState<string | null>(null);
   const [audioSegmentId, setAudioSegmentId] = useState<string | null>(null);
-  const [autoPlaySentence, setAutoPlaySentence] = useState(false);
-  const [audioProvider, setAudioProvider] =
-    useState<SampleAudioProvider>('kitten');
+  const audioProvider = 'kitten';
+  const [sentenceAudioState, setSentenceAudioState] = useState({
+    loading: false,
+    playing: false,
+  });
   const selectionButton = useRef<ComponentRef<typeof Pressable>>(null);
   const focusRequest = useRef<number | null>(null);
 
@@ -355,148 +357,86 @@ function ReaderContent({
       ? (currentIndex + 1) / document.segments.length
       : 0;
   const currentSegment = document?.segments[currentIndex];
+  useEffect(() => {
+    // Returning to a previously selected row must never restart its old sentence audio.
+    setAudioSegmentId(id => (id === currentSegment?.id ? id : null));
+  }, [currentSegment?.id]);
+  useEffect(() => {
+    setAudioSegmentId(null);
+  }, [materialId, document?.contentVersion]);
 
   function showArticleTools() {
     showPopup(
-      ({ dismiss }) => (
-        <Block gap="md">
-          <Block gap="xs">
-            <Text t18n="reader.translationMode" variant="label" />
-            <View style={styles.modeOptions}>
-              {readingModes.map(({ mode, label, id }) => (
-                <Button
-                  key={mode}
-                  t18n={label}
-                  variant={
-                    model.translationMode === mode ? 'secondary' : 'outline'
-                  }
-                  selected={model.translationMode === mode}
-                  onPress={() => {
-                    model.setTranslationMode(mode);
-                    dismiss();
-                  }}
-                  testID={`reader.mode.${id}`}
-                />
-              ))}
-            </View>
-          </Block>
-          {model.offlineTranslationAvailable && (
-            <Button
-              t18n={
-                hasUntranslatedSegments
-                  ? 'offlineTranslation.translateArticle'
-                  : 'reader.retranslateAll'
-              }
-              variant="outline"
-              icon={<Icon name="sparkles" size="sm" tone="action" />}
-              disabled={controlsDisabled || !model.translations}
-              onPress={() => {
-                dismiss();
-                model.translateAll(!hasUntranslatedSegments);
-              }}
-              testID={
-                hasUntranslatedSegments
-                  ? 'reader.translation.translateAll'
-                  : 'reader.translation.retranslateAll'
-              }
-            />
-          )}
-          {model.offlineTranslationAvailable &&
-            catalogLesson &&
-            hasUntranslatedSegments && (
-              <Button
-                t18n="reader.retranslateAll"
-                variant="outline"
-                disabled={controlsDisabled || !model.translations}
-                onPress={() => {
-                  dismiss();
-                  model.translateAll(true);
-                }}
-                testID="reader.translation.retranslateAll"
-              />
-            )}
-          <Button
-            t18n="reader.audio.material.title"
-            variant="outline"
-            icon={<Icon name="listening" size="sm" tone="action" />}
-            disabled={controlsDisabled}
-            onPress={() => {
-              dismiss();
-              if (currentSegment) {
-                openArticleAudio(currentSegment, true);
-              }
-            }}
-            testID="reader.audio.article.menu"
+      ({ dismiss }) => {
+        const choose = (run: () => void) => () => {
+          dismiss();
+          run();
+        };
+        const actions: ReaderToolAction[] = [];
+        if (model.offlineTranslationAvailable) {
+          actions.push({
+            id: hasUntranslatedSegments
+              ? 'reader.translation.translateAll'
+              : 'reader.translation.retranslateAll',
+            label: hasUntranslatedSegments
+              ? 'offlineTranslation.translateArticle'
+              : 'reader.retranslateAll',
+            icon: 'translate',
+            disabled: controlsDisabled || !model.translations,
+            run: choose(() => model.translateAll(!hasUntranslatedSegments)),
+          });
+          if (catalogLesson && hasUntranslatedSegments && translatedCount > 0)
+            actions.push({
+              id: 'reader.translation.retranslateAll',
+              label: 'reader.retranslateAll',
+              icon: 'rotate',
+              disabled: controlsDisabled || !model.translations,
+              run: choose(() => model.translateAll(true)),
+            });
+        }
+        actions.push(
+          {
+            id: 'reader.audio.article.menu',
+            label: 'reader.audio.material.title',
+            icon: 'listening',
+            disabled: controlsDisabled,
+            run: choose(() => {
+              if (currentSegment) openArticleAudio(currentSegment, true);
+            }),
+          },
+          {
+            id: 'reader.audio.offline',
+            label: 'offlineTts.lesson',
+            icon: 'download',
+            run: choose(openOfflineAudio),
+          },
+          {
+            id: 'reader.study.flashcards',
+            label: 'review.study.reader',
+            icon: 'flashcard',
+            run: choose(() => openReview()),
+          },
+          {
+            id: 'reader.edit',
+            label: 'library.edit',
+            icon: 'edit',
+            disabled: controlsDisabled,
+            run: choose(model.editMaterial),
+          },
+        );
+        return (
+          <ReaderArticleTools
+            actions={actions}
+            modes={readingModes.map(({ mode, label, id }) => ({
+              id: `reader.mode.${id}`,
+              label,
+              selected: model.translationMode === mode,
+              run: choose(() => model.setTranslationMode(mode)),
+            }))}
           />
-          <Button
-            t18n="offlineTts.lesson"
-            variant="outline"
-            icon={<Icon name="download" size="sm" tone="action" />}
-            onPress={() => {
-              dismiss();
-              openOfflineAudio();
-            }}
-            testID="reader.audio.offline"
-          />
-          <Button
-            t18n="review.study.reader"
-            variant="outline"
-            icon={<Icon name="flashcard" size="sm" tone="action" />}
-            onPress={() => {
-              dismiss();
-              openReview();
-            }}
-            testID="reader.study.flashcards"
-          />
-          <Button
-            t18n="library.edit"
-            variant="outline"
-            icon={<Icon name="edit" size="sm" tone="action" />}
-            disabled={controlsDisabled}
-            onPress={() => {
-              dismiss();
-              model.editMaterial();
-            }}
-            testID="reader.edit"
-          />
-        </Block>
-      ),
+        );
+      },
       { titleKey: 'reader.articleTools', scroll: true },
-    );
-  }
-
-  function showAudioOptions(segment: ReaderSegment) {
-    if (!document) return;
-    const audioSource = {
-      materialId,
-      contentVersion: document.contentVersion,
-      segmentId: segment.id,
-      text: segment.text,
-    };
-    showPopup(
-      ({ dismiss }) => (
-        <ReaderAudioOptions
-          initialProvider={audioProvider}
-          source={audioSource}
-          onSelectProvider={setAudioProvider}
-          onSentence={provider => {
-            dismiss();
-            setAudioProvider(provider);
-            setMaterialAudio(false);
-            setPlayingSegmentId(null);
-            setAutoPlaySentence(false);
-            setAudioSegmentId(segment.id);
-          }}
-          onArticle={provider => {
-            dismiss();
-            setAudioProvider(provider);
-            setAutoPlaySentence(false);
-            setAudioSegmentId(null);
-            setMaterialAudio(true);
-          }}
-        />
-      ),
-      { titleKey: 'reader.audio.options', scroll: true },
     );
   }
 
@@ -507,19 +447,16 @@ function ReaderContent({
     }
     if (!document) return;
     setAudioSegmentId(null);
-    setAutoPlaySentence(false);
     setMaterialAudio(true);
   }
 
   function quickListenSentence(segment: ReaderSegment) {
     if (audioSegmentId === segment.id) {
       setAudioSegmentId(null);
-      setAutoPlaySentence(false);
       return;
     }
     setMaterialAudio(false);
     setPlayingSegmentId(null);
-    setAutoPlaySentence(true);
     setAudioSegmentId(segment.id);
   }
 
@@ -855,7 +792,7 @@ function ReaderContent({
                   lineSpacing,
                   document.annotations,
                   audioSegmentId,
-                  audioProvider,
+                  sentenceAudioState,
                   model.translations,
                   model.translatingAll,
                   model.isTranslationVisible,
@@ -995,7 +932,7 @@ function ReaderContent({
                               }
                               disabled={controlsDisabled}
                               listen={() => quickListenSentence(item)}
-                              audioOptions={() => showAudioOptions(item)}
+                              audioState={sentenceAudioState}
                               more={() => showSentenceTools(item)}
                               status={
                                 statusText.length > 0
@@ -1006,15 +943,11 @@ function ReaderContent({
                               }
                             />
                             {audioSegmentId === item.id && (
-                              <SampleAudioPlayer
+                              <ReaderSentenceAudio
                                 onPlaybackChange={listeningActivity.playback}
-                                key={`${item.id}:${audioProvider}`}
-                                autoPlay={autoPlaySentence}
-                                onClose={() => {
-                                  setAudioSegmentId(null);
-                                  setAutoPlaySentence(false);
-                                }}
-                                provider={audioProvider}
+                                key={item.id}
+                                onFinish={() => setAudioSegmentId(null)}
+                                onStateChange={setSentenceAudioState}
                                 onSetupOffline={openOfflineModels}
                                 source={{
                                   materialId,
@@ -1054,12 +987,6 @@ function ReaderContent({
                         !focusMode &&
                         currentSegment && (
                           <>
-                            <IconButton
-                              icon="listening"
-                              labelKey="reader.audio.options"
-                              onPress={() => showAudioOptions(currentSegment)}
-                              testID="reader.audio.open"
-                            />
                             <IconButton
                               icon="more"
                               labelKey="reader.sentenceTools"

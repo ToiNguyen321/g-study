@@ -76,7 +76,10 @@ export function createLessonRepository(
         };
       });
     },
-    async open(lesson: LessonDefinition): Promise<string> {
+    async open(
+      lesson: LessonDefinition,
+      separateVersion = false,
+    ): Promise<string> {
       validateCatalog(
         {
           schemaVersion: 1,
@@ -91,8 +94,10 @@ export function createLessonRepository(
         await assertLearningScope(tx, scope);
         // Reuse the user's first version even when a newer catalog definition is installed.
         const { rows } = await tx.execute(
-          `SELECT l.material_id,m.archived,m.deleted_at FROM catalog_material_links l JOIN materials m ON m.owner_id=l.owner_id AND m.language_profile_id=l.language_profile_id AND m.id=l.material_id WHERE l.owner_id=? AND l.language_profile_id=? AND l.lesson_id=? ORDER BY l.version LIMIT 1`,
-          [...params, lesson.id],
+          `SELECT l.material_id,m.archived,m.deleted_at FROM catalog_material_links l JOIN materials m ON m.owner_id=l.owner_id AND m.language_profile_id=l.language_profile_id AND m.id=l.material_id WHERE l.owner_id=? AND l.language_profile_id=? AND l.lesson_id=?${
+            separateVersion ? ' AND l.version=?' : ''
+          } ORDER BY l.version LIMIT 1`,
+          [...params, lesson.id, ...(separateVersion ? [lesson.version] : [])],
         );
         if (rows[0]) {
           if (

@@ -4,7 +4,7 @@
 ```json
 {
   "featureId": "T17",
-  "specVersion": "0.3.0",
+  "specVersion": "0.3.1",
   "ownerTasks": ["T17"],
   "dependsOn": ["F03_VOCABULARY.md", "F07_REVIEW_MISTAKES.md", "T15_FLASHCARDS.md", "F08_SETTINGS_BACKUP.md"],
   "ui": true,
@@ -43,7 +43,7 @@ F [Xem trước]
 ```
 Deck detail: tên bộ, số từ/nghĩa/thẻ đến hạn, search, thêm từ/import, menu rename/archive/restore/gỡ link, CTA Học bộ này. Review setup thêm custom deck source, không đổi flow Reader/All.
 ### Thao tác
-Xem trước parse local; mapping sheet nếu mơ hồ; sửa row mở editor; Lưu chỉ khi có mục hợp lệ đã giải quyết conflict. Disable submit trong commit. Học ngay mở Review setup đúng deck; thiếu nghĩa hoặc no due thì CTA phù hợp, không mở phiên giả. Back dirty confirm; keyboard không che CTA; list ảo hóa theo row ID ổn định.
+Xem trước parse local; mapping sheet nếu mơ hồ; sửa row mở editor; Lưu chỉ khi có mục hợp lệ đã giải quyết conflict. Disable submit trong commit. Học ngay mở Review setup đúng deck; thiếu nghĩa hoặc no due thì CTA phù hợp, không mở phiên giả. Back dirty confirm; keyboard không che CTA; cuộn input/preview/editor không tự ẩn bàn phím; list ảo hóa theo row ID ổn định.
 ### Trạng thái
 Empty, file cancel/invalid/oversize, parsing, mapping, preview có lỗi/trùng/thiếu nghĩa, saving/rollback/retry, result, deck empty/archive/no due. Error localized vi/en, focus và accessibility theo shared UI, không progress giả.
 
@@ -72,4 +72,5 @@ Parse theo chunk/yield nếu cần, batch lookup/duplicate SQL, không N+1, khô
 - AC-06 — UI vi/en, theme/a11y, native picker và performance theo mục 5. Kiểm thử: 100/1.000 fixture, p50/p95, memory/frame/query count, release smoke và regression; báo NOT RUN đúng phạm vi.
 
 ## 8. Quyết định và giới hạn
+Delta 0.3.1 (yêu cầu chủ dự án 09/12/2026): giữ bàn phím khi cuộn input/preview, sửa viewport Android để CTA Xem trước/Lưu luôn ở trên IME; popup sửa từng mục dùng viewport modal tránh bàn phím. Không đổi parser/identity/commit hoặc persistence bản nháp.
 English-first thay phạm vi đa ngôn ngữ v0.2.0 đã báo cáo; custom text deck chuyển T15 P1 sang T17 P0, giữ scheduler. Không cần T19.05/T18.07/T18.06 để làm import core. T18 lookup tùy chọn khi sẵn sàng, không giả kết quả. Giữ parser/test đã viết, không đánh dấu AC hoàn thành từ test thuần. Subtask .11–.13 mới thay kế hoạch cũ, không tái sử dụng ID cũ cho nội dung khác. Không thêm dependency chưa được duyệt; nếu picker bị chặn vẫn hoàn thành paste flow trước. Source và benchmark chưa kiểm chứng tại đây.

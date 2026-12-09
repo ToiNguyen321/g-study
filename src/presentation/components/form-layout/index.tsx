@@ -8,6 +8,7 @@ import { styles } from './styles';
  * The parent owns keyboard avoidance and safe areas. Use sheet mode inside Gorhom;
  * the overlay must disable outer scroll/padding and give this layout available height.
  * Content padding stays inside scrolling, so its indicator remains at the viewport edge.
+ * Scrolling keeps the keyboard open, avoiding viewport jumps while editing.
  * State, validation, mutation and close guards remain with the caller.
  */
 export function FormLayout({
@@ -28,7 +29,7 @@ export function FormLayout({
         style={styles.scroll}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
+        keyboardDismissMode="none"
         contentInsetAdjustmentBehavior="never"
         automaticallyAdjustsScrollIndicatorInsets={false}
         testID={`${testID}.content`}

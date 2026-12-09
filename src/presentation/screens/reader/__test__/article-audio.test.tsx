@@ -7,7 +7,6 @@ import type { MaterialQueueSnapshot } from '@/domain/services/audio-ports';
 import type { MaterialAudioProgress } from '@/domain/use-cases/audio/play-material';
 import { translate } from '@/locales/i18n';
 import { ReaderArticleAudio } from '@/presentation/screens/reader/components/article-audio';
-import { ReaderAudioOptions } from '@/presentation/screens/reader/components/audio-options';
 import { SentenceText } from '@/presentation/screens/reader/components/sentence-text';
 
 import { findNative, press, render } from '../../../../../test-utils/render';
@@ -179,40 +178,6 @@ test('Reader keeps the same status row and timeline while preparing and playing 
   expect(findNative(root, 'reader.audio.material.section')).toHaveLength(0);
 
   await act(async () => finish());
-});
-
-test('Reader suggests KittenTTS for an existing local clip without a cloud provider', async () => {
-  const source = {
-    materialId: 'lesson',
-    contentVersion: 1,
-    segmentId: 'sentence',
-    text: 'Saved audio.',
-  };
-  const config = { model: 'NanoInt8', voice: 'Jasper' };
-  mockOfflineTts.settingsFor.mockResolvedValue({
-    kind: 'right',
-    value: config,
-  });
-  mockOfflineTts.readSentence.mockResolvedValue({
-    kind: 'right',
-    value: { fileId: 'saved.wav' },
-  });
-  const onSelectProvider = jest.fn();
-  const onSentence = jest.fn();
-  const onArticle = jest.fn();
-  const root = await render(
-    <ReaderAudioOptions
-      source={source}
-      onSelectProvider={onSelectProvider}
-      onSentence={onSentence}
-      onArticle={onArticle}
-    />,
-  );
-  await press(findNative(root, 'reader.audio.material.open')[0]);
-  expect(onArticle).toHaveBeenCalledWith('kitten');
-  expect(findNative(root, 'reader.audio.provider.gemini')).toHaveLength(0);
-  await press(findNative(root, 'reader.audio.sentence.open')[0]);
-  expect(onSentence).toHaveBeenCalledWith('kitten');
 });
 
 test('MaterialAudio renders full long sentences below controls without line truncation', async () => {
@@ -415,21 +380,6 @@ test('Reader shows only the personal note on the annotated occurrence', async ()
 test('offline remains the default when no model or cached audio exists', async () => {
   mockOfflineTts.settingsFor.mockResolvedValue({ kind: 'right', value: null });
   mockReadGemini.mockResolvedValue({ kind: 'right', value: null });
-  const onArticle = jest.fn();
-  const root = await render(
-    <ReaderAudioOptions
-      source={{
-        materialId: 'lesson',
-        contentVersion: 1,
-        segmentId: 'one',
-        text: 'New sentence.',
-      }}
-      onSentence={jest.fn()}
-      onArticle={onArticle}
-    />,
-  );
-  await press(findNative(root, 'reader.audio.material.open')[0]);
-  expect(onArticle).toHaveBeenCalledWith('kitten');
   const setup = jest.fn();
   const article = await render(
     <ReaderArticleAudio

@@ -7,6 +7,10 @@ import {
 import { act } from 'react-test-renderer';
 
 import { translate } from '@/locales/i18n';
+import { reviewActivity } from '@/infrastructure/media/review-activity';
+jest.mock('@/infrastructure/media/review-activity', () => ({
+  reviewActivity: { update: jest.fn(async () => 'updated') },
+}));
 
 import App from '../../../../../App';
 import { openTestDatabase } from '../../../../../test-utils/open-test-database';
@@ -95,6 +99,9 @@ describe('[Review] Total flashcards fallback and source selection', () => {
     await press(findNative(root, 'review.deck.option.all')[0]);
     expect(findNative(root, 'app.popup.surface')).toHaveLength(0);
     await press(findNative(root, 'review.start')[0]);
+    expect(reviewActivity.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({ active: true, reviewed: 0, total: 1 }),
+    );
     const initialProgress = findNative(root, 'review.progress')[0];
     expect(initialProgress.props.accessibilityValue).toEqual({
       min: 0,
@@ -107,6 +114,9 @@ describe('[Review] Total flashcards fallback and source selection', () => {
     expect(findNative(root, 'review.showResult')).toHaveLength(0);
     expect(findNative(root, 'review.undo')).toHaveLength(1);
     await press(findNative(root, 'review.finish')[0]);
+    expect(reviewActivity.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({ active: false }),
+    );
 
     // Back on Vocabulary, StudyBar reflects 0 due / 1 total.
     const updatedBar = findNative(root, 'vocabulary.studyList')[0];

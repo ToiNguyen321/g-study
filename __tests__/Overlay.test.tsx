@@ -1,6 +1,12 @@
 import { useEffect } from 'react';
 import BottomSheet from '@gorhom/bottom-sheet';
-import { Modal, ScrollView, StyleSheet } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  ScrollView,
+  StyleSheet,
+} from 'react-native';
 import { act } from 'react-test-renderer';
 
 import { translate } from '@/locales/i18n';
@@ -11,6 +17,8 @@ import { useOverlays } from '@/presentation/components/overlay-host/hook';
 import type { OverlayHandle } from '@/presentation/components/overlay-host/hook';
 import { ScreenWrapper } from '@/presentation/components/screen-wrapper';
 import { Text } from '@/presentation/components/text';
+import { FormLayout } from '@/presentation/components/form-layout';
+import { Input } from '@/presentation/components/input';
 import { themes } from '@/styles/theme';
 import { applyThemeMode } from '@/styles/unistyles';
 
@@ -46,6 +54,59 @@ async function mountOverlays() {
   }
   return { root, actions };
 }
+
+test.each(['android', 'ios'] as const)(
+  '%s modal and popup bound the form and fixed action above the keyboard without dismissing it on scroll',
+  async platform => {
+    const replacement = jest.replaceProperty(Platform, 'OS', platform);
+    try {
+      const { root, actions } = await mountOverlays();
+      const content = (
+        <FormLayout
+          testID="qa.keyboard.form"
+          footer={
+            <Button
+              t18n="common.save"
+              onPress={() => {}}
+              testID="qa.keyboard.save"
+            />
+          }
+        >
+          <Input
+            labelKey="vocabulary.meaning"
+            value=""
+            onChangeText={() => {}}
+            testID="qa.keyboard.meaning"
+          />
+        </FormLayout>
+      );
+      for (const kind of ['modal', 'popup'] as const) {
+        await act(() => {
+          if (kind === 'modal')
+            actions.showModal(content, {
+              scroll: false,
+              contentPadding: false,
+            });
+          else
+            actions.showPopup(content, {
+              scroll: false,
+              contentPadding: false,
+            });
+        });
+        const keyboard = root.findByType(KeyboardAvoidingView);
+        expect(keyboard.props.behavior).toBe(
+          platform === 'android' ? 'height' : 'padding',
+        );
+        const scroller = keyboard.findByType(ScrollView);
+        expect(scroller.props.keyboardDismissMode).toBe('none');
+        expect(findNative(scroller, 'qa.keyboard.save')).toHaveLength(0);
+        expect(findNative(keyboard, 'qa.keyboard.save')).toHaveLength(1);
+      }
+    } finally {
+      replacement.restore();
+    }
+  },
+);
 
 test('shows a modal, replaces it with a popup and ignores an old dismiss handle', async () => {
   const { root, actions } = await mountOverlays();

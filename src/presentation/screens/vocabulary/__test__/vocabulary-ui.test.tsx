@@ -1,4 +1,4 @@
-import { TextInput } from 'react-native';
+import { Modal, TextInput } from 'react-native';
 import { act } from 'react-test-renderer';
 
 import { translate } from '@/locales/i18n';
@@ -103,7 +103,45 @@ describe('[Vocabulary] Screen layout and filters', () => {
     await press(findNative(root, 'app.modal.dismiss')[0]);
     expect(findNative(root, 'vocabulary.editor.discard')).toHaveLength(1);
     expect(findNative(content, 'vocabulary.editor.discard')).toHaveLength(0);
-    expect(findNative(footer, 'vocabulary.editor.discard')).toHaveLength(1);
+    expect(findNative(footer, 'vocabulary.editor.discard')).toHaveLength(0);
+    expect(
+      findNative(
+        findNative(root, 'vocabulary.editor.confirm')[0],
+        'vocabulary.editor.discard',
+      ),
+    ).toHaveLength(1);
+    await press(findNative(root, 'vocabulary.editor.continue')[0]);
+    expect(
+      root
+        .findAllByType(TextInput)
+        .find(node => node.props.testID === 'vocabulary.editor.term')!.props
+        .value,
+    ).toBe('unsaved');
+    expect(findNative(root, 'vocabulary.editor.confirm')).toHaveLength(0);
+    await press(findNative(root, 'app.modal.dismiss')[0]);
+    await press(findNative(root, 'vocabulary.editor.confirm.backdrop')[0]);
+    expect(
+      root
+        .findAllByType(TextInput)
+        .find(node => node.props.testID === 'vocabulary.editor.term')!.props
+        .value,
+    ).toBe('unsaved');
+    await press(findNative(root, 'app.modal.dismiss')[0]);
+    const confirmation = root
+      .findAllByType(Modal)
+      .filter(
+        modal => findNative(modal, 'vocabulary.editor.confirm').length > 0,
+      )
+      .at(-1)!;
+    await act(async () => confirmation.props.onRequestClose());
+    expect(findNative(root, 'vocabulary.editor.confirm')).toHaveLength(0);
+    expect(
+      root
+        .findAllByType(TextInput)
+        .find(node => node.props.testID === 'vocabulary.editor.term')!.props
+        .value,
+    ).toBe('unsaved');
+    await press(findNative(root, 'app.modal.dismiss')[0]);
     await press(findNative(root, 'vocabulary.editor.discard')[0]);
     expect(findNative(root, 'vocabulary.editor')).toHaveLength(0);
   });

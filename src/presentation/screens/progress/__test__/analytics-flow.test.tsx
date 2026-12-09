@@ -73,7 +73,7 @@ test('T20 opens separate Progress tabs, keeps the period and drills into the mat
       revision: 1,
     });
   }
-  await press(findNative(root, 'home.settings')[0]);
+  await press(findNative(root, 'navigation.tab.settings')[0]);
   await press(findNative(root, 'settings.minutes.open')[0]);
   const input = root
     .findAllByType(TextInput)

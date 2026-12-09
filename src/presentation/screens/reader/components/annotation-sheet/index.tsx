@@ -2,7 +2,7 @@ import { ContextMeaning } from '@/presentation/features/offline-language/context
 
 import { FormLayout } from '@/presentation/components/form-layout';
 import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
-import { FlatList, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { highlightColors } from '@/domain/entities/reader/reader';
 import type { TranslationKey } from '@/locales/i18n';
@@ -15,6 +15,7 @@ import { Input } from '@/presentation/components/input';
 import { Text } from '@/presentation/components/text';
 import { OfflineTranslationPreview } from '@/presentation/features/offline-translation/preview';
 
+import { FlatList } from 'react-native-gesture-handler';
 import { styles } from '../../styles';
 import { AnnotationActions } from './actions';
 import type { AnnotationSheetProps } from './hook';
@@ -123,6 +124,7 @@ export function AnnotationSheet(props: AnnotationSheetProps) {
             </View>
             {model.words.length > 0 && !model.wholeSentence && (
               <FlatList
+                scrollEnabled
                 horizontal
                 contentContainerStyle={styles.wordListContent}
                 automaticallyAdjustsScrollIndicatorInsets={false}

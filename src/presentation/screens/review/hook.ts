@@ -25,6 +25,7 @@ import { useReview, useStudy } from '@/presentation/hooks/use-review';
 import { translate } from '@/locales/i18n';
 
 import { useCardFlip } from './components/card-flip';
+import { useReviewActivity } from './use-review-activity';
 
 export type ReviewDeckScope =
   | { kind: 'all' }
@@ -110,6 +111,12 @@ export function useReviewViewModel(
   const progress = useRef(new Animated.Value(0)).current;
   const allowMotion = useRef(false);
   const attempt = state?.current;
+  useReviewActivity(
+    state,
+    focused,
+    settings.uiLocale,
+    `${profile.id}:${languageProfile.id}`,
+  );
 
   useEffect(() => {
     mounted.current = true;

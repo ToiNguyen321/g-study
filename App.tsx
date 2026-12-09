@@ -29,6 +29,8 @@ import { useStudyReminders } from '@/presentation/navigation/use-study-reminders
 import { useStudyDeepLinkAndWidgets } from '@/presentation/navigation/use-study-deep-link';
 import { ThemePreferenceProvider } from '@/styles/theme-provider';
 import { UnsupportedProfileScreen } from '@/presentation/screens/unsupported-profile';
+import { useUpdateLifecycle } from '@/presentation/features/remote-updates/use-updates';
+import { useStartupUpdateToast } from '@/presentation/features/remote-updates/use-startup-toast';
 
 function ThemedStatusBar() {
   const { rt } = useUnistyles();
@@ -48,6 +50,7 @@ function ThemedNavigation() {
   const consumed = useRef(false);
   useStudyDeepLinkAndWidgets(navigationRef, navReady);
   useStudyReminders(navigationRef, navReady);
+  useStartupUpdateToast(navigationRef, navReady);
   return (
     <AppNavigation
       ref={
@@ -87,6 +90,7 @@ function StartupAppearance({ children }: { children: ReactNode }) {
 }
 
 function ReadyApp() {
+  useUpdateLifecycle();
   const { profile, settings, languageProfile } = useLocalWorkspace();
   const preference = useThemePreference(settings.themeMode, mode =>
     localApp.setThemeMode(settings, mode),

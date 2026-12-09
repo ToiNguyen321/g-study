@@ -1,0 +1,223 @@
+{
+  "lessonId": "ext-c1-r081",
+  "version": 1,
+  "level": "C1",
+  "title": "The Work Done by Still",
+  "descriptionVi": "Phân tích một từ nhỏ trong lời khen và những giả định mà nó mang theo.",
+  "topicIds": [
+    "language-and-society"
+  ],
+  "tier": "full",
+  "sourceText": "After my aunt began exhibiting her photographs in retirement, a visitor remarked that she was still capable of surprising people with new work. The remark was intended kindly, and my aunt thanked him, but later she asked me what the small word still was doing inside the compliment. Without it, the sentence would have praised an ability; with it, the ability appeared to have survived beyond a point at which its disappearance might have been expected. The visitor had not explicitly claimed that older people usually stopped making interesting things, and accusing him of that exact statement would overstate the evidence. Yet the compliment invited us to hear the achievement against a background expectation about age rather than simply attending to the photographs. My aunt was less interested in extracting an apology than in explaining why apparently generous language could make her work sound like an exception requiring special notice. She had learned a new printing method, rejected several comfortable subjects, and spent months developing images whose difficulty had nothing to do with defying a birthday. When I wrote about the exhibition, I tried to describe those decisions instead of congratulating her for continuing to exist as an interesting person. The difference was not between kindness and cruelty, but between two ways of locating what deserved attention in a particular achievement.",
+  "segments": [
+    {
+      "segmentId": "ext-c1-r081-s01",
+      "startOffset": 0,
+      "endOffset": 143,
+      "text": "After my aunt began exhibiting her photographs in retirement, a visitor remarked that she was still capable of surprising people with new work.",
+      "translationVi": "Sau khi dì tôi bắt đầu triển lãm ảnh lúc nghỉ hưu, một vị khách nhận xét rằng dì vẫn còn có khả năng khiến mọi người ngạc nhiên bằng tác phẩm mới."
+    },
+    {
+      "segmentId": "ext-c1-r081-s02",
+      "startOffset": 144,
+      "endOffset": 282,
+      "text": "The remark was intended kindly, and my aunt thanked him, but later she asked me what the small word still was doing inside the compliment.",
+      "translationVi": "Lời nhận xét có thiện ý, và dì cảm ơn ông ấy, nhưng sau đó hỏi tôi từ nhỏ vẫn còn đang làm gì trong lời khen ấy."
+    },
+    {
+      "segmentId": "ext-c1-r081-s03",
+      "startOffset": 283,
+      "endOffset": 453,
+      "text": "Without it, the sentence would have praised an ability; with it, the ability appeared to have survived beyond a point at which its disappearance might have been expected.",
+      "translationVi": "Không có từ đó, câu nói chỉ khen một khả năng; có nó, khả năng ấy dường như vẫn tồn tại sau thời điểm mà người ta có thể đã cho rằng nó sẽ biến mất."
+    },
+    {
+      "segmentId": "ext-c1-r081-s04",
+      "startOffset": 454,
+      "endOffset": 624,
+      "text": "The visitor had not explicitly claimed that older people usually stopped making interesting things, and accusing him of that exact statement would overstate the evidence.",
+      "translationVi": "Vị khách không trực tiếp khẳng định rằng người lớn tuổi thường ngừng tạo ra những điều thú vị; buộc tội ông ấy đã nói đúng như vậy sẽ vượt quá bằng chứng."
+    },
+    {
+      "segmentId": "ext-c1-r081-s05",
+      "startOffset": 625,
+      "endOffset": 770,
+      "text": "Yet the compliment invited us to hear the achievement against a background expectation about age rather than simply attending to the photographs.",
+      "translationVi": "Tuy vậy, lời khen mời chúng tôi nghe thành tựu trên nền một kỳ vọng về tuổi tác, thay vì chỉ chú ý đến những bức ảnh."
+    },
+    {
+      "segmentId": "ext-c1-r081-s06",
+      "startOffset": 771,
+      "endOffset": 945,
+      "text": "My aunt was less interested in extracting an apology than in explaining why apparently generous language could make her work sound like an exception requiring special notice.",
+      "translationVi": "Dì ít quan tâm đến việc đòi lời xin lỗi hơn là giải thích vì sao ngôn ngữ có vẻ hào phóng lại khiến tác phẩm của mình nghe như ngoại lệ cần được đặc biệt ghi nhận."
+    },
+    {
+      "segmentId": "ext-c1-r081-s07",
+      "startOffset": 946,
+      "endOffset": 1118,
+      "text": "She had learned a new printing method, rejected several comfortable subjects, and spent months developing images whose difficulty had nothing to do with defying a birthday.",
+      "translationVi": "Dì đã học phương pháp in mới, từ bỏ vài đề tài quen thuộc và dành nhiều tháng phát triển những hình ảnh mà độ khó chẳng liên quan đến việc vượt lên một mốc tuổi."
+    },
+    {
+      "segmentId": "ext-c1-r081-s08",
+      "startOffset": 1119,
+      "endOffset": 1269,
+      "text": "When I wrote about the exhibition, I tried to describe those decisions instead of congratulating her for continuing to exist as an interesting person.",
+      "translationVi": "Khi viết về triển lãm, tôi cố miêu tả những quyết định ấy thay vì chúc mừng dì vì tiếp tục tồn tại như một người thú vị."
+    },
+    {
+      "segmentId": "ext-c1-r081-s09",
+      "startOffset": 1270,
+      "endOffset": 1408,
+      "text": "The difference was not between kindness and cruelty, but between two ways of locating what deserved attention in a particular achievement.",
+      "translationVi": "Khác biệt không nằm giữa tốt bụng và tàn nhẫn, mà giữa hai cách xác định điều đáng chú ý trong một thành tựu cụ thể."
+    }
+  ],
+  "suggestedWords": [
+    {
+      "surfaceForm": "remarked",
+      "meaning": "nhận xét",
+      "type": "word",
+      "partOfSpeech": "verb",
+      "example": "After my aunt began exhibiting her photographs in retirement, a visitor remarked that she was still capable of surprising people with new work.",
+      "exampleTranslation": "Sau khi dì tôi bắt đầu triển lãm ảnh lúc nghỉ hưu, một vị khách nhận xét rằng dì vẫn còn có khả năng khiến mọi người ngạc nhiên bằng tác phẩm mới.",
+      "sourceSegmentId": "ext-c1-r081-s01"
+    },
+    {
+      "surfaceForm": "compliment",
+      "meaning": "lời khen",
+      "type": "word",
+      "partOfSpeech": "noun",
+      "example": "The remark was intended kindly, and my aunt thanked him, but later she asked me what the small word still was doing inside the compliment.",
+      "exampleTranslation": "Lời nhận xét có thiện ý, và dì cảm ơn ông ấy, nhưng sau đó hỏi tôi từ nhỏ vẫn còn đang làm gì trong lời khen ấy.",
+      "sourceSegmentId": "ext-c1-r081-s02"
+    },
+    {
+      "surfaceForm": "explicitly",
+      "meaning": "một cách trực tiếp rõ ràng",
+      "type": "word",
+      "partOfSpeech": "adverb",
+      "example": "The visitor had not explicitly claimed that older people usually stopped making interesting things, and accusing him of that exact statement would overstate the evidence.",
+      "exampleTranslation": "Vị khách không trực tiếp khẳng định rằng người lớn tuổi thường ngừng tạo ra những điều thú vị; buộc tội ông ấy đã nói đúng như vậy sẽ vượt quá bằng chứng.",
+      "sourceSegmentId": "ext-c1-r081-s04"
+    },
+    {
+      "surfaceForm": "overstate",
+      "meaning": "khẳng định quá mức",
+      "type": "word",
+      "partOfSpeech": "verb",
+      "example": "The visitor had not explicitly claimed that older people usually stopped making interesting things, and accusing him of that exact statement would overstate the evidence.",
+      "exampleTranslation": "Vị khách không trực tiếp khẳng định rằng người lớn tuổi thường ngừng tạo ra những điều thú vị; buộc tội ông ấy đã nói đúng như vậy sẽ vượt quá bằng chứng.",
+      "sourceSegmentId": "ext-c1-r081-s04"
+    },
+    {
+      "surfaceForm": "extracting",
+      "meaning": "đòi hoặc tìm cách lấy được",
+      "type": "word",
+      "partOfSpeech": "verb",
+      "example": "My aunt was less interested in extracting an apology than in explaining why apparently generous language could make her work sound like an exception requiring special notice.",
+      "exampleTranslation": "Dì ít quan tâm đến việc đòi lời xin lỗi hơn là giải thích vì sao ngôn ngữ có vẻ hào phóng lại khiến tác phẩm của mình nghe như ngoại lệ cần được đặc biệt ghi nhận.",
+      "sourceSegmentId": "ext-c1-r081-s06"
+    },
+    {
+      "surfaceForm": "defying",
+      "meaning": "bất chấp hoặc vượt lên",
+      "type": "word",
+      "partOfSpeech": "verb",
+      "example": "She had learned a new printing method, rejected several comfortable subjects, and spent months developing images whose difficulty had nothing to do with defying a birthday.",
+      "exampleTranslation": "Dì đã học phương pháp in mới, từ bỏ vài đề tài quen thuộc và dành nhiều tháng phát triển những hình ảnh mà độ khó chẳng liên quan đến việc vượt lên một mốc tuổi.",
+      "sourceSegmentId": "ext-c1-r081-s07"
+    }
+  ],
+  "quiz": [
+    {
+      "itemId": "ext-c1-r081-q01",
+      "prompt": "What background expectation does still introduce here?",
+      "options": [
+        {
+          "optionId": "ext-c1-r081-q01-o1",
+          "text": "That the photographs repeat subjects the visitor has admired before."
+        },
+        {
+          "optionId": "ext-c1-r081-q01-o2",
+          "text": "That the aunt's retirement has given her more time to produce exhibitions."
+        },
+        {
+          "optionId": "ext-c1-r081-q01-o3",
+          "text": "That the ability might reasonably have been expected to disappear with age."
+        },
+        {
+          "optionId": "ext-c1-r081-q01-o4",
+          "text": "That surprising an audience is the only worthwhile aim of new work."
+        }
+      ],
+      "correctOptionId": "ext-c1-r081-q01-o3",
+      "rationaleVi": "Từ vẫn còn gợi rằng khả năng ấy có thể đã được chờ là suy giảm hoặc biến mất vì tuổi tác."
+    },
+    {
+      "itemId": "ext-c1-r081-q02",
+      "prompt": "Why distinguish an implication from an explicit statement?",
+      "options": [
+        {
+          "optionId": "ext-c1-r081-q02-o1",
+          "text": "To show that indirect language cannot carry assumptions about other people."
+        },
+        {
+          "optionId": "ext-c1-r081-q02-o2",
+          "text": "To establish that the visitor's intention determines the only acceptable interpretation."
+        },
+        {
+          "optionId": "ext-c1-r081-q02-o3",
+          "text": "To suggest that a compliment should be evaluated only by its grammatical form."
+        },
+        {
+          "optionId": "ext-c1-r081-q02-o4",
+          "text": "To criticize the framing without attributing a stronger claim than the visitor actually made."
+        }
+      ],
+      "correctOptionId": "ext-c1-r081-q02-o4",
+      "rationaleVi": "Bài phân tích hàm ý nhưng không gán cho người nói một khẳng định trực tiếp mạnh hơn bằng chứng."
+    },
+    {
+      "itemId": "ext-c1-r081-q03",
+      "prompt": "What does the narrator's exhibition account try to foreground?",
+      "options": [
+        {
+          "optionId": "ext-c1-r081-q03-o1",
+          "text": "Specific artistic decisions rather than the achievement's supposed exceptionality at her age."
+        },
+        {
+          "optionId": "ext-c1-r081-q03-o2",
+          "text": "The aunt's willingness to accept a compliment despite privately questioning it."
+        },
+        {
+          "optionId": "ext-c1-r081-q03-o3",
+          "text": "The advantages of retirement over professional life for beginning photographers."
+        },
+        {
+          "optionId": "ext-c1-r081-q03-o4",
+          "text": "The visitor's misunderstanding as the central event of the entire exhibition."
+        }
+      ],
+      "correctOptionId": "ext-c1-r081-q03-o1",
+      "rationaleVi": "Người kể chuyển sự chú ý sang lựa chọn sáng tạo cụ thể, thay vì khen vì người lớn tuổi vẫn làm được việc thú vị."
+    }
+  ],
+  "provenance": {
+    "sourceType": "original-gstudy-draft",
+    "authoringMethod": "AI-assisted original writing",
+    "sourceName": "GStudy original learning content",
+    "referenceUrl": null,
+    "attribution": "Original AI-assisted educational draft",
+    "license": "User-authorized public distribution after editorial approval, confirmed 2026-12-09. No standard open-source license or unrestricted third-party reuse is granted.",
+    "rightsStatus": "confirmed",
+    "reviewStatus": "approved",
+    "reviewedAt": "2026-12-09",
+    "reviewer": "/root/author_a1",
+    "humanReview": "not-performed; user permits AI review",
+    "releaseEligible": true
+  },
+  "audio": null,
+  "wordCount": 221
+}

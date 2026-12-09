@@ -1,0 +1,206 @@
+{
+  "deckId": "ext-c1-d061",
+  "version": 1,
+  "level": "C1",
+  "title": "Interpreting an Artistic Representation",
+  "topicIds": [
+    "culture"
+  ],
+  "tier": "full",
+  "entries": [
+    {
+      "entryId": "ext-c1-d061-01",
+      "surfaceForm": "likeness",
+      "meaning": "hình ảnh giống người được thể hiện",
+      "type": "word",
+      "partOfSpeech": "noun",
+      "example": "The portrait achieved a likeness without copying every visible detail.",
+      "exampleTranslation": "Bức chân dung thể hiện được nét giống mà không sao chép mọi chi tiết nhìn thấy."
+    },
+    {
+      "entryId": "ext-c1-d061-02",
+      "surfaceForm": "sitter",
+      "meaning": "người ngồi làm mẫu vẽ chân dung",
+      "type": "word",
+      "partOfSpeech": "noun",
+      "example": "The sitter returned for a discussion rather than another formal pose.",
+      "exampleTranslation": "Người mẫu quay lại để trao đổi thay vì tạo dáng trang trọng lần nữa."
+    },
+    {
+      "entryId": "ext-c1-d061-03",
+      "surfaceForm": "commission",
+      "meaning": "đặt thực hiện một tác phẩm",
+      "type": "word",
+      "partOfSpeech": "verb",
+      "example": "They decided to commission a painting of the workshop rather than its founder.",
+      "exampleTranslation": "Họ quyết định đặt vẽ xưởng thay vì người sáng lập."
+    },
+    {
+      "entryId": "ext-c1-d061-04",
+      "surfaceForm": "unflattering",
+      "meaning": "không tôn vẻ đẹp hoặc hình ảnh",
+      "type": "word",
+      "partOfSpeech": "adjective",
+      "example": "An unflattering angle is not necessarily a more honest one.",
+      "exampleTranslation": "Góc nhìn không đẹp chưa chắc chân thật hơn."
+    },
+    {
+      "entryId": "ext-c1-d061-05",
+      "surfaceForm": "idealized",
+      "meaning": "được lý tưởng hóa",
+      "type": "word",
+      "partOfSpeech": "adjective",
+      "example": "The idealized landscape omitted the road that divided the fields.",
+      "exampleTranslation": "Phong cảnh được lý tưởng hóa bỏ đi con đường chia cánh đồng."
+    },
+    {
+      "entryId": "ext-c1-d061-06",
+      "surfaceForm": "selectivity",
+      "meaning": "tính chọn lọc",
+      "type": "word",
+      "partOfSpeech": "noun",
+      "example": "The apparent realism concealed the artist's selectivity.",
+      "exampleTranslation": "Vẻ chân thực bề ngoài che đi tính chọn lọc của họa sĩ."
+    },
+    {
+      "entryId": "ext-c1-d061-07",
+      "surfaceForm": "emphasis",
+      "meaning": "sự nhấn mạnh",
+      "type": "word",
+      "partOfSpeech": "noun",
+      "example": "A different emphasis would make the same expression seem thoughtful rather than cold.",
+      "exampleTranslation": "Cách nhấn khác sẽ khiến cùng một biểu cảm có vẻ trầm tư thay vì lạnh lùng."
+    },
+    {
+      "entryId": "ext-c1-d061-08",
+      "surfaceForm": "subjective",
+      "meaning": "mang tính chủ quan",
+      "type": "word",
+      "partOfSpeech": "adjective",
+      "example": "Calling the image severe is a subjective judgment, not a measurement.",
+      "exampleTranslation": "Gọi hình ảnh nghiêm nghị là đánh giá chủ quan, không phải phép đo."
+    },
+    {
+      "entryId": "ext-c1-d061-09",
+      "surfaceForm": "representative",
+      "meaning": "có tính đại diện",
+      "type": "word",
+      "partOfSpeech": "adjective",
+      "example": "She questioned whether one tired afternoon was representative of her life.",
+      "exampleTranslation": "Cô đặt câu hỏi liệu một buổi chiều mệt mỏi có đại diện cho đời mình không."
+    },
+    {
+      "entryId": "ext-c1-d061-10",
+      "surfaceForm": "resemblance",
+      "meaning": "sự giống nhau",
+      "type": "word",
+      "partOfSpeech": "noun",
+      "example": "The family recognized a resemblance that the sitter herself found uncomfortable.",
+      "exampleTranslation": "Gia đình nhận ra nét giống khiến chính người mẫu không thoải mái."
+    },
+    {
+      "entryId": "ext-c1-d061-11",
+      "surfaceForm": "interpretive",
+      "meaning": "thuộc về sự diễn giải",
+      "type": "word",
+      "partOfSpeech": "adjective",
+      "example": "Choosing a background was an interpretive decision with consequences for the whole picture.",
+      "exampleTranslation": "Chọn phông nền là quyết định diễn giải có tác động đến toàn bức tranh."
+    },
+    {
+      "entryId": "ext-c1-d061-12",
+      "surfaceForm": "reduction",
+      "meaning": "sự giản lược",
+      "type": "word",
+      "partOfSpeech": "noun",
+      "example": "Describing the character as merely proud was a reduction of a complicated person.",
+      "exampleTranslation": "Mô tả nhân vật chỉ là kiêu hãnh đã giản lược một con người phức tạp."
+    },
+    {
+      "entryId": "ext-c1-d061-13",
+      "surfaceForm": "distortion",
+      "meaning": "sự bóp méo",
+      "type": "word",
+      "partOfSpeech": "noun",
+      "example": "The exaggerated hands were a deliberate distortion, not a drawing error.",
+      "exampleTranslation": "Đôi bàn tay phóng đại là sự bóp méo có chủ ý, không phải lỗi vẽ."
+    },
+    {
+      "entryId": "ext-c1-d061-14",
+      "surfaceForm": "nuance",
+      "meaning": "sắc thái tinh tế",
+      "type": "word",
+      "partOfSpeech": "noun",
+      "example": "The smaller sketch preserved a nuance that disappeared in the larger version.",
+      "exampleTranslation": "Bản phác nhỏ giữ được sắc thái đã biến mất trong bản lớn."
+    },
+    {
+      "entryId": "ext-c1-d061-15",
+      "surfaceForm": "aesthetic",
+      "meaning": "thuộc về thẩm mỹ",
+      "type": "word",
+      "partOfSpeech": "adjective",
+      "example": "The change solved an aesthetic problem but created a practical one.",
+      "exampleTranslation": "Thay đổi giải quyết vấn đề thẩm mỹ nhưng tạo vấn đề thực tế."
+    },
+    {
+      "entryId": "ext-c1-d061-16",
+      "surfaceForm": "proportion",
+      "meaning": "tỷ lệ giữa các phần",
+      "type": "word",
+      "partOfSpeech": "noun",
+      "example": "A slight change in proportion made the room feel less welcoming.",
+      "exampleTranslation": "Thay đổi nhỏ về tỷ lệ khiến căn phòng có vẻ kém chào đón hơn."
+    },
+    {
+      "entryId": "ext-c1-d061-17",
+      "surfaceForm": "vanity",
+      "meaning": "lòng phù phiếm, sự quá coi trọng hình ảnh bản thân",
+      "type": "word",
+      "partOfSpeech": "noun",
+      "example": "He dismissed the request as vanity before asking what the client actually disliked.",
+      "exampleTranslation": "Anh gạt yêu cầu đi vì cho là phù phiếm trước khi hỏi khách thực sự không thích điều gì."
+    },
+    {
+      "entryId": "ext-c1-d061-18",
+      "surfaceForm": "characterization",
+      "meaning": "cách khắc họa nhân vật",
+      "type": "word",
+      "partOfSpeech": "noun",
+      "example": "The review praised the characterization while questioning the ending.",
+      "exampleTranslation": "Bài phê bình khen cách khắc họa nhân vật nhưng đặt câu hỏi về đoạn kết."
+    },
+    {
+      "entryId": "ext-c1-d061-19",
+      "surfaceForm": "artistic license",
+      "meaning": "quyền sáng tạo cho phép khác thực tế",
+      "type": "phrase",
+      "partOfSpeech": "noun phrase",
+      "example": "Artistic license explained the invented scene but did not make it historical evidence.",
+      "exampleTranslation": "Quyền sáng tạo giải thích cảnh được hư cấu nhưng không biến nó thành bằng chứng lịch sử."
+    },
+    {
+      "entryId": "ext-c1-d061-20",
+      "surfaceForm": "frame of reference",
+      "meaning": "hệ quy chiếu để hiểu và đánh giá",
+      "type": "phrase",
+      "partOfSpeech": "noun phrase",
+      "example": "Each approached the image from a different frame of reference.",
+      "exampleTranslation": "Mỗi người tiếp cận hình ảnh từ một hệ quy chiếu khác."
+    }
+  ],
+  "provenance": {
+    "sourceType": "original-gstudy-draft",
+    "authoringMethod": "AI-assisted original writing",
+    "sourceName": "GStudy original learning content",
+    "referenceUrl": null,
+    "attribution": "Original AI-assisted educational draft",
+    "license": "User-authorized public distribution after editorial approval, confirmed 2026-12-09. No standard open-source license or unrestricted third-party reuse is granted.",
+    "rightsStatus": "confirmed",
+    "reviewStatus": "approved",
+    "reviewedAt": "2026-12-09",
+    "reviewer": "/root",
+    "humanReview": "not-performed; user permits AI review",
+    "releaseEligible": true
+  }
+}

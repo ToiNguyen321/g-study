@@ -10,6 +10,7 @@ import type { ThemeMode } from '@/domain/entities/local-profile/theme-mode';
 import type { StudyWidgetPrivacyState } from '@/domain/entities/widget/study-widget';
 import type { TranslationKey } from '@/locales/i18n';
 import { useThemePreferenceState } from '@/styles/theme-provider';
+import { remoteUpdatesEnabled } from '@/presentation/features/remote-updates/use-updates';
 
 export const appearanceLabels = {
   system: 'settings.appearance.system',
@@ -112,7 +113,10 @@ export function useSettingsViewModel() {
     openOfflinePronunciation: () =>
       navigation?.navigate('OfflinePronunciation'),
     openOfflineTranslation: () => navigation?.navigate('OfflineTranslation'),
-    openLearningContent: () => navigation?.navigate('Catalog'),
+    openLearningContent: () =>
+      navigation?.navigate(
+        remoteUpdatesEnabled ? 'LearningDownloads' : 'Catalog',
+      ),
     preference,
     systemAppearanceKey,
     languageProfile,

@@ -117,6 +117,21 @@ describe('device-local study reminder flow', () => {
     );
     expect(f.state().scheduledIds).toEqual([]);
   });
+  it('opens Review from an explicit action on a valid daily slot, preserving stale/disabled/capability guards', async () => {
+    const f = fixture();
+    f.permission('granted');
+    await f.service.update(scope, 'vi', { dailyStudyEnabled: true });
+    const revision = f.state().preferences!.revision;
+    f.tap({ ...scope, revision, target: 'today' });
+    expect(await f.service.consumeTap(scope, true)).toBe('today');
+    f.tap({ ...scope, revision, target: 'today', openReview: true });
+    expect(await f.service.consumeTap(scope, true)).toBe('review');
+    f.tap({ ...scope, revision, target: 'today', openReview: true });
+    expect(await f.service.consumeTap(scope, false)).toBe('today');
+    await f.service.update(scope, 'vi', { dailyStudyEnabled: false });
+    f.tap({ ...scope, revision, target: 'today', openReview: true });
+    expect(await f.service.consumeTap(scope, true)).toBe('today');
+  });
   it('rejects invalid local times before prompting or writing', async () => {
     const f = fixture();
     await expect(

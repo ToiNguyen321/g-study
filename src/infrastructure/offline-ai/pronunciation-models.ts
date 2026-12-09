@@ -4,11 +4,12 @@ import nativePronunciation from '@/specs/NativeGStudyPronunciation';
 import type { PronunciationRuntime } from '@/domain/services/pronunciation';
 import type { PinnedModelPack } from './model-pack';
 import publishedPack from './pronunciation-catalog.json';
+import releasePolicy from './pronunciation-release-policy.json';
 import { createNativeModelPackInstaller } from './native-model-pack';
 import { createNativePronunciation } from './native-pronunciation';
 
 /** Published resource preview, anonymously downloaded and SHA-256 verified.
- * Keep quality approval independent; only Debug builds permit unreviewed QA.
+ * Keep quality approval independent from the owner-approved experimental release.
  */
 export const pronunciationPackCatalog: readonly PinnedModelPack[] = [
   publishedPack,
@@ -23,7 +24,7 @@ export function createPronunciationModels(
   qualityApproved: boolean,
   qaPreview = false,
 ) {
-  // Debug QA permission permits recording tests; it does not approve model quality.
+  // Explicit experimental access permits scoring; it never marks model quality as approved.
   const assessmentEnabled = qualityApproved || qaPreview;
   let pending: ReturnType<typeof createNativeModelPackInstaller> | undefined;
   const load = () => {
@@ -128,5 +129,8 @@ export function createPronunciationModels(
 export const pronunciationModels = createPronunciationModels(
   pronunciationPackCatalog,
   false,
-  __DEV__,
+  // Owner approved an experimental production channel on 2026-12-08.
+  // Keep qualityApproved=false; the existing preview flag requires the visible notice.
+  __DEV__ ||
+    (releasePolicy.channel === 'experimental' && releasePolicy.noticeRequired),
 );

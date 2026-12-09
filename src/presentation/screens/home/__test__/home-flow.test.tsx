@@ -23,9 +23,11 @@ describe('[Home] Study entry points', () => {
   it('offers one practice entry before the first reading and resumes the saved sentence after studying', async () => {
     const root = await render(<App />);
     const skip = findNative(root, 'onboarding.skip')[0];
-    expect(StyleSheet.flatten(skip.props.style)?.borderWidth).toBeGreaterThan(
-      0,
-    );
+    expect(skip.props.accessibilityRole).toBe('button');
+    expect(skip.props.accessibilityLabel).toBe(translate('onboarding.skip'));
+    expect(
+      StyleSheet.flatten(skip.props.style)?.minHeight,
+    ).toBeGreaterThanOrEqual(48);
     await press(skip);
 
     expect(findNative(root, 'today.sample')).toHaveLength(1);

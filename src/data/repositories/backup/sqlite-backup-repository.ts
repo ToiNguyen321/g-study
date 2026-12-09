@@ -13,6 +13,19 @@ import type {
 } from '@/domain/entities/backup/backup';
 
 const tableColumns = {
+  daily_english_preferences: [
+    'owner_id',
+    'language_profile_id',
+    'enabled',
+    'show_translation',
+    'rotation',
+  ],
+  daily_english_snapshots: [
+    'owner_id',
+    'language_profile_id',
+    'local_date',
+    'snapshot',
+  ],
   study_preferences: [
     'owner_id',
     'language_profile_id',
@@ -453,6 +466,8 @@ const tableColumns = {
 type TableName = keyof typeof tableColumns;
 
 const deleteOrder: TableName[] = [
+  'daily_english_preferences',
+  'daily_english_snapshots',
   'study_segments',
   'study_preferences',
   'catalog_deck_links',
@@ -556,6 +571,16 @@ export function createSqliteBackupRepository(
             throw new Error('Missing app settings.');
           }
           data = {
+            dailyEnglishPreferences: await selectTable(
+              tx,
+              'daily_english_preferences',
+              ownerId,
+            ),
+            dailyEnglishSnapshots: await selectTable(
+              tx,
+              'daily_english_snapshots',
+              ownerId,
+            ),
             localProfile: owner,
             languageProfiles: await selectTable(
               tx,
@@ -683,6 +708,16 @@ export function createSqliteBackupRepository(
               onboarding_material_id: null,
             },
           ]);
+          await insertRows(
+            tx,
+            'daily_english_preferences',
+            data.dailyEnglishPreferences ?? [],
+          );
+          await insertRows(
+            tx,
+            'daily_english_snapshots',
+            data.dailyEnglishSnapshots ?? [],
+          );
           await insertRows(
             tx,
             'study_preferences',

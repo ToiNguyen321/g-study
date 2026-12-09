@@ -25,5 +25,13 @@ class MainActivity : ReactActivity() {
    * which allows you to enable New Architecture with a single boolean flags [fabricEnabled]
    */
   override fun createReactActivityDelegate(): ReactActivityDelegate =
-      DefaultReactActivityDelegate(this, mainComponentName, fabricEnabled)
+      object : DefaultReactActivityDelegate(this, mainComponentName, fabricEnabled) {
+        // Match iOS launch props: JS must compare the installed native build, not package.json.
+        override fun getLaunchOptions(): Bundle = Bundle().apply {
+          putBundle("buildInfo", Bundle().apply {
+            putString("version", BuildConfig.VERSION_NAME)
+            putString("build", BuildConfig.VERSION_CODE.toString())
+          })
+        }
+      }
 }

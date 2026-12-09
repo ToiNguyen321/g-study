@@ -49,7 +49,7 @@ test('nâng schema 5 giữ dữ liệu học và cấu hình AI mặc định t�
     await database.execute('DROP TABLE ai_cache');
     await migrateLocalDatabase(database);
     expect((await database.execute('PRAGMA user_version')).rows).toEqual([
-      { user_version: 31 },
+      { user_version: 35 },
     ]);
     expect(
       (await database.execute('SELECT cache_key FROM ai_cache')).rows,

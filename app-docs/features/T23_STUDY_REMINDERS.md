@@ -80,4 +80,6 @@ Schedule/reconcile khi user đổi preference, foreground, restore, timezone/tim
 
 ## 8. Quyết định và giới hạn
 
+Extension: [T29](T29_STUDY_REMINDER_ACTIVITIES.md) bổ sung action “Ôn tập” trên notification. Body tap vẫn dùng đích gốc; action mở Review sau cùng các guard. T29 sở hữu delta category/mailbox và Live Activity ôn từ, không đổi policy lịch/consent T23.
+
 T23 P1, chỉ làm khi không kéo dài release. Không dùng Gemini, không backend, không quyền nền quá mức, không hứa lịch đúng phút. T13 vẫn là owner release; nếu thiếu native capability thì tắt T23, không ảnh hưởng T21/T22. Không đổi signing, publish hoặc thêm package chưa được phép. Không giả kết quả; source/OS capability chưa xác minh trong lượt docs.

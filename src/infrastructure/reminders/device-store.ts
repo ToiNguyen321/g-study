@@ -144,6 +144,7 @@ export const reminderStore = {
       languageProfileId: tap.languageProfileId,
       revision: tap.revision,
       target: tap.target,
+      openReview: tap.openReview === true,
     };
   },
 };

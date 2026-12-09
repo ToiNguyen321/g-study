@@ -1,6 +1,7 @@
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core';
 import {
   faArrowDown,
+  faBell,
   faBackwardStep,
   faBoxArchive,
   faBookOpen,
@@ -15,6 +16,7 @@ import {
   faCloudArrowDown,
   faEye,
   faFilter,
+  faFolderOpen,
   faGear,
   faHeadphones,
   faHighlighter,
@@ -31,6 +33,7 @@ import {
   faPenToSquare,
   faPlay,
   faPlus,
+  faQuoteLeft,
   faRepeat,
   faRotate,
   faTextHeight,
@@ -52,6 +55,8 @@ import type { TranslationKey } from '@/locales/i18n';
 import { styles } from './styles';
 
 const iconDefinitions = {
+  bell: faBell,
+  quote: faQuoteLeft,
   add: faPlus,
   appearanceSystem: faCircleHalfStroke,
   sun: faSun,
@@ -60,6 +65,7 @@ const iconDefinitions = {
   back: faChevronLeft,
   backup: faCloudArrowDown,
   bookOpen: faBookOpen,
+  folder: faFolderOpen,
   check: faCheck,
   chevronRight: faChevronRight,
   close: faXmark,

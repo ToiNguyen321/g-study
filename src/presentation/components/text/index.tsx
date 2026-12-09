@@ -24,6 +24,7 @@ type TextAlign = 'left' | 'center' | 'right';
 
 type TextProps = Pick<
   NativeTextProps,
+  | 'accessibilityLanguage'
   | 'accessibilityRole'
   | 'accessibilityLiveRegion'
   | 'ellipsizeMode'

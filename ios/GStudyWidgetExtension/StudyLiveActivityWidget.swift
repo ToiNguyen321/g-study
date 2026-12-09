@@ -98,3 +98,66 @@ struct StudyLiveActivityWidget: Widget {
 }
 #endif
 
+
+#if canImport(ActivityKit)
+@available(iOSApplicationExtension 16.2, *)
+struct ReviewLiveActivityWidget: Widget {
+  private let reviewURL = URL(string: "gstudy://review")!
+
+  var body: some WidgetConfiguration {
+    ActivityConfiguration(for: ReviewActivityAttributes.self) { context in
+      HStack(spacing: 16) {
+        Image(systemName: "rectangle.stack.fill")
+          .font(.largeTitle)
+          .foregroundColor(WidgetTheme.primary)
+          .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 8) {
+          Text(context.state.vietnamese ? "Ôn từ cùng GStudy" : "Review with GStudy")
+            .font(.headline)
+          if !context.isStale {
+            Text(context.state.vietnamese
+              ? "Đã ôn \(context.state.reviewed)/\(context.state.total) thẻ"
+              : "\(context.state.reviewed)/\(context.state.total) cards reviewed")
+              .font(.subheadline)
+              .foregroundColor(.secondary)
+            ProgressView(value: Double(context.state.reviewed), total: Double(max(1, context.state.total)))
+              .tint(WidgetTheme.primary)
+          }
+          Link(destination: reviewURL) {
+            Label(context.state.vietnamese ? "Tiếp tục ôn" : "Continue review", systemImage: "arrow.right")
+              .font(.subheadline.weight(.semibold))
+              .padding(.horizontal, 16)
+              .padding(.vertical, 8)
+              .background(WidgetTheme.primary, in: Capsule())
+              .foregroundColor(.white)
+          }
+        }
+        Spacer(minLength: 0)
+      }
+      .padding(16)
+      .activityBackgroundTint(Color(.systemBackground))
+      .widgetURL(reviewURL)
+    } dynamicIsland: { context in
+      DynamicIsland {
+        DynamicIslandExpandedRegion(.leading) {
+          Label("GStudy", systemImage: "rectangle.stack.fill").foregroundColor(WidgetTheme.primary)
+        }
+        DynamicIslandExpandedRegion(.trailing) {
+          if !context.isStale { Text("\(context.state.reviewed)/\(context.state.total)") }
+        }
+        DynamicIslandExpandedRegion(.bottom) {
+          Link(context.state.vietnamese ? "Tiếp tục ôn →" : "Continue review →", destination: reviewURL)
+            .foregroundColor(WidgetTheme.primary)
+        }
+      } compactLeading: {
+        Image(systemName: "rectangle.stack.fill").foregroundColor(WidgetTheme.primary)
+      } compactTrailing: {
+        Text(context.isStale ? "—" : "\(context.state.reviewed)/\(context.state.total)")
+      } minimal: {
+        Image(systemName: "rectangle.stack.fill")
+      }
+      .widgetURL(reviewURL)
+    }
+  }
+}
+#endif

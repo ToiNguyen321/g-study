@@ -19,7 +19,7 @@ it('opens reminder settings off, asks consent before permission, preserves faile
   const root = await render(<App />);
   const skip = findNative(root, 'onboarding.skip')[0];
   if (skip) await press(skip);
-  await press(findNative(root, 'home.settings')[0]);
+  await press(findNative(root, 'navigation.tab.settings')[0]);
   await press(findNative(root, 'settings.reminders')[0]);
   expect(findNative(root, 'reminders.study.switch')[0].props.value).toBe(false);
   expect(adapter.requestPermission).not.toHaveBeenCalled();

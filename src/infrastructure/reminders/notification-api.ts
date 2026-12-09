@@ -14,6 +14,8 @@ export const reminderIds = [
   'gstudy.reminder.review',
 ] as const;
 export const reminderChannel = 'gstudy.local-study.v1';
+export const reminderCategory = 'gstudy.reminder.actions.v1';
+export const reminderAction = 'gstudy.reminder.open';
 export const reminderSource = 'gstudy.local-reminder.v1';
 export const deviceTimeZone = () =>
   `${

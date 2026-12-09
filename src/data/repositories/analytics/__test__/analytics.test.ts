@@ -176,6 +176,24 @@ test('practice ratings and Undo are distinct from scheduled logs; duplicate word
   }
 });
 
+/** Reconstruct schema 31 before lowering user_version; T30 tables cannot exist in a historical fixture. */
+async function removeRemoteTablesForLegacyFixture(
+  database: Parameters<typeof migrateLocalDatabase>[0],
+) {
+  for (const table of [
+    'daily_english_snapshots',
+    'daily_english_preferences',
+    'daily_english_cache',
+    'remote_pack_stage',
+    'remote_download_job',
+    'remote_learning_items',
+    'remote_update_cache',
+    'remote_update_preferences',
+    'remote_update_notices',
+  ])
+    await database.execute(`DROP TABLE ${table}`);
+}
+
 test('migration 27 rollback preserves schema 26 and retry succeeds without losing the owner', async () => {
   const connection = openTestDatabase();
   try {
@@ -198,6 +216,7 @@ test('migration 27 rollback preserves schema 26 and retry succeeds without losin
     await connection.database.execute(
       'ALTER TABLE assessments DROP COLUMN pronunciation_job_id',
     );
+    await removeRemoteTablesForLegacyFixture(connection.database);
     await connection.database.execute('PRAGMA user_version=26');
     await connection.database.execute(
       'CREATE TABLE study_segments(conflict TEXT)',
@@ -218,7 +237,7 @@ test('migration 27 rollback preserves schema 26 and retry succeeds without losin
     await migrateLocalDatabase(connection.database);
     expect(
       (await connection.database.execute('PRAGMA user_version')).rows,
-    ).toEqual([{ user_version: 31 }]);
+    ).toEqual([{ user_version: 34 }]);
     expect(
       (await connection.database.execute('SELECT id FROM local_profiles')).rows,
     ).toEqual([{ id: w.value.profile.id }]);
@@ -269,6 +288,7 @@ test('migration 28 restores History on early schema 27 without rewriting existin
     await connection.database.execute(
       'ALTER TABLE assessments DROP COLUMN pronunciation_job_id',
     );
+    await removeRemoteTablesForLegacyFixture(connection.database);
     await connection.database.execute('PRAGMA user_version = 27');
 
     await expect(repo.history(null, 'dictation', null, 7)).rejects.toThrow(
@@ -289,7 +309,7 @@ test('migration 28 restores History on early schema 27 without rewriting existin
     ).toEqual([]);
     expect(
       (await connection.database.execute('PRAGMA user_version')).rows,
-    ).toEqual([{ user_version: 31 }]);
+    ).toEqual([{ user_version: 34 }]);
   } finally {
     connection.close();
   }
@@ -336,6 +356,7 @@ test('migration 29 restores checkpoint writes on the early simulator schema', as
     await connection.database.execute(
       'ALTER TABLE assessments DROP COLUMN pronunciation_job_id',
     );
+    await removeRemoteTablesForLegacyFixture(connection.database);
     await connection.database.execute('PRAGMA user_version = 28');
     await expect(
       repo.saveSegment({ ...segment, id: 'new-segment' }),

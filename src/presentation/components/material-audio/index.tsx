@@ -131,7 +131,7 @@ function MaterialAudioPanel({
           onChange={model.setSpeed}
         />
       ),
-      { titleKey: 'sampleAudio.speed' },
+      { titleKey: 'sampleAudio.speed', scroll: false },
     );
   }
 

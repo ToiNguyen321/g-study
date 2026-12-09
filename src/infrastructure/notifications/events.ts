@@ -5,6 +5,7 @@ import { reminderStore } from '@/infrastructure/reminders/device-store';
 import {
   notificationApi,
   reminderIds,
+  reminderAction,
   reminderSource,
 } from '@/infrastructure/reminders/notification-api';
 
@@ -19,13 +20,16 @@ let externalTap: Notification | null = null;
  * getInitialNotification is one-shot, so its result must not disappear in the local-reminder branch.
  * This is an in-memory inbox only; no remote payload is written into reminder or learning storage.
  */
-function receiveTap(notification: Notification | undefined): Promise<void> {
+function receiveTap(
+  notification: Notification | undefined,
+  actionId?: string,
+): Promise<void> {
   if (!notification) return Promise.resolve();
   if (
     reminderIds.some(id => id === notification.id) &&
     notification.data?.source === reminderSource
   )
-    return capture(notification);
+    return capture(notification, actionId === reminderAction);
   externalTap = notification;
   externalTapListeners.forEach(listener => listener());
   return Promise.resolve();
@@ -43,7 +47,7 @@ export function subscribeExternalNotificationTaps(listener: () => void) {
 }
 
 /** Only local-reminder data is allowlisted here. Future Firebase routing belongs beside this branch, not in reminder business logic. */
-function capture(notification: Notification | undefined) {
+function capture(notification: Notification | undefined, openReview = false) {
   if (
     !notification ||
     !reminderIds.some(id => id === notification.id) ||
@@ -64,9 +68,10 @@ function capture(notification: Notification | undefined) {
     ownerId: data.ownerId,
     languageProfileId: data.languageProfileId,
     revision: Number(data.revision),
+    openReview,
     target: data.target,
   };
-  const key = `${notification.id}:${data.ownerId}:${data.languageProfileId}:${data.revision}`;
+  const key = `${notification.id}:${data.ownerId}:${data.languageProfileId}:${data.revision}:${openReview}`;
   const at = Date.now();
   if (previous?.key === key && at - previous.at < 1500)
     return Promise.resolve();
@@ -94,16 +99,28 @@ export function registerNotificationEvents() {
       return;
     }
     sdk.default.onBackgroundEvent(async event => {
-      if (event.type === sdk.EventType.PRESS)
-        await receiveTap(event.detail.notification);
+      if (
+        event.type === sdk.EventType.PRESS ||
+        (event.type === sdk.EventType.ACTION_PRESS &&
+          event.detail.pressAction?.id === reminderAction)
+      )
+        await receiveTap(
+          event.detail.notification,
+          event.detail.pressAction?.id,
+        );
     });
     sdk.default.onForegroundEvent(event => {
-      if (event.type === sdk.EventType.PRESS)
-        void receiveTap(event.detail.notification);
+      if (
+        event.type === sdk.EventType.PRESS ||
+        (event.type === sdk.EventType.ACTION_PRESS &&
+          event.detail.pressAction?.id === reminderAction)
+      )
+        receiveTap(event.detail.notification, event.detail.pressAction?.id);
     });
     if (Platform.OS === 'android') {
       const initial = await sdk.default.getInitialNotification();
-      if (initial) await receiveTap(initial.notification);
+      if (initial)
+        await receiveTap(initial.notification, initial.pressAction?.id);
     }
   })().catch(cause => {
     pendingFailure = cause;

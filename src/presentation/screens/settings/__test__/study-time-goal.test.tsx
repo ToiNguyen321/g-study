@@ -27,7 +27,7 @@ test('Settings loads the saved minute goal, keeps a failed draft and saves the o
     languageProfileId: workspace.value.languageProfile.id,
   });
   await goals.setGoal(45);
-  await press(findNative(root, 'home.settings')[0]);
+  await press(findNative(root, 'navigation.tab.settings')[0]);
 
   const db = mockConnection.database;
   const execute = db.execute.bind(db);

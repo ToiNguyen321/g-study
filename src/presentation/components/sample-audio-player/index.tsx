@@ -94,7 +94,7 @@ export function SampleAudioPlayer({
           onChange={next => control('speed', next)}
         />
       ),
-      { titleKey: 'sampleAudio.speed' },
+      { titleKey: 'sampleAudio.speed', scroll: false },
     );
   }
 

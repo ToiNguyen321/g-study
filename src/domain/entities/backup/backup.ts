@@ -40,6 +40,8 @@ export type BackupAssetRow = {
 };
 
 export type BackupData = {
+  dailyEnglishPreferences?: Record<string, unknown>[];
+  dailyEnglishSnapshots?: Record<string, unknown>[];
   studyPreferences?: Record<string, unknown>[];
   studySegments?: Record<string, unknown>[];
   catalogDeckLinks?: Record<string, unknown>[];

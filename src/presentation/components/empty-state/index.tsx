@@ -1,3 +1,4 @@
+import type { IconName } from '@/presentation/components/icon';
 import { Icon } from '@/presentation/components/icon';
 import type { TranslationKey } from '@/locales/i18n';
 import { Block } from '@/presentation/components/block';
@@ -7,11 +8,13 @@ import { Text } from '@/presentation/components/text';
 
 /** Renders an empty state with optional details and one contextual action. */
 export function EmptyState({
+  icon = 'library',
   titleKey,
   descriptionKey,
   action,
   testID,
 }: {
+  icon?: IconName;
   titleKey: TranslationKey;
   descriptionKey?: TranslationKey;
   action?: { labelKey: TranslationKey; onPress: () => void; testID?: string };
@@ -20,7 +23,7 @@ export function EmptyState({
   return (
     <Card testID={testID}>
       <Block gap="md">
-        <Icon name="library" tone="secondary" size="lg" />
+        <Icon name={icon} tone="secondary" size="lg" />
         <Text
           t18n={titleKey}
           variant="sectionTitle"

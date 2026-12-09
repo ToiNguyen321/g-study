@@ -57,6 +57,16 @@ test('thêm từ offline, thêm nghĩa rồi đổi trạng thái, lưu trữ v�
   if (onboardingSkip) await press(onboardingSkip);
   await openTab(root, 'vocabulary.title');
   await tap(root, 'vocabulary.add');
+  await tap(root, 'vocabulary.editor.type.idiom');
+  expect(
+    findNative(root, 'vocabulary.editor.type.idiom')[0].props
+      .accessibilityLabel,
+  ).toBe(translate('vocabulary.type.idiom'));
+  expect(
+    findNative(root, 'vocabulary.editor.type.idiom')[0].props.accessibilityState
+      .selected,
+  ).toBe(true);
+  await tap(root, 'vocabulary.editor.type.word');
   const save = () => findNative(root, 'vocabulary.editor.save')[0];
   expect(save().props.accessibilityState.disabled).toBe(true);
   await enter(root, 'vocabulary.editor.term', 'learning');
@@ -271,7 +281,7 @@ test('Settings shows the offline dictionary entry with no published pack', async
   const skip = findNative(root, 'onboarding.skip')[0];
   if (skip) await press(skip);
   await openTab(root, 'home.title');
-  await tap(root, 'home.settings');
+  await tap(root, 'navigation.tab.settings');
   await tap(root, 'settings.dictionary.offline');
   expect(findNative(root, 'dictionary.screen')).toHaveLength(1);
   expect(findNative(root, 'dictionary.install')).toHaveLength(0);

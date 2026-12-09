@@ -1,3 +1,4 @@
+import { validDailyBackup } from '@/domain/daily-english/backup';
 import { validAnalyticsBackup } from '@/domain/analytics/backup';
 import { validLearningBackup } from '@/domain/learning/backup';
 import { sampleAudioMaxBytes } from '@/domain/entities/audio/sample-audio';
@@ -297,6 +298,8 @@ function validateData(
     return backupFailure('invalidData');
   }
   const arrayKeys = [
+    'dailyEnglishPreferences',
+    'dailyEnglishSnapshots',
     'studyPreferences',
     'studySegments',
     'catalogDeckLinks',
@@ -332,6 +335,7 @@ function validateData(
   const parsedArrays: Record<string, Record<string, unknown>[]> = {};
   for (const key of arrayKeys) {
     const arr =
+      (key.startsWith('dailyEnglish') && raw[key] === undefined) ||
       (schemaVersion < 21 &&
         (key === 'studyPreferences' || key === 'studySegments')) ||
       (schemaVersion < 20 &&
@@ -368,6 +372,7 @@ function validateData(
   );
   if (pronunciation.kind === 'left') return backupFailure(pronunciation.code);
   parsedArrays.assessments = pronunciation.assessments;
+  if (!validDailyBackup(parsedArrays)) return backupFailure('invalidData');
   if (!validLearningBackup(parsedArrays)) return backupFailure('invalidData');
   if (!validAnalyticsBackup(parsedArrays, ownerId, manifest.exportedAt))
     return backupFailure('invalidData');
@@ -486,6 +491,8 @@ function validateData(
   return {
     kind: 'right',
     value: {
+      dailyEnglishPreferences: parsedArrays.dailyEnglishPreferences,
+      dailyEnglishSnapshots: parsedArrays.dailyEnglishSnapshots,
       studyPreferences: parsedArrays.studyPreferences,
       studySegments: parsedArrays.studySegments,
       catalogDeckLinks: parsedArrays.catalogDeckLinks,

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { PanResponder, Pressable, View } from 'react-native';
+import { PanResponder, Pressable, ScrollView, View } from 'react-native';
 
 import {
   clampPlaybackSpeed,
@@ -23,6 +23,8 @@ const speedTicks = Array.from({ length: speedTickCount }, (_, index) =>
 /**
  * YouTube-inspired vertical playback speed selector supporting 0.05x steps in [0.75, 1.5],
  * +/- fine adjustment buttons, and quick preset pills.
+ * Owns its scroll viewport so vertical drags lock scrolling until release/cancel.
+ * Popup callers must use `scroll: false` to avoid a competing outer scroll view.
  */
 export function PlaybackSpeedPicker({
   initialSpeed,
@@ -32,6 +34,7 @@ export function PlaybackSpeedPicker({
   onChange: (speed: number) => void;
 }) {
   const [speed, setSpeed] = useState(() => clampPlaybackSpeed(initialSpeed));
+  const [dragging, setDragging] = useState(false);
   const trackHeight = useRef(0);
   const grantY = useRef(0);
   const lastEmitted = useRef(speed);
@@ -69,12 +72,15 @@ export function PlaybackSpeedPicker({
         onMoveShouldSetPanResponder: () => true,
         onPanResponderTerminationRequest: () => false,
         onPanResponderGrant: event => {
+          setDragging(true);
           grantY.current = event.nativeEvent.locationY;
           commitFromY(grantY.current);
         },
         onPanResponderMove: (_event, gestureState) => {
           commitFromY(grantY.current + gestureState.dy);
         },
+        onPanResponderRelease: () => setDragging(false),
+        onPanResponderTerminate: () => setDragging(false),
       }),
     // Only uses refs and pure state setters.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -88,115 +94,131 @@ export function PlaybackSpeedPicker({
   const atMax = speed >= playbackSpeedMax;
 
   return (
-    <View style={styles.root}>
-      <View style={styles.sliderColumn}>
-        <Text variant="caption" tone="secondary">
-          {formatPlaybackSpeed(playbackSpeedMax)}
-        </Text>
-        <View
-          {...panResponder.panHandlers}
-          accessible
-          accessibilityRole="adjustable"
-          accessibilityLabel={translate('sampleAudio.speed')}
-          accessibilityValue={{
-            min: Math.round(playbackSpeedMin * 100),
-            max: Math.round(playbackSpeedMax * 100),
-            now: Math.round(speed * 100),
-            text: formatPlaybackSpeed(speed),
-          }}
-          accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-          onAccessibilityAction={({ nativeEvent }) =>
-            commitSpeed(
-              speed +
-                (nativeEvent.actionName === 'increment'
-                  ? playbackSpeedStep
-                  : -playbackSpeedStep),
-            )
-          }
-          onLayout={({ nativeEvent }) => {
-            trackHeight.current = nativeEvent.layout.height;
-          }}
-          style={styles.sliderHitTarget}
-          testID="playbackSpeed.slider"
-        >
-          <View style={styles.track} pointerEvents="none">
-            <View style={styles.fill(percent)} />
-            {speedTicks.map(tick => (
-              <View key={tick} style={styles.tick(tick <= speed)} />
-            ))}
+    <ScrollView
+      style={styles.viewport}
+      scrollEnabled={!dragging}
+      keyboardShouldPersistTaps="handled"
+      contentInsetAdjustmentBehavior="never"
+      automaticallyAdjustsScrollIndicatorInsets={false}
+      testID="playbackSpeed.scroll"
+    >
+      <View style={styles.root}>
+        <View style={styles.sliderColumn}>
+          <Text variant="caption" tone="secondary">
+            {formatPlaybackSpeed(playbackSpeedMax)}
+          </Text>
+          <View
+            {...panResponder.panHandlers}
+            // Lock on touch-down, before native scrolling can claim the first vertical move.
+            onTouchStart={() => setDragging(true)}
+            onTouchEnd={() => setDragging(false)}
+            onTouchCancel={() => setDragging(false)}
+            accessible
+            accessibilityRole="adjustable"
+            accessibilityLabel={translate('sampleAudio.speed')}
+            accessibilityValue={{
+              min: Math.round(playbackSpeedMin * 100),
+              max: Math.round(playbackSpeedMax * 100),
+              now: Math.round(speed * 100),
+              text: formatPlaybackSpeed(speed),
+            }}
+            accessibilityActions={[
+              { name: 'increment' },
+              { name: 'decrement' },
+            ]}
+            onAccessibilityAction={({ nativeEvent }) =>
+              commitSpeed(
+                speed +
+                  (nativeEvent.actionName === 'increment'
+                    ? playbackSpeedStep
+                    : -playbackSpeedStep),
+              )
+            }
+            onLayout={({ nativeEvent }) => {
+              trackHeight.current = nativeEvent.layout.height;
+            }}
+            style={styles.sliderHitTarget}
+            testID="playbackSpeed.slider"
+          >
+            <View style={styles.track} pointerEvents="none">
+              <View style={styles.fill(percent)} />
+              {speedTicks.map(tick => (
+                <View key={tick} style={styles.tick(tick <= speed)} />
+              ))}
+            </View>
+            <View style={styles.thumb(percent)} pointerEvents="none" />
           </View>
-          <View style={styles.thumb(percent)} pointerEvents="none" />
+          <Text variant="caption" tone="secondary">
+            {formatPlaybackSpeed(playbackSpeedMin)}
+          </Text>
         </View>
-        <Text variant="caption" tone="secondary">
-          {formatPlaybackSpeed(playbackSpeedMin)}
-        </Text>
-      </View>
 
-      <View style={styles.controlsColumn}>
-        <Text variant="display" align="center" testID="playbackSpeed.value">
-          {`${speed.toFixed(2)}×`}
-        </Text>
-        <View style={styles.stepperRow}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={translate('sampleAudio.speed.decrease')}
-            accessibilityState={{ disabled: atMin }}
-            disabled={atMin}
-            onPress={() => commitSpeed(speed - playbackSpeedStep)}
-            style={({ pressed }) => [
-              styles.stepButton(atMin),
-              !atMin && pressed && styles.stepPressed,
-            ]}
-            testID="playbackSpeed.decrease"
-          >
-            <Text variant="cardTitle" tone={atMin ? 'disabled' : 'primary'}>
-              −
-            </Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={translate('sampleAudio.speed.increase')}
-            accessibilityState={{ disabled: atMax }}
-            disabled={atMax}
-            onPress={() => commitSpeed(speed + playbackSpeedStep)}
-            style={({ pressed }) => [
-              styles.stepButton(atMax),
-              !atMax && pressed && styles.stepPressed,
-            ]}
-            testID="playbackSpeed.increase"
-          >
-            <Text variant="cardTitle" tone={atMax ? 'disabled' : 'primary'}>
-              +
-            </Text>
-          </Pressable>
-        </View>
-        <View style={styles.presetsColumn}>
-          {playbackSpeedPresets.map(preset => {
-            const selected = speed === preset;
-            return (
-              <Pressable
-                key={preset}
-                accessibilityRole="button"
-                accessibilityLabel={formatPlaybackSpeed(preset)}
-                accessibilityState={{ selected }}
-                onPress={() => commitSpeed(preset)}
-                style={({ pressed }) => [
-                  styles.presetButton(selected),
-                  !selected && pressed && styles.stepPressed,
-                ]}
-                testID={`playbackSpeed.preset.${preset}`}
-              >
-                <Text
-                  variant="label"
-                  tone={selected ? 'onSelected' : 'secondary'}
+        <View style={styles.controlsColumn}>
+          <Text variant="display" align="center" testID="playbackSpeed.value">
+            {`${speed.toFixed(2)}×`}
+          </Text>
+          <View style={styles.stepperRow}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={translate('sampleAudio.speed.decrease')}
+              accessibilityState={{ disabled: atMin }}
+              disabled={atMin}
+              onPress={() => commitSpeed(speed - playbackSpeedStep)}
+              style={({ pressed }) => [
+                styles.stepButton(atMin),
+                !atMin && pressed && styles.stepPressed,
+              ]}
+              testID="playbackSpeed.decrease"
+            >
+              <Text variant="cardTitle" tone={atMin ? 'disabled' : 'primary'}>
+                −
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={translate('sampleAudio.speed.increase')}
+              accessibilityState={{ disabled: atMax }}
+              disabled={atMax}
+              onPress={() => commitSpeed(speed + playbackSpeedStep)}
+              style={({ pressed }) => [
+                styles.stepButton(atMax),
+                !atMax && pressed && styles.stepPressed,
+              ]}
+              testID="playbackSpeed.increase"
+            >
+              <Text variant="cardTitle" tone={atMax ? 'disabled' : 'primary'}>
+                +
+              </Text>
+            </Pressable>
+          </View>
+          <View style={styles.presetsColumn}>
+            {playbackSpeedPresets.map(preset => {
+              const selected = speed === preset;
+              return (
+                <Pressable
+                  key={preset}
+                  accessibilityRole="button"
+                  accessibilityLabel={formatPlaybackSpeed(preset)}
+                  accessibilityState={{ selected }}
+                  onPress={() => commitSpeed(preset)}
+                  style={({ pressed }) => [
+                    styles.presetButton(selected),
+                    !selected && pressed && styles.stepPressed,
+                  ]}
+                  testID={`playbackSpeed.preset.${preset}`}
                 >
-                  {formatPlaybackSpeed(preset)}
-                </Text>
-              </Pressable>
-            );
-          })}
+                  <Text
+                    variant="label"
+                    tone={selected ? 'onSelected' : 'secondary'}
+                  >
+                    {formatPlaybackSpeed(preset)}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
       </View>
-    </View>
+    </ScrollView>
   );
 }

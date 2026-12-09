@@ -28,7 +28,10 @@ export function Dialog({
       style={[styles.safeArea, popup ? styles.scrim : styles.panel]}
     >
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        // Android edge-to-edge Modal windows can keep their full layout height
+        // despite adjustResize. Shrink this viewport so form fields can scroll
+        // and fixed save/discard footers remain above the IME.
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={popup ? styles.center : styles.root}
       >
         {popup && (entry.options.dismissOnBackdrop ?? true) && (

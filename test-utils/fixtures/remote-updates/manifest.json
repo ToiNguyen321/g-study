@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "app": {
+    "ios": null,
+    "android": null
+  },
+  "learningContent": {
+    "path": "learning-content/en-vi/catalog.json",
+    "catalogVersion": "0.1.0",
+    "byteLength": 14768,
+    "sha256": "c28d64db1d5db713c1ff0a1ea3d172c77c1625b49aceba36a9d09867bd627532",
+    "lessonCount": 20,
+    "deckCount": 10
+  },
+  "announcements": []
+}

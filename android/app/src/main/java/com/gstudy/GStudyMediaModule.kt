@@ -66,6 +66,13 @@ class GStudyMediaModule(private val context: ReactApplicationContext) :
   @Volatile private var dictionaryCanceled = false
   @Volatile private var dictionaryBusy = false
   private val dictionaryIo = Executors.newSingleThreadExecutor()
+  private val learningIo = Executors.newSingleThreadExecutor()
+  @Volatile private var learningConnection: HttpsURLConnection? = null
+  @Volatile private var learningRequest: String? = null
+  @Volatile private var learningCanceled = false
+  @Volatile private var learningBytes = 0L
+  private val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+  private var learningNetwork: android.net.ConnectivityManager.NetworkCallback? = null
   private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
     if (change < 0) playback.post {
       cancelCapture()
@@ -303,6 +310,11 @@ class GStudyMediaModule(private val context: ReactApplicationContext) :
         .put("appGroupAvailable", false)
         .toString(),
     )
+  }
+
+  override fun reviewActivitySync(payloadJson: String, promise: Promise) {
+    // ActivityKit has no Android equivalent; scheduled reminders remain available.
+    promise.resolve("unsupported")
   }
 
   override fun widgetSetLiveActivity(enabled: Double, promise: Promise) {
@@ -790,6 +802,124 @@ class GStudyMediaModule(private val context: ReactApplicationContext) :
     url.host == "github.com" && url.query == null &&
     Regex("/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/releases/download/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+").matches(url.path)
 
+  override fun downloadLearningText(requestId: String, url: String, maxBytes: Double, promise: Promise) =
+    learningTransfer(requestId, url, maxBytes, null, 0, promise)
+
+  override fun downloadLearningPack(requestId: String, url: String, byteLength: Double, sha256: String, uncompressedByteLength: Double, promise: Promise) {
+    if (!Regex("[a-f0-9]{64}").matches(sha256) || uncompressedByteLength < 1 || uncompressedByteLength > 128 * 1024 * 1024 || uncompressedByteLength.toLong().toDouble() != uncompressedByteLength) {
+      promise.reject("invalid", "Invalid pack descriptor"); return
+    }
+    learningTransfer(requestId, url, byteLength, sha256, uncompressedByteLength.toLong(), promise)
+  }
+
+  // One bounded lane, a fixed repository and no redirects. Gzip is streamed to cache, never decoded as text in memory.
+  private fun learningTransfer(requestId: String, url: String, maxBytes: Double, expectedHash: String?, outputBytes: Long, promise: Promise) {
+    val parsed = try { java.net.URL(url) } catch (_: Exception) { null }
+    val cap = maxBytes.toLong()
+    val pack = expectedHash != null
+    val extension = if (pack) "[A-Za-z0-9_./-]+\\.json\\.gz" else "[A-Za-z0-9_./-]+\\.json"
+    if (!Regex("[a-zA-Z0-9_-]{1,100}").matches(requestId) || parsed == null ||
+        parsed.protocol != "https" || parsed.host != "raw.githubusercontent.com" || parsed.port != -1 || parsed.userInfo != null || parsed.query != null || parsed.ref != null ||
+        !parsed.path.startsWith("/ToiNguyen321/g-study-assets/main/") || !Regex(extension).matches(parsed.path) || parsed.path.split('/').any { it == ".." || it == "." } ||
+        cap <= 0 || cap > (if (pack) 32L else 16L) * 1024 * 1024 || cap.toDouble() != maxBytes) {
+      promise.reject("invalid", "Invalid learning content request"); return
+    }
+    synchronized(this) {
+      if (learningRequest != null) { promise.reject("busy", "Learning transfer busy"); return }
+      learningRequest = requestId; learningCanceled = false; learningBytes = 0
+    }
+    learningIo.execute {
+      var connection: HttpsURLConnection? = null
+      var folder: File? = null
+      var result: String? = null
+      var failureCode = "unavailable"
+      try {
+        check(!learningCanceled)
+        val deadline = SystemClock.elapsedRealtime() + if (pack) 180000 else 15000
+        connection = parsed.openConnection() as HttpsURLConnection
+        learningConnection = connection
+        connection.instanceFollowRedirects = false
+        connection.connectTimeout = 15000; connection.readTimeout = 15000
+        connection.useCaches = false
+        connection.setRequestProperty("Accept-Encoding", "identity")
+        connection.connect()
+        check(connection.responseCode == 200)
+        val encoding = connection.getHeaderField("Content-Encoding")
+        check(encoding == null || encoding.equals("identity", true))
+        check(connection.contentLengthLong < 0 || connection.contentLengthLong <= cap)
+        val memory = if (!pack) ByteArrayOutputStream() else null
+        if (pack) {
+          folder = File(context.cacheDir, "gstudy-learning-pack-$requestId")
+          check(!folder.exists() && folder.mkdir() && folder.canonicalFile.parentFile == context.cacheDir.canonicalFile)
+        }
+        val compressed = folder?.let { File(it, "pack.gz") }
+        val output: java.io.OutputStream = compressed?.outputStream() ?: memory!!
+        val digest = MessageDigest.getInstance("SHA-256")
+        connection.inputStream.use { input -> output.use { sink ->
+          val buffer = ByteArray(16384)
+          while (true) {
+            check(!learningCanceled && SystemClock.elapsedRealtime() < deadline)
+            val count = input.read(buffer)
+            if (count < 0) break
+            check(count.toLong() <= cap - learningBytes)
+            sink.write(buffer, 0, count); digest.update(buffer, 0, count); learningBytes += count
+          }
+        } }
+        check(!learningCanceled && SystemClock.elapsedRealtime() < deadline && learningBytes > 0)
+        if (!pack) {
+          val decoder = Charsets.UTF_8.newDecoder().onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+          result = decoder.decode(java.nio.ByteBuffer.wrap(memory!!.toByteArray())).toString()
+        } else {
+          check(learningBytes == cap && digest.digest().joinToString("") { "%02x".format(it) } == expectedHash)
+          val envelope = File(folder!!, "envelope.json")
+          var written = 0L
+          GZIPInputStream(compressed!!.inputStream()).use { input -> envelope.outputStream().use { sink ->
+            val buffer = ByteArray(16384)
+            while (true) {
+              check(!learningCanceled && SystemClock.elapsedRealtime() < deadline)
+              val count = input.read(buffer)
+              if (count < 0) break
+              check(count.toLong() <= outputBytes - written)
+              sink.write(buffer,0,count); written += count
+            }
+            sink.flush(); sink.fd.sync()
+          } }
+          check(!learningCanceled && written == outputBytes)
+          compressed.delete()
+          result = envelope.absolutePath
+        }
+      } catch (error: Exception) {
+        failureCode = when (error) {
+          is java.net.UnknownHostException -> "network"
+          is java.net.SocketTimeoutException -> "timeout"
+          else -> "unavailable"
+        }
+        folder?.deleteRecursively()
+      }
+      finally { connection?.disconnect(); learningConnection = null; learningRequest = null }
+      if (result != null) promise.resolve(result) else promise.reject(failureCode, "Learning content unavailable")
+    }
+  }
+  override fun learningTransferBytes(requestId: String, promise: Promise) { promise.resolve(if (learningRequest == requestId) learningBytes.toDouble() else 0.0) }
+  override fun cancelLearningTransfer(requestId: String, promise: Promise) {
+    if (learningRequest == requestId) { learningCanceled = true; learningConnection?.disconnect() }
+    promise.resolve(null)
+  }
+  override fun observeLearningConnectivity(enabled: Boolean, promise: Promise) {
+    try {
+      learningNetwork?.let { connectivity.unregisterNetworkCallback(it) }; learningNetwork = null
+      if (enabled) {
+        val callback = object : android.net.ConnectivityManager.NetworkCallback() {
+          override fun onAvailable(network: android.net.Network) { emitOnLearningConnectivity(com.facebook.react.bridge.Arguments.createMap().apply { putBoolean("online", true) }) }
+          override fun onLost(network: android.net.Network) { emitOnLearningConnectivity(com.facebook.react.bridge.Arguments.createMap().apply { putBoolean("online", false) }) }
+        }
+        learningNetwork = callback
+        if (Build.VERSION.SDK_INT >= 24) connectivity.registerDefaultNetworkCallback(callback)
+      }
+      promise.resolve(null)
+    } catch (_: Exception) { promise.reject("unavailable", "Network observation unavailable") }
+  }
+
   override fun downloadDictionary(url: String, destination: String, maxBytes: Double, promise: Promise) {
     val cap = maxBytes.toLong()
     val directory = File(context.filesDir, "gstudy-dictionary")
@@ -1001,6 +1131,11 @@ class GStudyMediaModule(private val context: ReactApplicationContext) :
   override fun onHostDestroy() { onHostPause() }
 
   override fun invalidate() {
+    learningCanceled = true
+    learningConnection?.disconnect()
+    learningIo.shutdown()
+    learningNetwork?.let { connectivity.unregisterNetworkCallback(it) }
+    learningNetwork = null
     modelFiles.cancel()
     modelIo.shutdown()
     context.removeLifecycleEventListener(this)

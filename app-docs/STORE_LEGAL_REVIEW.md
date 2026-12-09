@@ -8,7 +8,7 @@ Cập nhật: **08/12/2026**. Phạm vi: điều khoản, chính sách quyền r
 - Ba trang tĩnh [quyền riêng tư](store/privacy.html), [điều khoản](store/terms.html), [bản quyền](store/copyright.html) sinh từ nội dung app và các thông báo gốc. Không có JavaScript, analytics hoặc tài nguyên từ xa trong HTML.
 - Giới thiệu có mục **Bản quyền và giấy phép**, tìm theo tên và mở nguyên văn từng thông báo ngoại tuyến. Không áp điều khoản sở hữu của GStudy lên mã nguồn mở, mô hình, từ điển hoặc nội dung người dùng.
 - Email **GTop.06368@gmail.com** đã được chủ dự án xác nhận. Tên dùng trong app là **GStudy**. Không tự tạo danh tính pháp lý hay đưa địa chỉ nhà vào app. Thông tin nhà phát triển cần khớp tài khoản Store khi nộp; nghĩa vụ định danh/liên hệ cụ thể còn phụ thuộc thị trường và tư cách bên phát hành. Không coi thiếu địa chỉ nhà là lý do dừng việc soạn nội dung.
-- `publisher.json` vẫn để `privacyUrl` và `termsUrl` là `null` vì chưa có hosting đã công bố. Không gắn URL giả hoặc giả định GitHub Pages đã được bật.
+- Đã công bố lên GitHub Pages của `ToiNguyen321/g-study-assets`, nhánh `main`, commit `72de4cb6a84eaf089f85a3130a296bd8bcc6534d` theo yêu cầu chủ dự án ngày 08/12/2026. `publisher.json` đã nối [privacyUrl](https://toinguyen321.github.io/g-study-assets/legal/privacy.html) và [termsUrl](https://toinguyen321.github.io/g-study-assets/legal/terms.html). Ba trang và ZIP nguồn đều HTTP 200, SHA-256 khớp bản local. Nội dung trong app tiếp tục đọc offline; thêm nút mở bản công khai. GitHub Pages là đơn vị lưu trữ; kết nối chịu chính sách của GitHub như mô tả trong tài liệu.
 
 ## Dữ liệu thực tế và khai báo Store
 

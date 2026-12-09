@@ -1,4 +1,4 @@
-import { Alert, TextInput } from 'react-native';
+import { Alert, ScrollView, TextInput } from 'react-native';
 import { act } from 'react-test-renderer';
 import type { ReactTestInstance } from 'react-test-renderer';
 import App from '../../../../../App';
@@ -76,6 +76,11 @@ async function preview(root: ReactTestInstance) {
 
 test('format options explain the matching input example and column mapping', async () => {
   const root = await startImport();
+  const inputScroll = root
+    .findAllByType(ScrollView)
+    .find(scroll => findNative(scroll, 'import.input').length > 0)!;
+  expect(inputScroll.props.keyboardDismissMode).toBe('none');
+  expect(findNative(inputScroll, 'import.preview')).toHaveLength(0);
   await press(findNative(root, 'import.options')[0]);
   await press(findNative(root, 'import.format.line')[0]);
   expect(findNative(root, 'import.format.help')[0].props.children).toContain(

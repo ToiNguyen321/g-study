@@ -72,6 +72,24 @@ def enableProguardInReleaseBuilds = false
  */
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
+// Production upload credentials are local/CI inputs. Release never defaults to a development key.
+// Relative keystore paths are anchored to the repository root so moving the checkout is safe.
+def productionProperties = new Properties()
+def productionPropertiesFile = rootProject.file('../.release/android/prod-signing.properties')
+if (productionPropertiesFile.isFile()) {
+    productionPropertiesFile.withInputStream { productionProperties.load(it) }
+}
+def productionValue = { String envName, String propertyName ->
+    providers.environmentVariable(envName).orNull ?: productionProperties.getProperty(propertyName)
+}
+def productionStorePath = productionValue('GSTUDY_PROD_STORE_FILE', 'storeFile')
+def productionStorePassword = productionValue('GSTUDY_PROD_STORE_PASSWORD', 'storePassword')
+def productionKeyAlias = productionValue('GSTUDY_PROD_KEY_ALIAS', 'keyAlias')
+def productionKeyPassword = productionValue('GSTUDY_PROD_KEY_PASSWORD', 'keyPassword')
+def productionComplete = [productionStorePath, productionStorePassword, productionKeyAlias, productionKeyPassword].every { it != null && !it.isEmpty() }
+def productionStoreFile = productionStorePath == null ? null :
+    (new File(productionStorePath).isAbsolute() ? file(productionStorePath) : rootProject.file('../' + productionStorePath))
+
 android {
     ndkVersion rootProject.ext.ndkVersion
     buildToolsVersion rootProject.ext.buildToolsVersion
@@ -89,6 +107,14 @@ android {
         versionName "1.0"
     }
     signingConfigs {
+        release {
+            if (productionComplete) {
+                storeFile productionStoreFile
+                storePassword productionStorePassword
+                keyAlias productionKeyAlias
+                keyPassword productionKeyPassword
+            }
+        }
         debug {
             storeFile file('debug.keystore')
             storePassword 'android'
@@ -101,9 +127,7 @@ android {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            signingConfig signingConfigs.release
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }
@@ -138,5 +162,48 @@ tasks.named('preBuild').configure { dependsOn(prepareDictionaryAssets) }
 tasks.configureEach { task ->
     if (task.name.startsWith('configureCMake') || task.name.startsWith('buildCMake')) {
         task.dependsOn(':onnxruntime-react-native:extractLibs')
+    }
+}
+
+// Fail before Release compilation. Compare certificates too, so renamed dev keys cannot pass.
+// Credential values must never be task inputs, diagnostics or committed build reports.
+def validateProductionSigning = tasks.register('validateProductionSigning') {
+    group = 'verification'
+    description = 'Validate separate production upload signing without exposing credentials.'
+    doLast {
+        if (!productionComplete || !productionStoreFile.isFile()) {
+            throw new GradleException('Production signing is missing. Configure .release/android/prod-signing.properties or GSTUDY_PROD_* environment variables. Release never falls back to the debug key.')
+        }
+        if (productionStoreFile.canonicalFile == file('debug.keystore').canonicalFile || productionKeyAlias == 'androiddebugkey') {
+            throw new GradleException('Release must use a production upload key, not the development keystore/alias.')
+        }
+        try {
+            def productionStore = java.security.KeyStore.getInstance(productionStoreFile, productionStorePassword.toCharArray())
+            if (!productionStore.isKeyEntry(productionKeyAlias)) {
+                throw new GradleException('Production signing alias does not contain a private key.')
+            }
+            def developmentStore = java.security.KeyStore.getInstance(file('debug.keystore'), 'android'.toCharArray())
+            if (java.util.Arrays.equals(productionStore.getCertificate(productionKeyAlias).encoded, developmentStore.getCertificate('androiddebugkey').encoded)) {
+                throw new GradleException('Production and development certificates must be different.')
+            }
+        } catch (GradleException validationFailure) {
+            throw validationFailure
+        } catch (Exception ignored) {
+            throw new GradleException('Cannot open production upload keystore. Check its path, password and alias; no credential values are logged.')
+        }
+    }
+}
+tasks.configureEach { task ->
+    if (task.name == 'preReleaseBuild' || task.name == 'validateSigningRelease') {
+        task.dependsOn(validateProductionSigning)
+    }
+}
+
+// React Native's default bundle inputs omit JSON. App configuration, translations
+// and offline catalogs must invalidate the bundle when their JSON changes.
+tasks.configureEach { task ->
+    if (task.name.startsWith('createBundle') && task.name.endsWith('JsAndAssets')) {
+        task.inputs.files(fileTree('../../src') { include '**/*.json' })
+            .withPropertyName('appJsonResources')
     }
 }

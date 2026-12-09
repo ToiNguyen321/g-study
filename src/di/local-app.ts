@@ -1,3 +1,7 @@
+import { createDailyEnglish } from '@/domain/daily-english/service';
+import { parseDailyPack } from '@/domain/daily-english/content';
+import { createDailyRepository } from '@/data/repositories/daily-english/repository';
+import dailyBundled from '@/data/repositories/daily-english/bundled.json';
 import type { ResultState } from '@/core/result-state';
 import type { SqliteDatabase } from '@/data/datasources/local/sqlite/database';
 import { pruneEndedStudyQueue } from '@/data/datasources/local/sqlite/maintenance/review-study-queue';
@@ -80,6 +84,21 @@ import { downloadDictionarySecurely } from '@/infrastructure/storage/dictionary-
 import { createDictionaryFiles } from '@/infrastructure/storage/dictionary-files';
 import { createDictionaryManager } from '@/infrastructure/storage/dictionary-manager';
 import { openLocalDatabase } from '@/infrastructure/storage/open-local-database';
+import {
+  createUpdateRepository,
+  createNoticeRepository,
+} from '@/data/repositories/remote-updates/cache';
+import { createUpdateChecker } from '@/domain/remote-updates/checker';
+import { downloadLearningText } from '@/infrastructure/storage/learning-download';
+import { learningFreeBytes } from '@/infrastructure/storage/learning-files';
+import {
+  openLearningPack,
+  supportsLearningPacks,
+  cleanupLearningPackStages,
+} from '@/infrastructure/storage/learning-pack';
+import { createLearningBatch } from '@/domain/remote-updates/batch';
+import { createBatchRepository } from '@/data/repositories/remote-updates/batch';
+import { createRemoteItems } from '@/data/repositories/remote-updates/items';
 
 /** Composes one database connection and coalesces concurrent startup requests. */
 export function createLocalApp(
@@ -87,6 +106,29 @@ export function createLocalApp(
   now: () => Date,
 ) {
   let database: SqliteDatabase | undefined;
+  let dailyEnglish: ReturnType<typeof createDailyEnglish> | undefined;
+  let updateChecker: ReturnType<typeof createUpdateChecker> | undefined;
+  let remoteItems: ReturnType<typeof createRemoteItems> | undefined;
+  let learningBatch: ReturnType<typeof createLearningBatch> | undefined;
+  const dailyContent = () => {
+    if (!database) throw new Error('Local database is unavailable.');
+    return (dailyEnglish ??= createDailyEnglish(
+      createDailyRepository(database),
+      parseDailyPack(JSON.stringify(dailyBundled)),
+      downloadLearningText,
+      now,
+    ));
+  };
+  const learningItems = () => {
+    if (!database) throw new Error('Local database is unavailable.');
+    return (remoteItems ??= createRemoteItems(
+      database,
+      downloadLearningText,
+      now,
+      learningFreeBytes,
+      supportsLearningPacks ? openLearningPack : undefined,
+    ));
+  };
   let pending: Promise<ResultState<LocalWorkspace>> | undefined;
   let dictionaryManager:
     | Promise<ReturnType<typeof createDictionaryManager>>
@@ -182,6 +224,61 @@ export function createLocalApp(
   }
 
   return {
+    dailyEnglish: dailyContent,
+    async reconcileRemoteContent() {
+      await learningItems().reconcile();
+      if (supportsLearningPacks) await cleanupLearningPackStages();
+    },
+    learningDownloads() {
+      if (!database) throw new Error('Local database is unavailable.');
+      return (learningBatch ??= createLearningBatch(
+        createBatchRepository(database),
+        learningItems(),
+        learningFreeBytes,
+        () =>
+          `learning_${now().getTime()}_${Math.random().toString(36).slice(2)}`,
+      ));
+    },
+    remoteItems() {
+      return learningItems();
+    },
+    updateNotices() {
+      if (!database) throw new Error('Local database is unavailable.');
+      return createNoticeRepository(database, now, () =>
+        updateChecker?.notify(),
+      );
+    },
+    remoteUpdates() {
+      if (!database) throw new Error('Local database is unavailable.');
+      return (updateChecker ??= createUpdateChecker(
+        createUpdateRepository(database),
+        downloadLearningText,
+        now,
+      ));
+    },
+    invalidateRemoteUpdates() {
+      updateChecker?.invalidate();
+      dailyEnglish?.invalidate();
+      remoteItems?.invalidate();
+      learningBatch?.interrupt().catch(() => {});
+    },
+    suspendRemoteUpdates() {
+      if (!database) throw new Error('Local database is unavailable.');
+      learningBatch?.interrupt().catch(() => {});
+      updateChecker ??= createUpdateChecker(
+        createUpdateRepository(database),
+        downloadLearningText,
+        now,
+      );
+      const resumeDaily = dailyContent().suspend();
+      const resumeChecker = updateChecker.suspend(),
+        resumeItems = learningItems().suspend();
+      return () => {
+        resumeDaily();
+        resumeChecker();
+        resumeItems();
+      };
+    },
     async recoverInvalidWorkspace(): Promise<ResultState<void>> {
       if (!database)
         return {
@@ -276,6 +373,26 @@ export function createLocalApp(
     },
     access: createEntitlementService(),
     learningCatalog: bundledLearningCatalog,
+    async learningLesson(id: string) {
+      if (!database) throw new Error('Local database is unavailable.');
+      const official = await learningItems().get('lesson', id);
+      const lesson = official?.definition;
+      if (lesson && 'sourceText' in lesson) return lesson;
+      return (
+        (await bundledLearningCatalog()).lessons.find(item => item.id === id) ??
+        null
+      );
+    },
+    async learningDeck(id: string) {
+      if (!database) throw new Error('Local database is unavailable.');
+      const official = await learningItems().get('deck', id);
+      const deck = official?.definition;
+      if (deck && 'entries' in deck) return deck;
+      return (
+        (await bundledLearningCatalog()).decks.find(item => item.id === id) ??
+        null
+      );
+    },
     async catalogDeckCopies(scope: MaterialScope) {
       if (!database) throw new Error('Local database is unavailable.');
       return readCatalogDeckCopies(database, scope);

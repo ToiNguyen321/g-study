@@ -1,3 +1,4 @@
+import { CatalogItemsScreen } from '@/presentation/screens/catalog-items';
 import { CatalogScreen } from '@/presentation/screens/catalog/screen';
 import { LearningLevelScreen } from '@/presentation/screens/learning-level';
 import { LessonDetailScreen } from '@/presentation/screens/lesson-detail';
@@ -53,6 +54,12 @@ import { VocabularyImportScreen } from '@/presentation/screens/vocabulary-import
 import { WordDetailScreen } from '@/presentation/screens/word-detail';
 
 import { TabBar } from './tab-bar';
+import { UpdateSettingsScreen } from '@/presentation/screens/update-settings';
+import { UpdateNotificationsScreen } from '@/presentation/screens/update-notifications';
+import { LearningDownloadsScreen } from '@/presentation/screens/learning-downloads';
+import { OfficialDeckScreen } from '@/presentation/screens/official-deck';
+import { UpdateHeaderActions } from '@/presentation/features/remote-updates/header-actions';
+import { remoteUpdatesEnabled } from '@/presentation/features/remote-updates/use-updates';
 
 function SettingsHeaderAction({ testID }: { testID: string }) {
   const navigation = useNavigation();
@@ -75,9 +82,11 @@ function tabOptions(
     title: translate(titleKey),
     header: () => (
       <Header
-        titleKey={titleKey}
+        {...(titleKey === 'home.title' ? { title: 'GStudy' } : { titleKey })}
         rightAction={
-          settingsTestID ? (
+          settingsTestID && remoteUpdatesEnabled ? (
+            <UpdateHeaderActions />
+          ) : settingsTestID ? (
             <SettingsHeaderAction testID={settingsTestID} />
           ) : undefined
         }
@@ -134,10 +143,15 @@ const AppStack = createNativeStackNavigator({
     LearningLevel: LearningLevelScreen,
     Placement: PlacementScreen,
     Catalog: CatalogScreen,
+    CatalogItems: CatalogItemsScreen,
     LessonDetail: LessonDetailScreen,
     LessonQuiz: LessonQuizScreen,
     Progress: ProgressScreen,
     StudyReminders: StudyRemindersScreen,
+    UpdateSettings: UpdateSettingsScreen,
+    UpdateNotifications: UpdateNotificationsScreen,
+    LearningDownloads: LearningDownloadsScreen,
+    OfficialDeck: OfficialDeckScreen,
     AboutApp: AboutAppScreen,
     PrivacyPolicy: PrivacyPolicyScreen,
     TermsOfUse: TermsOfUseScreen,

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { KeyboardAvoidingViewProps } from 'react-native';
 import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { ThemedSafeAreaView } from '@/presentation/components/themed-safe-area-view';
 
@@ -16,6 +17,7 @@ export function ScreenWrapper({
   scroll = false,
   keyboardAware = false,
   keyboardVerticalOffset = 0,
+  keyboardAvoidingBehavior = Platform.OS === 'ios' ? 'padding' : undefined,
   safeAreaEdges = ['top', 'right', 'bottom', 'left'],
   padding,
   contentWidth = 'default',
@@ -27,6 +29,8 @@ export function ScreenWrapper({
   scroll?: boolean;
   keyboardAware?: boolean;
   keyboardVerticalOffset?: number;
+  /** Override platform avoidance when a window does not resize for the IME. Existing Android callers keep native resizing by default. */
+  keyboardAvoidingBehavior?: KeyboardAvoidingViewProps['behavior'];
   safeAreaEdges?: readonly SafeAreaEdge[];
   padding?: ScreenPadding;
   contentWidth?: 'default' | 'reader' | 'full';
@@ -87,9 +91,9 @@ export function ScreenWrapper({
       style={styles.screen}
       testID={testID}
     >
-      {keyboardAware && Platform.OS === 'ios' ? (
+      {keyboardAware && keyboardAvoidingBehavior ? (
         <KeyboardAvoidingView
-          behavior="padding"
+          behavior={keyboardAvoidingBehavior}
           keyboardVerticalOffset={keyboardVerticalOffset}
           style={styles.fill}
         >

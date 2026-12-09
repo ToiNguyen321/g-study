@@ -1,5 +1,5 @@
 import { localApp } from '@/di/local-app';
-import { AppState, Modal, StyleSheet, Text, TextInput } from 'react-native';
+import { AppState, Modal, Text, TextInput } from 'react-native';
 import { act } from 'react-test-renderer';
 import App from '../../../../../App';
 import { openTestDatabase } from '../../../../../test-utils/open-test-database';
@@ -41,31 +41,38 @@ test('Library discovery opens Reader and saves suggested words without annotatin
   );
   await press(findNative(root, 'library.discover')[0]);
   await settle();
+  await press(findNative(root, 'catalog.folder.level.A1')[0]);
   expect(findByRole(root, 'button').map(b => b.props.testID)).toContain(
     'learning.lesson.a1-01',
   );
-  await press(findNative(root, 'learning.catalog.filters')[0]);
   const search = () =>
     root
       .findAllByType(TextInput)
       .find(node => node.props.testID === 'learning.catalog.search')!;
   const query = 'no matching catalog reading';
+  jest.useFakeTimers();
   await act(async () => search().props.onChangeText(query));
+  await act(async () => {
+    jest.advanceTimersByTime(300);
+  });
+  jest.useRealTimers();
   expect(search().props.value).toBe(query);
   expect(findNative(root, 'learning.catalog.empty')).toHaveLength(1);
-  const [reset] = findNative(root, 'learning.catalog.filters.reset');
-  expect(StyleSheet.flatten(reset.props.style)?.borderWidth).toBeGreaterThan(0);
+  const [reset] = findNative(root, 'learning.reset');
   await press(reset);
   expect(search().props.value).toBe('');
   expect(findNative(root, 'learning.lesson.a1-01')).toHaveLength(1);
-  await press(findNative(root, 'learning.catalog.filters')[0]);
 
-  // The reading list is immediately reachable; the ten decks are disclosed only on request.
+  // Native Back returns through topics to the level directory before switching kind.
+  await press(findNative(root, 'catalog.items.header.back')[0]);
   const firstDeck = (await localApp.learningCatalog()).decks[0];
   expect(findNative(root, `learning.deck.${firstDeck.id}`)).toHaveLength(0);
-  await press(findNative(root, 'learning.catalog.decks.toggle')[0]);
+  await press(findNative(root, 'learning.kind.deck')[0]);
+  await press(findNative(root, `catalog.folder.level.${firstDeck.level}`)[0]);
   expect(findNative(root, `learning.deck.${firstDeck.id}`)).toHaveLength(1);
-  await press(findNative(root, 'learning.catalog.decks.toggle')[0]);
+  await press(findNative(root, 'catalog.items.header.back')[0]);
+  await press(findNative(root, 'learning.kind.lesson')[0]);
+  await press(findNative(root, 'catalog.folder.level.A1')[0]);
   expect(findNative(root, `learning.deck.${firstDeck.id}`)).toHaveLength(0);
   await press(findNative(root, 'learning.lesson.a1-01')[0]);
   const detailText = root

@@ -196,32 +196,33 @@ test('Reader lọc bản dịch theo câu, ghi chú và giữ bộ lọc khi đ�
   await click(root, 'reader.controls.toggle');
   expect(
     findNative(root, 'reader.mode.notes')[0].props.accessibilityState,
-  ).toMatchObject({ selected: true });
+  ).toMatchObject({ checked: true });
   await click(root, 'reader.mode.notes');
-  await click(root, 'reader.audio.open');
-  await click(root, 'reader.audio.material.open');
+  await click(root, 'reader.audio.article');
   expect(findNative(root, 'reader.audio.material.offlineSetup')).toHaveLength(
     1,
   );
-  await click(root, 'reader.audio.open');
-  await click(root, 'reader.audio.sentence.open');
+  await click(root, 'reader.audio.article');
+  await click(root, 'reader.audio.quick');
   expect(findNative(root, 'reader.audio.material.panel')).toHaveLength(0);
-  expect(findNative(root, 'sampleAudio.root')).toHaveLength(1);
+  expect(findNative(root, 'sampleAudio.root')).toHaveLength(0);
+  expect(findNative(root, 'reader.audio.provider.setup')).toHaveLength(1);
   expect(mockRequest).not.toHaveBeenCalled();
 });
 
-test('Reader chọn nguồn KittenTTS rõ ràng và giữ lựa chọn trong phiên', async () => {
+test('Reader dùng loa trực tiếp và hướng dẫn cài giọng khi thiếu model', async () => {
   const root = await render(<App />);
   await skipOnboarding(root);
   await openReader(root);
-  await click(root, 'reader.audio.open');
-  await click(root, 'reader.audio.sentence.open');
+  await click(root, 'reader.audio.quick');
   expect(findNative(root, 'reader.audio.provider.setup')).toHaveLength(1);
   expect(findNative(root, 'sampleAudio.generate')).toHaveLength(0);
   expect(mockRequest).not.toHaveBeenCalled();
+  expect(findNative(root, 'reader.audio.open')).toHaveLength(0);
+  expect(findNative(root, 'sampleAudio.root')).toHaveLength(0);
+  await click(root, 'app.popup.dismiss');
 
-  await click(root, 'reader.audio.open');
-  await click(root, 'reader.audio.material.open');
+  await click(root, 'reader.audio.article');
   await click(root, 'reader.audio.material.offlineSetup');
   expect(findNative(root, 'offlineTts.lesson.root')).toHaveLength(1);
   expect(mockRequest).not.toHaveBeenCalled();

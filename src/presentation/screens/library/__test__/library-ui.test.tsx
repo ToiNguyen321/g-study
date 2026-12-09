@@ -72,7 +72,15 @@ describe('[Library] Screen layout and card interactions', () => {
 
     // Search shows clear button and filtered empty CTA resets search.
     expect(findNative(root, 'library.button.clearSearch')).toHaveLength(0);
+    jest.useFakeTimers();
+    await enter('library.input.search', 'nonexistent draft');
+    await act(async () => jest.advanceTimersByTime(250));
+    expect(findNative(root, 'library.empty')).toHaveLength(0);
     await enter('library.input.search', 'nonexistent-query');
+    await act(async () => jest.advanceTimersByTime(299));
+    expect(findNative(root, 'library.empty')).toHaveLength(0);
+    await act(async () => jest.advanceTimersByTime(1));
+    jest.useRealTimers();
     expect(findNative(root, 'library.button.clearSearch')).toHaveLength(1);
     expect(findNative(root, 'library.empty')).toHaveLength(1);
     await press(findNative(root, 'library.button.clearSearchEmpty')[0]);
@@ -93,5 +101,19 @@ describe('[Library] Screen layout and card interactions', () => {
     await press(findNative(root, 'library.filter.archived')[0]);
     expect(findNative(root, 'library.empty')).toHaveLength(1);
     expect(findNative(root, 'library.empty.add')).toHaveLength(0);
+    expect(
+      findNative(root, 'library.filter.archived')[0].props.accessibilityState
+        .selected,
+    ).toBe(true);
+    expect(
+      findNative(root, 'library.filter.active')[0].props.accessibilityState
+        .selected,
+    ).toBe(false);
+    await press(findNative(root, 'library.filter.active')[0]);
+    expect(
+      findNative(root, 'library.filter.active')[0].props.accessibilityState
+        .selected,
+    ).toBe(true);
+    expect(findNative(root, 'library.empty')).toHaveLength(0);
   });
 });

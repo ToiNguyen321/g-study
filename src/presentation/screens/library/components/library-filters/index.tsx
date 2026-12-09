@@ -64,12 +64,19 @@ export function LibraryFilters({
                   !selected && pressed && styles.pressed,
                 ]}
               >
-                {selected && <Icon name="check" size="xs" tone="onSelected" />}
-                <Text
-                  t18n={label}
-                  variant="label"
-                  tone={selected ? 'onSelected' : 'secondary'}
-                />
+                <View style={styles.optionContent}>
+                  {selected && (
+                    <Icon name="check" size="xs" tone="onSelected" />
+                  )}
+                  <View style={styles.optionLabel}>
+                    <Text
+                      t18n={label}
+                      variant="label"
+                      align="center"
+                      tone={selected ? 'onSelected' : 'secondary'}
+                    />
+                  </View>
+                </View>
               </Pressable>
             );
           })}

@@ -1,3 +1,6 @@
+import { updateNoticePresentationMigration } from './migrations/035-update-notice-presentation';
+import { dailyEnglishRotationMigration } from './migrations/034-daily-english-rotation';
+import { dailyEnglishMigration } from './migrations/033-daily-english';
 import { reconcileLegacyOnboarding } from './compatibility/legacy-onboarding';
 import { DatabaseMigrationError } from './migration-error';
 import type { SqliteDatabase } from './database';
@@ -35,6 +38,7 @@ import { studySegmentContentVersionMigration } from './migrations/028-study-segm
 import { studySegmentCheckpointMetadataMigration } from './migrations/029-study-segment-checkpoint-metadata';
 import { studySegmentAttemptMigration } from './migrations/030-study-segment-attempt';
 import { pronunciationDetailsMigration } from './migrations/031-pronunciation-details';
+import { remoteUpdatesMigration } from './migrations/032-remote-updates';
 
 const migrations = [
   localProfileMigration,
@@ -68,6 +72,10 @@ const migrations = [
   studySegmentCheckpointMetadataMigration,
   studySegmentAttemptMigration,
   pronunciationDetailsMigration,
+  remoteUpdatesMigration,
+  dailyEnglishMigration,
+  dailyEnglishRotationMigration,
+  updateNoticePresentationMigration,
 ];
 
 /** Enables connection constraints and upgrades to the current schema without dropping data. */

@@ -4,6 +4,8 @@ import { act } from 'react-test-renderer';
 import type { TodaySummary } from '@/domain/entities/dashboard/dashboard';
 import { HomeScreen } from '../index';
 import { findNative, render } from '../../../../../test-utils/render';
+import { localApp } from '@/di/local-app';
+import { createUpdateChecker } from '@/domain/remote-updates/checker';
 
 let mockFocused = true;
 const mockToday = jest.fn();
@@ -31,11 +33,27 @@ jest.mock('@/presentation/components/material-editor/overlay', () => ({
 jest.mock('@/presentation/features/analytics/goal-card', () => ({
   StudyGoalCard: () => null,
 }));
+// Daily card has independent real-App/SQLite flow coverage in daily-english.test.tsx.
+jest.mock('../components/daily-english', () => ({
+  DailyEnglishCard: () => null,
+}));
 jest.mock('@/presentation/features/learning/recommendation', () => ({
   LearningRecommendation: () => null,
 }));
 
 test('returning to Home refreshes counts without inserting a row above existing content', async () => {
+  // This isolated Home refresh test supplies metadata storage at its boundary; update flows have App+SQLite tests.
+  jest.spyOn(localApp, 'remoteUpdates').mockReturnValue(
+    createUpdateChecker(
+      {
+        read: async () => ({ cache: null }),
+        commit: async () => {},
+      },
+      async () => {
+        throw new Error('offline');
+      },
+    ),
+  );
   const summary: TodaySummary = {
     targetLanguage: 'en',
     dueCardsCount: 2,

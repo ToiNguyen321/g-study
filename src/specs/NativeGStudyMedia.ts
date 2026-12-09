@@ -1,7 +1,25 @@
-import type { TurboModule } from 'react-native';
+import type { CodegenTypes, TurboModule } from 'react-native';
 import { TurboModuleRegistry } from 'react-native';
 
 export interface Spec extends TurboModule {
+  readonly onLearningConnectivity: CodegenTypes.EventEmitter<{
+    online: boolean;
+  }>;
+  observeLearningConnectivity(enabled: boolean): Promise<void>;
+  downloadLearningText(
+    requestId: string,
+    url: string,
+    maxBytes: number,
+  ): Promise<string>;
+  downloadLearningPack(
+    requestId: string,
+    url: string,
+    byteLength: number,
+    sha256: string,
+    uncompressedByteLength: number,
+  ): Promise<string>;
+  learningTransferBytes(requestId: string): Promise<number>;
+  cancelLearningTransfer(requestId: string): Promise<void>;
   put(base64: string): Promise<string>;
   matches(fileId: string, length: number, checksum: string): Promise<boolean>;
   remove(fileId: string): Promise<void>;
@@ -14,6 +32,7 @@ export interface Spec extends TurboModule {
   queueAppend(session: string, itemsJson: string): Promise<string>;
   queueStop(session: string): Promise<void>;
   widgetReadPrivacy(): Promise<string>;
+  reviewActivitySync(payloadJson: string): Promise<string>;
   widgetSetLiveActivity(enabled: number): Promise<string>;
   widgetSetLockContent(enabled: number, reconfirmOnly: number): Promise<string>;
   widgetHandleRestore(outcome: string): Promise<string>;

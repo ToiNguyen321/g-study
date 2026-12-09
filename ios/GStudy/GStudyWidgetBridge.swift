@@ -327,6 +327,18 @@ public final class GStudyWidgetBridge: NSObject {
     lock.unlock()
   }
 
+  private func clearSessionDismissal(_ sessionId: String) {
+    lock.lock()
+    dismissedSessionIds.remove(sessionId)
+    lock.unlock()
+  }
+
+  private func wasSessionDismissed(_ sessionId: String) -> Bool {
+    lock.lock()
+    defer { lock.unlock() }
+    return dismissedSessionIds.contains(sessionId)
+  }
+
   private func markSessionDismissed(_ sessionId: String) {
     lock.lock()
     dismissedSessionIds.insert(sessionId)
@@ -346,10 +358,86 @@ public final class GStudyWidgetBridge: NSObject {
     #endif
   }
 
+  /// Calls are serialized by the JS adapter; completion follows ActivityKit mutation.
+  @objc public func syncReviewActivity(_ payloadJSON: String, completion: @escaping (String) -> Void) {
+    struct Payload: Decodable {
+      let sessionId: String
+      let reviewed: Int
+      let total: Int
+      let vietnamese: Bool
+      let active: Bool
+    }
+    guard let data = payloadJSON.data(using: .utf8),
+          let payload = try? JSONDecoder().decode(Payload.self, from: data),
+          UUID(uuidString: payload.sessionId) != nil,
+          payload.reviewed >= 0, payload.total >= payload.reviewed else {
+      completion("invalid")
+      return
+    }
+    #if canImport(ActivityKit)
+    if #available(iOS 16.2, *) {
+      Task { @MainActor in
+        if !payload.active {
+          var endedByApp = false
+          for activity in Activity<ReviewActivityAttributes>.activities
+          where activity.attributes.sessionId == payload.sessionId {
+            if activity.activityState == .active || activity.activityState == .stale {
+              endedByApp = true
+            }
+            await activity.end(dismissalPolicy: .immediate)
+          }
+          if endedByApp {
+            // An explicit Undo can reopen an exhausted queue; an OS/user dismissal must stay dismissed.
+            self.clearSessionDismissal("review:" + payload.sessionId)
+          }
+          completion("ended")
+          return
+        }
+        guard self.defaults.bool(forKey: self.liveActivityKey),
+              ActivityAuthorizationInfo().areActivitiesEnabled else {
+          completion("unavailable")
+          return
+        }
+        let state = ReviewActivityAttributes.ContentState(
+          reviewed: payload.reviewed, total: payload.total, vietnamese: payload.vietnamese
+        )
+        let content = ActivityContent(state: state, staleDate: Date().addingTimeInterval(15 * 60))
+        if let activity = Activity<ReviewActivityAttributes>.activities.first(where: {
+          $0.attributes.sessionId == payload.sessionId
+        }) {
+          await activity.update(content)
+          completion("updated")
+        } else if UIApplication.shared.applicationState == .active {
+          // Never resurrect a dismissed activity for this session.
+          if self.wasSessionDismissed("review:" + payload.sessionId) {
+            completion("dismissed")
+            return
+          }
+          do {
+            let activity = try Activity.request(
+              attributes: ReviewActivityAttributes(sessionId: payload.sessionId),
+              content: content, pushType: nil
+            )
+            self.markSessionDismissed("review:" + payload.sessionId)
+            // This set also prevents recreation after an OS dismissal or expiry.
+            _ = activity
+            completion("started")
+          } catch { completion("unavailable") }
+        } else { completion("background") }
+      }
+      return
+    }
+    #endif
+    completion("unsupported")
+  }
+
   private func endAllActivities() {
     #if canImport(ActivityKit)
     if #available(iOS 16.2, *) {
       Task { @MainActor in
+        for activity in Activity<ReviewActivityAttributes>.activities {
+          await activity.end(dismissalPolicy: .immediate)
+        }
         for activity in Activity<StudyLiveActivityAttributes>.activities {
           await activity.end(dismissalPolicy: .immediate)
         }

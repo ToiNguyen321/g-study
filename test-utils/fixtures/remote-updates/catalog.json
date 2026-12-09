@@ -1,0 +1,480 @@
+{
+  "schemaVersion": 1,
+  "catalogVersion": "0.1.0",
+  "targetLanguage": "en",
+  "explanationLanguage": "vi",
+  "lessons": [
+    {
+      "lessonId": "ext-c1-r081",
+      "version": 1,
+      "level": "C1",
+      "title": "The Work Done by Still",
+      "topicIds": [
+        "language-and-society"
+      ],
+      "descriptionVi": "Phân tích một từ nhỏ trong lời khen và những giả định mà nó mang theo.",
+      "wordCount": 221,
+      "download": {
+        "path": "lessons/c1/ext-c1-r081-v1.json",
+        "byteLength": 13547,
+        "sha256": "ef873edc7c65de3730e7b185b8d0401562466dd753b05f4dff6704a29669e26f"
+      }
+    },
+    {
+      "lessonId": "ext-c1-r082",
+      "version": 1,
+      "level": "C1",
+      "title": "The Tune in the Advertisement",
+      "topicIds": [
+        "culture-and-media"
+      ],
+      "descriptionVi": "Bình luận về một giai điệu quen thuộc được đặt vào ngữ cảnh thương mại.",
+      "wordCount": 217,
+      "download": {
+        "path": "lessons/c1/ext-c1-r082-v1.json",
+        "byteLength": 13227,
+        "sha256": "afc73f2458c0c0962bd4da9a4183db5ffe2604a226e7a65ed78d077185f7fb5e"
+      }
+    },
+    {
+      "lessonId": "ext-c1-r083",
+      "version": 1,
+      "level": "C1",
+      "title": "The Hero Who Arrives Late",
+      "topicIds": [
+        "literature"
+      ],
+      "descriptionVi": "Bài điểm truyện hư cấu về sự phân phối sự chú ý cho nhân vật.",
+      "wordCount": 217,
+      "download": {
+        "path": "lessons/c1/ext-c1-r083-v1.json",
+        "byteLength": 13354,
+        "sha256": "cc43e441409560b22367ddb01b0ef488cf1a1f7148b0b3b687f5aab3423c75eb"
+      }
+    },
+    {
+      "lessonId": "ext-c1-r084",
+      "version": 1,
+      "level": "C1",
+      "title": "What Counts as an Invitation",
+      "topicIds": [
+        "pragmatics"
+      ],
+      "descriptionVi": "Tình huống về cách một lời mời rộng được hiểu trong quan hệ thân thiết.",
+      "wordCount": 230,
+      "download": {
+        "path": "lessons/c1/ext-c1-r084-v1.json",
+        "byteLength": 13386,
+        "sha256": "a1e8d329641a3d5c2c43a666cf49d3e85e6ea70cb8fa15d225aec9025e0df9c6"
+      }
+    },
+    {
+      "lessonId": "ext-c1-r085",
+      "version": 1,
+      "level": "C1",
+      "title": "A Building Experienced in Miniature",
+      "topicIds": [
+        "architecture-and-design"
+      ],
+      "descriptionVi": "Bài bình luận về mô hình kiến trúc và giới hạn của điểm nhìn.",
+      "wordCount": 206,
+      "download": {
+        "path": "lessons/c1/ext-c1-r085-v1.json",
+        "byteLength": 13263,
+        "sha256": "90c4dcef0381df107dd1dc4c143abcfb8a6fc6189d0d70ec9232a456ce89f7b3"
+      }
+    },
+    {
+      "lessonId": "ext-c1-r086",
+      "version": 1,
+      "level": "C1",
+      "title": "The City Heard from Indoors",
+      "topicIds": [
+        "urban-experience"
+      ],
+      "descriptionVi": "Tùy bút về âm thanh đô thị và sự khác nhau giữa ghé qua với sinh sống.",
+      "wordCount": 219,
+      "download": {
+        "path": "lessons/c1/ext-c1-r086-v1.json",
+        "byteLength": 13101,
+        "sha256": "a40242b5fb5a17a06e6f1d9c520bed05adc7261891abff5d46c3d96221e80007"
+      }
+    },
+    {
+      "lessonId": "ext-c1-r087",
+      "version": 1,
+      "level": "C1",
+      "title": "A Memo Addressed to Everyone",
+      "topicIds": [
+        "organizational-language"
+      ],
+      "descriptionVi": "Bản phân tích về người nhận thư và người thực sự được yêu cầu hành động.",
+      "wordCount": 210,
+      "download": {
+        "path": "lessons/c1/ext-c1-r087-v1.json",
+        "byteLength": 13095,
+        "sha256": "a2444eb6c556d18b7b22c031f0d326670973deb56bf38b5032484a7e6567a24b"
+      }
+    },
+    {
+      "lessonId": "ext-c1-r088",
+      "version": 1,
+      "level": "C1",
+      "title": "The Question Sent to the Novelist",
+      "topicIds": [
+        "literary-criticism"
+      ],
+      "descriptionVi": "Bài bình luận về ý định tác giả và căn cứ diễn giải một truyện hư cấu.",
+      "wordCount": 209,
+      "download": {
+        "path": "lessons/c1/ext-c1-r088-v1.json",
+        "byteLength": 13265,
+        "sha256": "59c9bf94d201c083f7d28915fa1e6863dfa1762b8e75958c5ed9a45ae9ecef83"
+      }
+    },
+    {
+      "lessonId": "ext-c1-r089",
+      "version": 1,
+      "level": "C1",
+      "title": "The Interview without a Question Mark",
+      "topicIds": [
+        "journalism-and-language"
+      ],
+      "descriptionVi": "Tình huống hư cấu về một phát biểu dẫn dắt trong cuộc phỏng vấn.",
+      "wordCount": 213,
+      "download": {
+        "path": "lessons/c1/ext-c1-r089-v1.json",
+        "byteLength": 13225,
+        "sha256": "1cbd6390e291b8a3779b31732de004e4d9cc9eb3a95294806606c180876dcb6f"
+      }
+    },
+    {
+      "lessonId": "ext-c1-r090",
+      "version": 1,
+      "level": "C1",
+      "title": "The Practical Use of an Impossible Plan",
+      "topicIds": [
+        "design-and-reasoning"
+      ],
+      "descriptionVi": "Bình luận về một đề xuất giả tưởng như công cụ chất vấn ưu tiên đô thị.",
+      "wordCount": 211,
+      "download": {
+        "path": "lessons/c1/ext-c1-r090-v1.json",
+        "byteLength": 13878,
+        "sha256": "75c1be0b02e17cc08c6fb393162755431c25d28155055c09ba99da5d599b6690"
+      }
+    },
+    {
+      "lessonId": "ext-c1-r091",
+      "version": 1,
+      "level": "C1",
+      "title": "The Friend Who Would Not Take Sides",
+      "topicIds": [
+        "relationships"
+      ],
+      "descriptionVi": "Tự sự về sự khác biệt giữa lắng nghe và phán xử trong tình bạn.",
+      "wordCount": 230,
+      "download": {
+        "path": "lessons/c1/ext-c1-r091-v1.json",
+        "byteLength": 13296,
+        "sha256": "a9bd07f2b51d22067b2a9fbd50179bf4c5aeaf5fa0f7b5f0e671021c259433a4"
+      }
+    },
+    {
+      "lessonId": "ext-c1-r092",
+      "version": 1,
+      "level": "C1",
+      "title": "A Ticket for the Final Day",
+      "topicIds": [
+        "arts-and-experience"
+      ],
+      "descriptionVi": "Tự sự về thời hạn triển lãm và áp lực phải có một trải nghiệm đáng nhớ.",
+      "wordCount": 212,
+      "download": {
+        "path": "lessons/c1/ext-c1-r092-v1.json",
+        "byteLength": 13051,
+        "sha256": "0178be5397734933cada79ffc64889e8bdf6bc11e3c01d9391f3e4d2f3aeda2b"
+      }
+    },
+    {
+      "lessonId": "ext-c1-r093",
+      "version": 1,
+      "level": "C1",
+      "title": "A Contract with My Future Self",
+      "topicIds": [
+        "personal-reflection"
+      ],
+      "descriptionVi": "Tùy bút về một lời hứa cá nhân và quyền thay đổi sở thích theo thời gian.",
+      "wordCount": 216,
+      "download": {
+        "path": "lessons/c1/ext-c1-r093-v1.json",
+        "byteLength": 13627,
+        "sha256": "bae77b90471132452f89d37e6c2abbcd371ea021d2caf6ea4cc836a6357035c1"
+      }
+    },
+    {
+      "lessonId": "ext-c1-r094",
+      "version": 1,
+      "level": "C1",
+      "title": "The Translator’s Pronoun",
+      "topicIds": [
+        "literary-translation"
+      ],
+      "descriptionVi": "Bình luận về một lựa chọn dịch trong tác phẩm hư cấu có điểm nhìn hạn chế.",
+      "wordCount": 210,
+      "download": {
+        "path": "lessons/c1/ext-c1-r094-v1.json",
+        "byteLength": 13186,
+        "sha256": "af8fd13cfdaee2f0937192d93ba0f2c7cd5cdf5844bb465025fba72c0a2201bd"
+      }
+    },
+    {
+      "lessonId": "ext-c1-r095",
+      "version": 1,
+      "level": "C1",
+      "title": "The Rule with a Named Exception",
+      "topicIds": [
+        "fairness-and-cooperation"
+      ],
+      "descriptionVi": "Bình luận về một ngoại lệ được công khai trong nhóm sinh hoạt hư cấu.",
+      "wordCount": 210,
+      "download": {
+        "path": "lessons/c1/ext-c1-r095-v1.json",
+        "byteLength": 13300,
+        "sha256": "14282590dd39ee8988761576b85d0b03e663fcbc102489c2223898897710cd72"
+      }
+    },
+    {
+      "lessonId": "ext-c1-r096",
+      "version": 1,
+      "level": "C1",
+      "title": "The Island without a Printed North",
+      "topicIds": [
+        "literature-and-perspective"
+      ],
+      "descriptionVi": "Phân tích hệ quy chiếu không gian trong một tiểu thuyết hư cấu.",
+      "wordCount": 212,
+      "download": {
+        "path": "lessons/c1/ext-c1-r096-v1.json",
+        "byteLength": 13149,
+        "sha256": "b5f199e16775b9c3bd8e94a443c6207913e3a871334a496882068a18f413d803"
+      }
+    },
+    {
+      "lessonId": "ext-c1-r097",
+      "version": 1,
+      "level": "C1",
+      "title": "The Email without a Greeting",
+      "topicIds": [
+        "workplace-language"
+      ],
+      "descriptionVi": "Tự sự về cách quan hệ giao tiếp làm thay đổi ý nghĩa của một câu ngắn.",
+      "wordCount": 207,
+      "download": {
+        "path": "lessons/c1/ext-c1-r097-v1.json",
+        "byteLength": 12994,
+        "sha256": "9ce429b01a0aea041dfd6c50ee6a50b1b1ccbaafbd9139b47365b8f75209cb25"
+      }
+    },
+    {
+      "lessonId": "ext-c1-r098",
+      "version": 1,
+      "level": "C1",
+      "title": "The Day We Did Not Take Turns",
+      "topicIds": [
+        "collaboration"
+      ],
+      "descriptionVi": "Tình huống về sự công bằng và phân vai trong một hoạt động sáng tạo chung.",
+      "wordCount": 210,
+      "download": {
+        "path": "lessons/c1/ext-c1-r098-v1.json",
+        "byteLength": 13621,
+        "sha256": "1382b9bb2422cb4c7b1a48136316f9c31b39301b04540cdad4afb50682fd8712"
+      }
+    },
+    {
+      "lessonId": "ext-c1-r099",
+      "version": 1,
+      "level": "C1",
+      "title": "The Fragrance We Could Not Name",
+      "topicIds": [
+        "language-and-experience"
+      ],
+      "descriptionVi": "Tình huống về miêu tả cảm giác và xây dựng một cách so sánh chung.",
+      "wordCount": 216,
+      "download": {
+        "path": "lessons/c1/ext-c1-r099-v1.json",
+        "byteLength": 13298,
+        "sha256": "8ff7e0bceca1bc6a3d771165ea440b146bfcf2f1368c17f04c17ff31e7bfe492"
+      }
+    },
+    {
+      "lessonId": "ext-c1-r100",
+      "version": 1,
+      "level": "C1",
+      "title": "The Title Chosen after the Story",
+      "topicIds": [
+        "literary-interpretation"
+      ],
+      "descriptionVi": "Bài bình luận về hai nhan đề có căn cứ cho cùng một truyện hư cấu.",
+      "wordCount": 237,
+      "download": {
+        "path": "lessons/c1/ext-c1-r100-v1.json",
+        "byteLength": 13606,
+        "sha256": "97c576f6c0669d22a26425ad370e8494602ecdd82aca10d696d3ef03280c5cdd"
+      }
+    }
+  ],
+  "decks": [
+    {
+      "deckId": "ext-c1-d061",
+      "version": 1,
+      "level": "C1",
+      "title": "Interpreting an Artistic Representation",
+      "topicIds": [
+        "culture"
+      ],
+      "entryCount": 20,
+      "download": {
+        "path": "decks/c1/ext-c1-d061-v1.json",
+        "byteLength": 8919,
+        "sha256": "06471de1f160f28ff516d12813e74b8bd9ab11ee385c605e2c396f863521d1a9"
+      }
+    },
+    {
+      "deckId": "ext-c1-d062",
+      "version": 1,
+      "level": "C1",
+      "title": "Trust and the Story of an Object",
+      "topicIds": [
+        "family"
+      ],
+      "entryCount": 20,
+      "download": {
+        "path": "decks/c1/ext-c1-d062-v1.json",
+        "byteLength": 9084,
+        "sha256": "dd9b93116c346b768c076a6bdf5b1af0137d9d4bbd9e266042f22be7e1ebd0fb"
+      }
+    },
+    {
+      "deckId": "ext-c1-d063",
+      "version": 1,
+      "level": "C1",
+      "title": "Speaking about Shared Remembrance",
+      "topicIds": [
+        "community"
+      ],
+      "entryCount": 20,
+      "download": {
+        "path": "decks/c1/ext-c1-d063-v1.json",
+        "byteLength": 8995,
+        "sha256": "9f1676d7302ea0d81a06c6c6cb89ec65a36c21bf0ba4bc50504e47edc4af6288"
+      }
+    },
+    {
+      "deckId": "ext-c1-d064",
+      "version": 1,
+      "level": "C1",
+      "title": "Knowing How a Performance Works",
+      "topicIds": [
+        "culture"
+      ],
+      "entryCount": 20,
+      "download": {
+        "path": "decks/c1/ext-c1-d064-v1.json",
+        "byteLength": 8907,
+        "sha256": "72acdd0c81105e91c96c66090b6156e899e6382c45b986557626e4853c491040"
+      }
+    },
+    {
+      "deckId": "ext-c1-d065",
+      "version": 1,
+      "level": "C1",
+      "title": "Discussing Fairness and Participation",
+      "topicIds": [
+        "sports"
+      ],
+      "entryCount": 20,
+      "download": {
+        "path": "decks/c1/ext-c1-d065-v1.json",
+        "byteLength": 9095,
+        "sha256": "ae743fdd013840b2ae2ea7cbd0abb58a954de952b31d1961ab719e7fba9781f8"
+      }
+    },
+    {
+      "deckId": "ext-c1-d066",
+      "version": 1,
+      "level": "C1",
+      "title": "Judging Evidence before Knowing the Outcome",
+      "topicIds": [
+        "education"
+      ],
+      "entryCount": 20,
+      "download": {
+        "path": "decks/c1/ext-c1-d066-v1.json",
+        "byteLength": 9211,
+        "sha256": "cdfb78cd9b75dc8b5f2e96990f03c2159f0c2998eda525ed0b1f6270f300c74d"
+      }
+    },
+    {
+      "deckId": "ext-c1-d067",
+      "version": 1,
+      "level": "C1",
+      "title": "Objects, Attachment, and Letting Go",
+      "topicIds": [
+        "family"
+      ],
+      "entryCount": 20,
+      "download": {
+        "path": "decks/c1/ext-c1-d067-v1.json",
+        "byteLength": 8967,
+        "sha256": "fdb7573ecfaad4509596893535829d7c906f828bfa2633c4fe07be19ee6ca40f"
+      }
+    },
+    {
+      "deckId": "ext-c1-d068",
+      "version": 1,
+      "level": "C1",
+      "title": "Making Room in a Familiar Conversation",
+      "topicIds": [
+        "communication"
+      ],
+      "entryCount": 20,
+      "download": {
+        "path": "decks/c1/ext-c1-d068-v1.json",
+        "byteLength": 9260,
+        "sha256": "5eee533ec520d3d345778193d550ae02dbe76ea1f3b096e2794d2ac68faf7dae"
+      }
+    },
+    {
+      "deckId": "ext-c1-d069",
+      "version": 1,
+      "level": "C1",
+      "title": "Reading a Fable beyond Its Moral",
+      "topicIds": [
+        "culture"
+      ],
+      "entryCount": 20,
+      "download": {
+        "path": "decks/c1/ext-c1-d069-v1.json",
+        "byteLength": 9201,
+        "sha256": "e8b06676709db7788f8f0a158f11d7886b7950e97d1bf1af44d878c00149ddc4"
+      }
+    },
+    {
+      "deckId": "ext-c1-d070",
+      "version": 1,
+      "level": "C1",
+      "title": "Editing a Voice without Flattening It",
+      "topicIds": [
+        "communication"
+      ],
+      "entryCount": 20,
+      "download": {
+        "path": "decks/c1/ext-c1-d070-v1.json",
+        "byteLength": 9349,
+        "sha256": "3d99ba7d188f8d55fded1c5a0be27abbc6d18f190750d8cebcb2d0ebcb5cc0df"
+      }
+    }
+  ]
+}

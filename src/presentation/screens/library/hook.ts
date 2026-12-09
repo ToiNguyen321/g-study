@@ -1,3 +1,4 @@
+import { useDebouncedSearch } from '@/presentation/hooks/use-debounced-search';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useCallback, useMemo, useRef, useState } from 'react';
 
@@ -28,6 +29,7 @@ export function useLibraryViewModel() {
   const showEditor = useMaterialEditorOverlay();
   const [archived, setArchived] = useState(false);
   const [query, setQuery] = useState('');
+  const search = useDebouncedSearch(query);
   const [revision, setRevision] = useState(0);
   const [state, setState] = useState<{
     source: typeof library;
@@ -59,7 +61,7 @@ export function useLibraryViewModel() {
     retryCount.current = 0;
     setRevision(value => value + 1);
   };
-  const readScope = useRef({ library, archived, query });
+  const readScope = useRef({ library, archived, query: search });
 
   useFocusEffect(
     useCallback(() => {
@@ -68,27 +70,33 @@ export function useLibraryViewModel() {
       if (
         previous.library !== library ||
         previous.archived !== archived ||
-        previous.query !== query
+        previous.query !== search
       ) {
         retryCount.current = 0;
-        readScope.current = { library, archived, query };
+        readScope.current = { library, archived, query: search };
       }
       loadingRef.current = true;
       setLoading(true);
       library
-        .list({ archived, query })
+        .list({ archived, query: search })
         .catch(cause => ({
           kind: 'left' as const,
           error: { code: 'storage' as const, cause },
         }))
         .then(result => {
           if (!cancelled) {
-            setState({ source: library, archived, query, revision, result });
+            setState({
+              source: library,
+              archived,
+              query: search,
+              revision,
+              result,
+            });
             if (result.kind === 'right') {
               setCached({
                 source: library,
                 archived,
-                query,
+                query: search,
                 items: result.value,
               });
               retryCount.current = 0;
@@ -104,7 +112,7 @@ export function useLibraryViewModel() {
       return () => {
         cancelled = true;
       };
-    }, [library, archived, query, revision]),
+    }, [library, archived, search, revision]),
   );
 
   function openReader(materialId: string) {
@@ -141,7 +149,7 @@ export function useLibraryViewModel() {
   const current =
     state?.source === library &&
     state.archived === archived &&
-    state.query === query &&
+    state.query === search &&
     state.revision === revision
       ? state.result
       : null;
@@ -150,7 +158,7 @@ export function useLibraryViewModel() {
       ? current.value
       : cached?.source === library &&
         cached.archived === archived &&
-        cached.query === query
+        cached.query === search
       ? cached.items
       : null;
   return {

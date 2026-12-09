@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "revision": 2,
+  "app": {
+    "ios": null,
+    "android": null
+  },
+  "learningContent": {
+    "path": "learning-content/en-vi/catalog.json",
+    "catalogVersion": "0.1.0",
+    "byteLength": 14768,
+    "sha256": "c28d64db1d5db713c1ff0a1ea3d172c77c1625b49aceba36a9d09867bd627532",
+    "lessonCount": 20,
+    "deckCount": 10,
+    "packs": [
+      {
+        "id": "c1-lesson-b415602f1ef8bbd2b2cab60a9b4bcbba59a506be2beb021b3fe6485fd0c6e776",
+        "level": "C1",
+        "kind": "lesson",
+        "path": "learning-content/en-vi/packs/c1-lesson-b415602f1ef8bbd2b2cab60a9b4bcbba59a506be2beb021b3fe6485fd0c6e776.json.gz",
+        "byteLength": 91547,
+        "sha256": "b415602f1ef8bbd2b2cab60a9b4bcbba59a506be2beb021b3fe6485fd0c6e776",
+        "uncompressedByteLength": 356731,
+        "itemCount": 20,
+        "catalogSha256": "c28d64db1d5db713c1ff0a1ea3d172c77c1625b49aceba36a9d09867bd627532"
+      },
+      {
+        "id": "c1-deck-44dd43c4f90fed7019d322a27c73464498e0707e3ded50047c893f2b8fe110d3",
+        "level": "C1",
+        "kind": "deck",
+        "path": "learning-content/en-vi/packs/c1-deck-44dd43c4f90fed7019d322a27c73464498e0707e3ded50047c893f2b8fe110d3.json.gz",
+        "byteLength": 30208,
+        "sha256": "44dd43c4f90fed7019d322a27c73464498e0707e3ded50047c893f2b8fe110d3",
+        "uncompressedByteLength": 122029,
+        "itemCount": 10,
+        "catalogSha256": "c28d64db1d5db713c1ff0a1ea3d172c77c1625b49aceba36a9d09867bd627532"
+      },
+      {
+        "id": "all-all-145314642543bde0f521677e96f59348a2c99e86474c67478c43f8919efe0776",
+        "level": "all",
+        "kind": "all",
+        "path": "learning-content/en-vi/packs/all-all-145314642543bde0f521677e96f59348a2c99e86474c67478c43f8919efe0776.json.gz",
+        "byteLength": 119674,
+        "sha256": "145314642543bde0f521677e96f59348a2c99e86474c67478c43f8919efe0776",
+        "uncompressedByteLength": 478729,
+        "itemCount": 30,
+        "catalogSha256": "c28d64db1d5db713c1ff0a1ea3d172c77c1625b49aceba36a9d09867bd627532"
+      }
+    ]
+  },
+  "announcements": []
+}

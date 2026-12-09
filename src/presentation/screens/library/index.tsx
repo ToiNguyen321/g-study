@@ -1,5 +1,8 @@
 import { LibraryScopes } from './components/library-scopes';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import type { StaticScreenProps } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
+import { remoteUpdatesEnabled } from '@/presentation/features/remote-updates/use-updates';
 import { CatalogContent } from '@/presentation/screens/catalog';
 import { FlatList, View } from 'react-native';
 
@@ -24,8 +27,15 @@ import { useLibraryViewModel } from './hook';
 import { styles } from './styles';
 
 /** Library tab screen for searching, filtering, creating, and opening reading materials. */
-export function LibraryScreen() {
+export function LibraryScreen({
+  route,
+}: StaticScreenProps<{ discover?: boolean } | undefined>) {
   const [discover, setDiscover] = useState(false);
+  const navigation = useNavigation();
+  useEffect(() => {
+    if (route.params?.discover !== undefined)
+      setDiscover(route.params.discover);
+  }, [route.params]);
   const model = useLibraryViewModel();
   const { result } = model;
   const { showBottomSheet, showPopup } = useOverlays();
@@ -128,13 +138,22 @@ export function LibraryScreen() {
         titleKey="library.title"
         testID="library.header"
         rightAction={
-          <IconButton
-            icon="add"
-            labelKey="library.add"
-            onPress={model.create}
-            disabled={model.busy}
-            testID="library.button.add"
-          />
+          discover && remoteUpdatesEnabled ? (
+            <IconButton
+              icon="download"
+              labelKey="downloads.manage"
+              onPress={() => navigation.navigate('LearningDownloads')}
+              testID="library.downloads"
+            />
+          ) : (
+            <IconButton
+              icon="add"
+              labelKey="library.add"
+              onPress={model.create}
+              disabled={model.busy}
+              testID="library.button.add"
+            />
+          )
         }
       />
       <ScreenWrapper

@@ -7,10 +7,12 @@ export function composeBackup() {
   return {
     ...backup,
     async restorePackage(...args: Parameters<typeof backup.restorePackage>) {
+      const resumeUpdates = localApp.suspendRemoteUpdates();
       const resume = offlineInference.suspend();
       try {
         return await backup.restorePackage(...args);
       } finally {
+        resumeUpdates();
         resume();
       }
     },

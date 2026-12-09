@@ -132,7 +132,10 @@ export const styles = StyleSheet.create(
       borderColor: colors.border.control,
       borderWidth: borderWidths.default,
     },
-    wordListContent: { gap: spacing.xs, paddingBottom: spacing.sm },
+    wordListContent: {
+      gap: spacing.xs,
+      paddingBottom: spacing.sm,
+    },
     noteOption: {
       minHeight: dimensions.minTouchTarget,
       flexDirection: 'row',

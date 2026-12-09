@@ -3,6 +3,7 @@
 #include <cerrno>
 #include <sys/stat.h>
 #import <zlib.h>
+#import <Network/Network.h>
 #import <AVFoundation/AVFoundation.h>
 #import <CommonCrypto/CommonDigest.h>
 #import <CoreMedia/CoreMedia.h>
@@ -135,6 +136,8 @@ static BOOL ExtractDictionaryGzip(NSString *source, NSString *destination, NSUIn
 @property(nonatomic, copy) BOOL (^redirectPolicy)(NSURL *);
 @property(nonatomic, assign) BOOL wifiOnly;
 @property(nonatomic, assign) BOOL exactLength;
+@property(nonatomic, assign) NSTimeInterval timeoutSeconds;
+@property(atomic, assign) NSUInteger transferredBytes;
 - (void)extract:(NSString *)source destination:(NSString *)destination limit:(NSUInteger)limit resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject;
 - (void)start:(NSURL *)url destination:(NSString *)destination limit:(NSUInteger)limit resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject;
 - (void)cancel;
@@ -174,6 +177,10 @@ static BOOL ExtractDictionaryGzip(NSString *source, NSString *destination, NSUIn
     configuration.allowsCellularAccess = !self.wifiOnly;
     configuration.allowsExpensiveNetworkAccess = !self.wifiOnly;
   }
+  if (self.timeoutSeconds > 0) {
+    configuration.timeoutIntervalForRequest = self.timeoutSeconds;
+    configuration.timeoutIntervalForResource = self.timeoutSeconds;
+  }
   configuration.HTTPCookieStorage = nil; configuration.HTTPShouldSetCookies = NO; configuration.URLCredentialStorage = nil;
   _session = [NSURLSession sessionWithConfiguration:configuration delegate:self delegateQueue:queue];
   NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
@@ -208,7 +215,7 @@ static BOOL ExtractDictionaryGzip(NSString *source, NSString *destination, NSUIn
 }
 - (void)URLSession:(NSURLSession *)session dataTask:(NSURLSessionDataTask *)task didReceiveData:(NSData *)data {
   if (data.length > _limit - _written) { _failed = YES; [task cancel]; return; }
-  @try { [_file writeData:data]; _written += data.length; } @catch (NSException *exception) { _failed = YES; [task cancel]; }
+  @try { [_file writeData:data]; _written += data.length; self.transferredBytes = _written; } @catch (NSException *exception) { _failed = YES; [task cancel]; }
 }
 - (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task didCompleteWithError:(NSError *)error {
   @try {
@@ -288,7 +295,7 @@ static NSString *OfflineModelActiveName(NSString *root, NSString *id, BOOL *vali
   return *valid ? name : nil;
 }
 
-@interface GStudyMedia : NSObject <NativeGStudyMediaSpec, RCTInvalidating, AVAudioPlayerDelegate, AVAudioRecorderDelegate, UIDocumentPickerDelegate>
+@interface GStudyMedia : NativeGStudyMediaSpecBase <NativeGStudyMediaSpec, RCTInvalidating, AVAudioPlayerDelegate, AVAudioRecorderDelegate, UIDocumentPickerDelegate>
 @end
 
 @implementation GStudyMedia {
@@ -330,6 +337,9 @@ static NSString *OfflineModelActiveName(NSString *root, NSString *id, BOOL *vali
   BOOL _pickVocabulary;
   GStudyBoundedFileTransfer *_dictionaryDownload;
   GStudyBoundedFileTransfer *_modelFileDownload;
+  GStudyBoundedFileTransfer *_learningDownload;
+  NSString *_learningRequest;
+  nw_path_monitor_t _learningNetwork;
   RCTPromiseRejectBlock _pickReject;
 }
 
@@ -979,6 +989,109 @@ RCT_EXPORT_MODULE(GStudyMedia)
     NSDictionary *fileAttributes = [NSFileManager.defaultManager attributesOfItemAtPath:candidate error:nil];
     BOOL valid = [rootAttributes[NSFileType] isEqualToString:NSFileTypeDirectory] && [fileAttributes[NSFileType] isEqualToString:NSFileTypeRegular];
     resolve(@(valid));
+  });
+}
+
+// Reuse the bounded file transfer, with a separate ephemeral job and strict Assets origin.
+- (void)downloadLearningText:(NSString *)requestId url:(NSString *)url maxBytes:(double)maxBytes resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
+{
+  dispatch_async(dispatch_get_main_queue(), ^{
+    NSURL *parsed = [NSURL URLWithString:url];
+    NSRegularExpression *token = [NSRegularExpression regularExpressionWithPattern:@"^[a-zA-Z0-9_-]{1,100}$" options:0 error:nil];
+    NSRegularExpression *path = [NSRegularExpression regularExpressionWithPattern:@"^/ToiNguyen321/g-study-assets/main/[A-Za-z0-9_./-]+\\.json$" options:0 error:nil];
+    BOOL valid = [token numberOfMatchesInString:requestId options:0 range:NSMakeRange(0, requestId.length)] == 1 &&
+      DictionaryHTTPSURL(parsed) && [parsed.host isEqualToString:@"raw.githubusercontent.com"] && !parsed.query && !parsed.fragment && ![url containsString:@"%"] &&
+      [path numberOfMatchesInString:parsed.path options:0 range:NSMakeRange(0, parsed.path.length)] == 1 &&
+      ![parsed.path.pathComponents containsObject:@".."] && ![parsed.path.pathComponents containsObject:@"."] &&
+      std::isfinite(maxBytes) && maxBytes > 0 && maxBytes <= 16 * 1024 * 1024 && std::floor(maxBytes) == maxBytes;
+    if (!valid) { reject(@"invalid", @"Invalid learning request", nil); return; }
+    if (self->_learningRequest) { reject(@"busy", @"Learning transfer busy", nil); return; }
+    NSString *temporary = [NSTemporaryDirectory() stringByAppendingPathComponent:[@"gstudy-learning-" stringByAppendingString:NSUUID.UUID.UUIDString]];
+    self->_learningRequest = requestId;
+    self->_learningDownload = [GStudyBoundedFileTransfer new];
+    self->_learningDownload.timeoutSeconds = 15;
+    self->_learningDownload.redirectPolicy = ^BOOL(NSURL *candidate) { return NO; };
+    [self->_learningDownload start:parsed destination:temporary limit:(NSUInteger)maxBytes resolve:^(id value) {
+      NSString *result = [NSString stringWithContentsOfFile:temporary encoding:NSUTF8StringEncoding error:nil];
+      [NSFileManager.defaultManager removeItemAtPath:temporary error:nil];
+      dispatch_async(dispatch_get_main_queue(), ^{
+        BOOL canceled = self->_learningDownload.canceled;
+        self->_learningRequest = nil;
+        if (result.length && !canceled) resolve(result); else reject(@"unavailable", @"Learning content unavailable", nil);
+      });
+    } reject:^(NSString *code, NSString *message, NSError *error) {
+      [NSFileManager.defaultManager removeItemAtPath:temporary error:nil];
+      dispatch_async(dispatch_get_main_queue(), ^{ self->_learningRequest = nil; reject(@"unavailable", @"Learning content unavailable", nil); });
+    }];
+  });
+}
+- (void)downloadLearningPack:(NSString *)requestId url:(NSString *)url byteLength:(double)byteLength sha256:(NSString *)sha256 uncompressedByteLength:(double)uncompressedByteLength resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
+{
+  dispatch_async(dispatch_get_main_queue(), ^{
+    NSURL *parsed = [NSURL URLWithString:url];
+    NSRegularExpression *token = [NSRegularExpression regularExpressionWithPattern:@"^[a-zA-Z0-9_-]{1,100}$" options:0 error:nil];
+    NSRegularExpression *path = [NSRegularExpression regularExpressionWithPattern:@"^/ToiNguyen321/g-study-assets/main/learning-content/en-vi/packs/[a-z0-9-]+\\.json\\.gz$" options:0 error:nil];
+    NSRegularExpression *hash = [NSRegularExpression regularExpressionWithPattern:@"^[a-f0-9]{64}$" options:0 error:nil];
+    BOOL valid = [token numberOfMatchesInString:requestId options:0 range:NSMakeRange(0,requestId.length)] == 1 && DictionaryHTTPSURL(parsed) && [parsed.host isEqualToString:@"raw.githubusercontent.com"] && !parsed.query && !parsed.fragment && ![url containsString:@"%"] && [path numberOfMatchesInString:parsed.path options:0 range:NSMakeRange(0,parsed.path.length)] == 1 && [hash numberOfMatchesInString:sha256 options:0 range:NSMakeRange(0,sha256.length)] == 1 && std::isfinite(byteLength) && byteLength > 0 && byteLength <= 32 * 1024 * 1024 && std::floor(byteLength) == byteLength && std::isfinite(uncompressedByteLength) && uncompressedByteLength > 0 && uncompressedByteLength <= 128 * 1024 * 1024 && std::floor(uncompressedByteLength) == uncompressedByteLength;
+    if (!valid || self->_learningRequest) { reject(@"unavailable", @"Invalid or busy learning pack", nil); return; }
+    NSString *cache = [NSFileManager.defaultManager URLsForDirectory:NSCachesDirectory inDomains:NSUserDomainMask].firstObject.path;
+    NSString *folder = [cache stringByAppendingPathComponent:[@"gstudy-learning-pack-" stringByAppendingString:requestId]];
+    if ([NSFileManager.defaultManager fileExistsAtPath:folder] || ![NSFileManager.defaultManager createDirectoryAtPath:folder withIntermediateDirectories:NO attributes:@{NSFilePosixPermissions:@0700} error:nil]) { reject(@"storage", @"Pack staging unavailable", nil); return; }
+    NSString *compressed = [folder stringByAppendingPathComponent:@"pack.gz"];
+    NSString *envelope = [folder stringByAppendingPathComponent:@"envelope.json"];
+    self->_learningRequest = requestId;
+    self->_learningDownload = [GStudyBoundedFileTransfer new];
+    GStudyBoundedFileTransfer *transfer = self->_learningDownload;
+    transfer.timeoutSeconds = 180;
+    transfer.redirectPolicy = ^BOOL(NSURL *candidate) { return NO; };
+    [transfer start:parsed destination:compressed limit:(NSUInteger)byteLength resolve:^(id value) {
+      dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0), ^{
+        NSInputStream *stream = [NSInputStream inputStreamWithFileAtPath:compressed];
+        [stream open];
+        CC_SHA256_CTX context; CC_SHA256_Init(&context);
+        uint8_t buffer[16384]; NSUInteger count = 0; NSInteger received = 0;
+        while (!transfer.canceled && (received = [stream read:buffer maxLength:sizeof(buffer)]) > 0) { CC_SHA256_Update(&context,buffer,(CC_LONG)received); count += received; }
+        [stream close];
+        unsigned char bytes[CC_SHA256_DIGEST_LENGTH]; CC_SHA256_Final(bytes,&context);
+        NSMutableString *digest = [NSMutableString stringWithCapacity:64];
+        for (NSUInteger i=0;i<CC_SHA256_DIGEST_LENGTH;i++) [digest appendFormat:@"%02x",bytes[i]];
+        BOOL complete = !transfer.canceled && received == 0 && count == (NSUInteger)byteLength && [digest isEqualToString:sha256];
+        if (complete) complete = ExtractDictionaryGzip(compressed,envelope,(NSUInteger)uncompressedByteLength,^BOOL { return transfer.canceled; });
+        unsigned long long size = [[NSFileManager.defaultManager attributesOfItemAtPath:envelope error:nil] fileSize];
+        complete = complete && size == (unsigned long long)uncompressedByteLength && !transfer.canceled;
+        [NSFileManager.defaultManager removeItemAtPath:compressed error:nil];
+        if (!complete) [NSFileManager.defaultManager removeItemAtPath:folder error:nil];
+        dispatch_async(dispatch_get_main_queue(), ^{ self->_learningRequest = nil; if (complete) resolve(envelope); else reject(@"unavailable", @"Learning pack verification failed", nil); });
+      });
+    } reject:^(NSString *code, NSString *message, NSError *error) {
+      [NSFileManager.defaultManager removeItemAtPath:folder error:nil];
+      dispatch_async(dispatch_get_main_queue(), ^{ self->_learningRequest = nil; reject(@"unavailable", @"Learning pack download failed", nil); });
+    }];
+  });
+}
+
+- (void)learningTransferBytes:(NSString *)requestId resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
+{
+  dispatch_async(dispatch_get_main_queue(), ^{ resolve(@([self->_learningRequest isEqualToString:requestId] ? self->_learningDownload.transferredBytes : 0)); });
+}
+- (void)cancelLearningTransfer:(NSString *)requestId resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
+{
+  dispatch_async(dispatch_get_main_queue(), ^{ if ([self->_learningRequest isEqualToString:requestId]) [self->_learningDownload cancel]; resolve(nil); });
+}
+- (void)observeLearningConnectivity:(BOOL)enabled resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
+{
+  dispatch_async(dispatch_get_main_queue(), ^{
+    if (self->_learningNetwork) { nw_path_monitor_cancel(self->_learningNetwork); self->_learningNetwork = nil; }
+    if (enabled) {
+      self->_learningNetwork = nw_path_monitor_create();
+      __weak GStudyMedia *weakSelf = self;
+      nw_path_monitor_set_update_handler(self->_learningNetwork, ^(nw_path_t path) {
+        [weakSelf emitOnLearningConnectivity:@{@"online": @(nw_path_get_status(path) == nw_path_status_satisfied)}];
+      });
+      nw_path_monitor_set_queue(self->_learningNetwork, dispatch_get_main_queue());
+      nw_path_monitor_start(self->_learningNetwork);
+    }
+    resolve(nil);
   });
 }
 
@@ -1887,6 +2000,13 @@ RCT_EXPORT_MODULE(GStudyMedia)
   });
 }
 
+- (void)reviewActivitySync:(NSString *)payloadJson resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
+{
+  [GStudyWidgetBridge.shared syncReviewActivity:payloadJson completion:^(NSString *status) {
+    resolve(status);
+  }];
+}
+
 - (void)widgetReadPrivacy:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
 {
   resolve([GStudyWidgetBridge.shared readPrivacyJSON]);
@@ -2148,6 +2268,8 @@ RCT_EXPORT_MODULE(GStudyMedia)
 {
   [NSNotificationCenter.defaultCenter removeObserver:self];
   dispatch_async(dispatch_get_main_queue(), ^{
+    [self->_learningDownload cancel];
+    if (self->_learningNetwork) { nw_path_monitor_cancel(self->_learningNetwork); self->_learningNetwork = nil; }
     [self->_dictionaryDownload cancel];
     [self->_modelFileDownload cancel];
     [self cancelCapture];

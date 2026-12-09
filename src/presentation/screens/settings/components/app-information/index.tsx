@@ -13,6 +13,7 @@ import { Card } from '@/presentation/components/card';
 import { Header } from '@/presentation/components/header';
 import { ScreenWrapper } from '@/presentation/components/screen-wrapper';
 import { Text } from '@/presentation/components/text';
+import { remoteUpdatesEnabled } from '@/presentation/features/remote-updates/use-updates';
 
 import { styles } from '../../styles';
 import { SettingsLink } from '../settings-link';
@@ -61,6 +62,17 @@ export function AppInformationLinks() {
           onPress={() => navigation.navigate('AboutApp')}
           testID="settings.about.open"
         />
+        {remoteUpdatesEnabled && (
+          <>
+            <View style={styles.divider} />
+            <SettingsLink
+              title="updates.title"
+              icon="repeat"
+              onPress={() => navigation.navigate('UpdateSettings')}
+              testID="settings.updates"
+            />
+          </>
+        )}
         <View style={styles.divider} />
         <SettingsLink
           title="settings.privacy.title"

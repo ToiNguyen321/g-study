@@ -32,6 +32,8 @@ export type ReminderSnapshot = {
   pendingError: boolean;
 };
 export type ReminderTap = ReminderScope & {
+  /** Explicit action retains the schedule target for validation before opening Review. */
+  openReview?: boolean;
   revision: number;
   target: 'today' | 'review';
 };

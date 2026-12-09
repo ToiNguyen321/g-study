@@ -47,7 +47,7 @@ test('the app removes cloud entry points and still offers local study tools', as
       .map(node => node.props.children)
       .join('\n');
 
-  await tap('home.settings');
+  await tap('navigation.tab.settings');
   expect(findNative(root, 'settings.gemini.open')).toHaveLength(0);
   // An optional native module absent from this binary must not expose setup UI.
   expect(findNative(root, 'settings.pronunciation.offline')).toHaveLength(0);
@@ -108,9 +108,8 @@ test('the app removes cloud entry points and still offers local study tools', as
       .findAllByType(NativeText)
       .some(node => node.props.children === manualTranslation),
   ).toBe(true);
-  await tap('reader.audio.open');
+  await tap('reader.audio.quick');
   expect(findNative(root, 'reader.audio.provider.gemini')).toHaveLength(0);
-  await tap('reader.audio.sentence.open');
   expect(findNative(root, 'reader.audio.provider.setup')).toHaveLength(1);
   expect(findNative(root, 'sampleAudio.voice.options')).toHaveLength(0);
 });

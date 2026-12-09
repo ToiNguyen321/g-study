@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, FlatList, ScrollView, View } from 'react-native';
+import { Alert, FlatList, Platform, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { styles } from './styles';
 import { styles as screenStyles } from '@/presentation/components/screen-wrapper/styles';
@@ -246,6 +246,9 @@ export function VocabularyImportScreen({
       {items !== null && saved === null ? (
         <ScreenWrapper
           keyboardAware
+          keyboardAvoidingBehavior={
+            Platform.OS === 'android' ? 'height' : 'padding'
+          }
           keyboardVerticalOffset={headerHeight + insets.top}
           safeAreaEdges={['left', 'right', 'bottom']}
           testID="import.preview.screen"
@@ -281,7 +284,7 @@ export function VocabularyImportScreen({
             data={previewRows}
             keyExtractor={row => String(row.index)}
             keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
+            keyboardDismissMode="none"
             ListEmptyComponent={
               <Text t18n="import.noFiltered" tone="secondary" />
             }
@@ -366,6 +369,9 @@ export function VocabularyImportScreen({
       ) : (
         <ScreenWrapper
           keyboardAware
+          keyboardAvoidingBehavior={
+            Platform.OS === 'android' ? 'height' : 'padding'
+          }
           keyboardVerticalOffset={headerHeight + insets.top}
           safeAreaEdges={['left', 'right', 'bottom']}
           testID="import.screen"
@@ -390,7 +396,7 @@ export function VocabularyImportScreen({
             contentInsetAdjustmentBehavior="never"
             automaticallyAdjustsScrollIndicatorInsets={false}
             keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
+            keyboardDismissMode="none"
           >
             <Block gap="lg">
               {saved !== null ? (

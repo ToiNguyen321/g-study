@@ -88,5 +88,10 @@ F  [Lưu]
 - Với gợi ý đã điền sẵn từ Catalog, form dùng tiêu đề **Lưu vào Từ vựng**, đặt từ và nghĩa ở đầu, IPA/từ loại và câu gốc để tham khảo. **Chỉnh chi tiết** mở các trường còn lại và công cụ tra nghĩa. Nếu nghĩa đã có, thông báo và cho đóng; nếu mục từ trùng nhưng nghĩa khác, nút **Thêm nghĩa này** xác nhận bổ sung nghĩa. Footer cố định và bảo toàn bản nháp khi thu gọn.
 
 
+### Bàn phím và xác nhận thoát form
+- Khi focus ô Nghĩa hoặc field cuối, viewport modal phải co theo bàn phím và cuộn field lên vùng nhìn thấy; footer Lưu luôn ở trên bàn phím. Cuộn field không tự tắt bàn phím. Form và state owner giữ nguyên cho entry Vocabulary/Reader/Catalog.
+- Loại Từ/Cụm từ/Thành ngữ dùng lựa chọn có border ổn định, nhãn đầy đủ cả selected/disabled và font lớn; không đổi enum/business contract.
+- Đóng khi có thay đổi mở popup xác nhận trên form, không thay footer thành vùng xác nhận. Tiếp tục chỉnh sửa, Back hoặc backdrop giữ nguyên draft; chỉ Bỏ thay đổi mới đóng editor. Không thay dialog của host làm unmount/reset form; popup có cuộn khi font lớn. Không lưu DB khi chỉ mở/đóng xác nhận.
+
 ## Theo dõi triển khai
 Xem [IMPLEMENTATION_STATUS](../IMPLEMENTATION_STATUS.md) cho trạng thái và bằng chứng thực tế; không ghi trùng status trong đặc tả.

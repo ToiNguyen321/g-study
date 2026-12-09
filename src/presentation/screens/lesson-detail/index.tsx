@@ -5,6 +5,8 @@ import { Header } from '@/presentation/components/header';
 import { ScreenWrapper } from '@/presentation/components/screen-wrapper';
 import { Text } from '@/presentation/components/text';
 import { useLessonDetail } from './hook';
+import { useOverlays } from '@/presentation/components/overlay-host/hook';
+import { DownloadJobStrip } from '@/presentation/features/learning/download-job-strip';
 
 /** Shows the lesson summary and learner-facing source information. */
 export function LessonDetailScreen({
@@ -12,25 +14,73 @@ export function LessonDetailScreen({
 }: StaticScreenProps<{ lessonId: string }>) {
   const m = useLessonDetail(route.params.lessonId);
   const l = m.lesson;
+  const overlays = useOverlays();
+  const confirmNew = () =>
+    overlays.showPopup(
+      ({ dismiss }) => (
+        <Block gap="md">
+          <Text t18n="updates.newCopy" />
+          <Button t18n="common.cancel" variant="outline" onPress={dismiss} />
+          <Button
+            t18n="updates.open"
+            onPress={() => {
+              dismiss();
+              m.startNew();
+            }}
+            testID="learning.newVersion.confirm"
+          />
+        </Block>
+      ),
+      { titleKey: 'updates.confirmOpen' },
+    );
   return (
     <>
-      <Header titleKey="learning.lessonTitle" onBack={m.back} />
+      <Header
+        titleKey="learning.lessonTitle"
+        onBack={m.back}
+        testID="learning.detail.header"
+      />
       <ScreenWrapper
         scroll
         safeAreaEdges={['left', 'right', 'bottom']}
         footer={
-          l ? (
+          l || m.progress ? (
+            <Block gap="sm">
+              <Button
+                t18n={m.progress ? 'learning.continue' : 'learning.startLesson'}
+                onPress={m.start}
+                loading={m.busy}
+                disabled={m.progress?.unavailable}
+                testID="learning.startLesson"
+              />
+              {m.metadata && m.metadata.status !== 'downloaded' && (
+                <Button
+                  t18n="updates.download"
+                  variant="outline"
+                  onPress={m.download}
+                  testID="learning.lesson.download"
+                />
+              )}
+              {l && m.progress && l.version !== m.progress.version && (
+                <Button
+                  t18n="updates.confirmOpen"
+                  variant="outline"
+                  onPress={confirmNew}
+                  testID="learning.newVersion"
+                />
+              )}
+            </Block>
+          ) : m.metadata ? (
             <Button
-              t18n={m.progress ? 'learning.continue' : 'learning.startLesson'}
-              onPress={m.start}
-              loading={m.busy}
-              disabled={m.progress?.unavailable}
-              testID="learning.startLesson"
+              t18n="updates.download"
+              onPress={m.download}
+              testID="learning.lesson.download"
             />
           ) : undefined
         }
       >
         <Block gap="lg">
+          <DownloadJobStrip job={m.job} onManage={m.manage} />
           {l ? (
             <>
               <Text variant="display">{l.title}</Text>
@@ -51,7 +101,13 @@ export function LessonDetailScreen({
               )}
             </>
           ) : (
-            <Text t18n="learning.preparing" />
+            <Block gap="sm">
+              <Text variant="screenTitle">{m.metadata?.title ?? ''}</Text>
+              {m.metadata && (
+                <Text>{`${m.metadata.level} · ${m.metadata.count}`}</Text>
+              )}
+              <Text t18n="downloads.notDownloaded" />
+            </Block>
           )}
           {m.error && (
             <Text

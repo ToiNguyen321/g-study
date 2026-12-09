@@ -79,3 +79,6 @@ yarn-error.log
 
 # Local store screenshot cache; never commit captures.
 /artifacts/app-store/
+
+# Production upload signing material: local only, never commit.
+/.release/

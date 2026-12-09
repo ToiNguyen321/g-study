@@ -22,6 +22,8 @@ test('form actions remain outside scrolling fields and dispatch the caller actio
     </FormLayout>,
   );
   const [content] = root.findAllByType(ScrollView);
+  expect(content.props.keyboardDismissMode).toBe('none');
+  expect(content.props.keyboardShouldPersistTaps).toBe('handled');
   // Padding belongs to fields, leaving the viewport/indicator at the outer edge.
   expect(StyleSheet.flatten(content.props.style).padding).toBeUndefined();
   expect(
@@ -52,5 +54,32 @@ test('screen footer is outside the scroll viewport and inside iOS keyboard avoid
   if (Platform.OS === 'ios') {
     const [keyboard] = root.findAllByType(KeyboardAvoidingView);
     expect(findNative(keyboard, 'qa.screen.footer')).toHaveLength(1);
+  }
+});
+
+test('a screen can opt into Android height avoidance with its measured header offset, keeping the fixed action inside', async () => {
+  const replacement = jest.replaceProperty(Platform, 'OS', 'android');
+  try {
+    const root = await render(
+      <ScreenWrapper
+        scroll
+        keyboardAware
+        keyboardAvoidingBehavior="height"
+        keyboardVerticalOffset={80}
+        testID="qa.android.screen"
+        footer={<Text testID="qa.android.action">Action</Text>}
+      >
+        <Text>Form</Text>
+      </ScreenWrapper>,
+    );
+    const keyboard = root.findByType(KeyboardAvoidingView);
+    expect(keyboard.props.behavior).toBe('height');
+    expect(keyboard.props.keyboardVerticalOffset).toBe(80);
+    expect(findNative(keyboard, 'qa.android.action')).toHaveLength(1);
+    expect(
+      findNative(keyboard.findByType(ScrollView), 'qa.android.action'),
+    ).toHaveLength(0);
+  } finally {
+    replacement.restore();
   }
 });

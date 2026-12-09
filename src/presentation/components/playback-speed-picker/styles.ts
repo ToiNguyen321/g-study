@@ -2,6 +2,10 @@ import { StyleSheet } from 'react-native-unistyles';
 
 export const styles = StyleSheet.create(
   ({ colors, spacing, radius, dimensions, borderWidths }) => ({
+    viewport: {
+      flexGrow: 0,
+      flexShrink: 1,
+    },
     root: {
       flexDirection: 'row',
       alignItems: 'center',

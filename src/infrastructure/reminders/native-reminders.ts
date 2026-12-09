@@ -10,6 +10,8 @@ import {
   deviceTimeZone,
   notificationApi,
   reminderChannel,
+  reminderCategory,
+  reminderAction,
   reminderIds,
   reminderSource,
 } from './notification-api';
@@ -74,6 +76,7 @@ export function createNativeReminders(): ReminderAdapter {
           notification.data.ownerId === p.ownerId &&
           notification.data.languageProfileId === p.languageProfileId &&
           notification.data.revision === String(p.revision) &&
+          notification.data.actionVersion === '1' &&
           buildReminderPlan(p).some(
             slot =>
               slot.id === notification.id &&
@@ -135,6 +138,21 @@ export function createNativeReminders(): ReminderAdapter {
         await sdk.default.cancelTriggerNotifications([...reminderIds]);
         await sdk.default.cancelDisplayedNotifications([...reminderIds]);
         if (plan.length && (await permission()) === 'granted') {
+          const actionTitle = p.locale === 'vi' ? 'Ôn tập' : 'Review';
+          if (Platform.OS === 'ios') {
+            const categories = await sdk.default.getNotificationCategories();
+            await sdk.default.setNotificationCategories([
+              ...categories.filter(
+                category => category.id !== reminderCategory,
+              ),
+              {
+                id: reminderCategory,
+                actions: [
+                  { id: reminderAction, title: actionTitle, foreground: true },
+                ],
+              },
+            ]);
+          }
           if (Platform.OS === 'android')
             await sdk.default.createChannel({
               id: reminderChannel,
@@ -156,6 +174,7 @@ export function createNativeReminders(): ReminderAdapter {
                 body: item.body,
                 data: {
                   source: reminderSource,
+                  actionVersion: '1',
                   ownerId: p.ownerId,
                   languageProfileId: p.languageProfileId,
                   revision: String(p.revision),
@@ -166,11 +185,21 @@ export function createNativeReminders(): ReminderAdapter {
                   channelId: reminderChannel,
                   smallIcon: 'ic_stat_gstudy',
                   pressAction: { id: 'default' },
+                  actions: [
+                    {
+                      title: actionTitle,
+                      pressAction: {
+                        id: reminderAction,
+                        launchActivity: 'default',
+                      },
+                    },
+                  ],
                   autoCancel: true,
                   visibility: sdk.AndroidVisibility.PRIVATE,
                   showTimestamp: false,
                 },
                 ios: {
+                  categoryId: reminderCategory,
                   sound: 'default',
                   foregroundPresentationOptions: {
                     banner: false,

@@ -73,7 +73,7 @@ test('S01/S08/S16/S17/S19: năm tab, cài đặt học tập (chặn goal sai), 
 
   // Return to Home and enter root Settings, preserving review-goal behavior.
   await click(root, 'progress.header.back');
-  await click(root, 'home.settings');
+  await click(root, 'navigation.tab.settings');
   expect(findNative(root, 'settings.screen.root')).toHaveLength(1);
   await click(root, 'settings.study.open');
   expect(

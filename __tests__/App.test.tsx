@@ -1,3 +1,4 @@
+import { createDailyEnglish } from '@/domain/daily-english/service';
 /**
  * @format
  */
@@ -12,10 +13,21 @@ import type { ResultState } from '@/core/result-state';
 import type { LocalWorkspace } from '@/domain/entities/local-profile/local-workspace';
 
 import App from '../App';
+import { createUpdateChecker } from '@/domain/remote-updates/checker';
 import { findByRole, findNative, press, render } from '../test-utils/render';
 
 jest.mock('@/di/local-app', () => ({
   localApp: {
+    remoteUpdates: () => mockUpdateChecker,
+    dailyEnglish: () => mockDailyEnglish,
+    reconcileRemoteContent: async () => {},
+    updateNotices: () => ({
+      list: async () => [],
+      claimPresentation: async () => [],
+      read: async () => {},
+      dismiss: async () => {},
+    }),
+    invalidateRemoteUpdates: () => mockUpdateChecker.invalidate(),
     initialize: () => mockInitialize(),
     // Theme/startup tests isolate analytics storage at the app boundary. T20 has separate real-SQLite flow coverage.
     analytics: () => ({
@@ -66,7 +78,29 @@ jest.mock('@/di/local-app', () => ({
   },
 }));
 
+const mockDailyEnglish = createDailyEnglish(
+  {
+    preferences: async () => ({ enabled: true, showTranslation: true }),
+    setPreferences: async () => {},
+    cached: async () => null,
+    install: async () => {},
+    today: async () => null,
+  },
+  { schemaVersion: 1, version: 1, items: [] },
+  async () => {
+    throw new Error('offline');
+  },
+  () => new Date(),
+);
 const mockInitialize = jest.fn<Promise<ResultState<LocalWorkspace>>, []>();
+// Keep metadata unresolved: every startup/theme scenario must still render and remain usable.
+const mockUpdateChecker = createUpdateChecker(
+  {
+    read: async () => ({ cache: null }),
+    commit: async () => {},
+  },
+  () => new Promise<string>(() => {}),
+);
 const mockSetThemeMode = jest.fn<
   Promise<ResultState<void>>,
   [LocalWorkspace['settings'], ThemeMode]
@@ -131,7 +165,7 @@ test('opens Home and switches to Settings', async () => {
   expect(findNative(root, 'home.screen.root')).toHaveLength(1);
   expect(findNative(root, 'settings.screen.root')).toHaveLength(0);
 
-  await press(findNative(root, 'home.settings')[0]);
+  await press(findNative(root, 'navigation.tab.settings')[0]);
 
   expect(findNative(root, 'settings.screen.root')).toHaveLength(1);
   expect(
@@ -192,7 +226,7 @@ test('đọc chế độ tối trước khi mở màn hình và đổi theme khi
     themes.dark.colors.bg.screen,
   );
 
-  await press(findNative(root, 'home.settings')[0]);
+  await press(findNative(root, 'navigation.tab.settings')[0]);
   const [system, light, dark] = findByRole(root, 'radio');
   expect(dark.props.accessibilityState.checked).toBe(true);
   expect(light.props.accessibilityLabel).toBe(
@@ -221,7 +255,7 @@ test('phục hồi giao diện đang lưu và báo lỗi khi cập nhật chế 
       }),
   );
   const root = await render(<App />);
-  await press(findNative(root, 'home.settings')[0]);
+  await press(findNative(root, 'navigation.tab.settings')[0]);
   const [system, light, dark] = findByRole(root, 'radio');
 
   await press(dark);
@@ -266,7 +300,7 @@ test('theme Theo hệ thống đổi theo OS và chế độ Sáng giữ nguyên
     setTestSystemTheme(scheme: 'light' | 'dark'): void;
   }>('react-native-unistyles');
   const root = await render(<App />);
-  await press(findNative(root, 'home.settings')[0]);
+  await press(findNative(root, 'navigation.tab.settings')[0]);
 
   await act(async () => setTestSystemTheme('dark'));
   expect(root.findByType(StatusBar).props.barStyle).toBe('light-content');

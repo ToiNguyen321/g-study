@@ -6,6 +6,8 @@ jest.mock('react-native-safe-area-context', () => {
 
 jest.mock('react-native-gesture-handler', () => ({
   GestureHandlerRootView: jest.requireActual('react-native').View,
+  // The native wrapper exposes FlatList; keep its real list behavior in Reader flows.
+  FlatList: jest.requireActual('react-native').FlatList,
 }));
 
 jest.mock('@gorhom/bottom-sheet', () => {

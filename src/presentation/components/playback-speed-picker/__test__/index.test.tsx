@@ -81,4 +81,66 @@ describe('PlaybackSpeedPicker and speed validation', () => {
         .disabled,
     ).toBe(true);
   });
+  it('locks its scroll viewport during slider touches and restores scrolling on release or cancellation', async () => {
+    const onChange = jest.fn();
+    const root = await render(
+      <PlaybackSpeedPicker initialSpeed={1} onChange={onChange} />,
+    );
+    const slider = findNative(root, 'playbackSpeed.slider')[0];
+    const viewport = () => findNative(root, 'playbackSpeed.scroll')[0];
+    expect(viewport().props.scrollEnabled).toBe(true);
+    await act(async () => slider.props.onTouchStart());
+    expect(viewport().props.scrollEnabled).toBe(false);
+    await act(async () => slider.props.onTouchEnd());
+    expect(viewport().props.scrollEnabled).toBe(true);
+    await act(async () => slider.props.onTouchStart());
+    expect(viewport().props.scrollEnabled).toBe(false);
+    await act(async () => slider.props.onTouchCancel());
+    expect(viewport().props.scrollEnabled).toBe(true);
+    await press(findNative(root, 'playbackSpeed.preset.1.5')[0]);
+    expect(onChange).toHaveBeenLastCalledWith(1.5);
+    expect(viewport().props.scrollEnabled).toBe(true);
+  });
+  it('changes speed during a vertical drag without unlocking the viewport until responder release', async () => {
+    const onChange = jest.fn();
+    const root = await render(
+      <PlaybackSpeedPicker initialSpeed={1} onChange={onChange} />,
+    );
+    const slider = findNative(root, 'playbackSpeed.slider')[0];
+    const touch = (y: number, previousY: number, time: number) => ({
+      nativeEvent: { locationY: y },
+      touchHistory: {
+        numberActiveTouches: 1,
+        indexOfSingleActiveTouch: 0,
+        mostRecentTimeStamp: time,
+        touchBank: [
+          {
+            touchActive: true,
+            currentPageX: 20,
+            previousPageX: 20,
+            currentPageY: y,
+            previousPageY: previousY,
+            currentTimeStamp: time,
+            previousTimeStamp: time - 1,
+          },
+        ],
+      },
+    });
+    await act(async () =>
+      slider.props.onLayout({ nativeEvent: { layout: { height: 200 } } }),
+    );
+    await act(async () => slider.props.onResponderGrant(touch(100, 100, 1)));
+    expect(
+      findNative(root, 'playbackSpeed.scroll')[0].props.scrollEnabled,
+    ).toBe(false);
+    await act(async () => slider.props.onResponderMove(touch(0, 100, 2)));
+    expect(onChange).toHaveBeenLastCalledWith(1.5);
+    expect(
+      findNative(root, 'playbackSpeed.scroll')[0].props.scrollEnabled,
+    ).toBe(false);
+    await act(async () => slider.props.onResponderRelease(touch(0, 0, 3)));
+    expect(
+      findNative(root, 'playbackSpeed.scroll')[0].props.scrollEnabled,
+    ).toBe(true);
+  });
 });

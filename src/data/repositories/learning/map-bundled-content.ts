@@ -106,36 +106,10 @@ export function mapBundledLearningContent(
   const rawCatalog: unknown = {
     schemaVersion: 1,
     catalogVersion: string(starter.catalogVersion),
-    lessons: sourceLessons.map((l, order) => ({
-      id: string(l.lessonId),
-      version: version(l.version),
-      level: l.level,
-      topic: topics(l.topicIds)[0],
-      topicIds: topics(l.topicIds),
-      order,
-      title: string(l.title),
-      descriptionVi: string(l.descriptionVi),
-      sourceText: string(l.sourceText),
-      provenance,
-      translations: list(l.segments).map(s => ({
-        id: string(s.segmentId),
-        start: s.startOffset,
-        end: s.endOffset,
-        source: string(s.text),
-        translationVi: string(s.translationVi),
-      })),
-      words: list(l.suggestedWords).map(w => word(w, provenance.attribution)),
-      quiz: list(l.quiz).map(q => question(q, l.level)),
-    })),
-    decks: sourceDecks.map(d => ({
-      id: string(d.deckId),
-      version: version(d.version),
-      title: string(d.title),
-      level: d.level,
-      topic: topics(d.topicIds)[0],
-      entries: list(d.entries).map(e => word(e, provenance.attribution)),
-      provenance,
-    })),
+    lessons: sourceLessons.map((l, order) =>
+      mapSourceLesson(l, provenance, order),
+    ),
+    decks: sourceDecks.map(d => mapSourceDeck(d, provenance)),
   };
   validateCatalog(rawCatalog);
   const test = object(starter.placement);
@@ -146,4 +120,47 @@ export function mapBundledLearningContent(
   };
   validatePlacement(rawPlacement);
   return { catalog: rawCatalog, placement: rawPlacement };
+}
+
+/** Shared field mapping for bundled and individually verified Assets JSON; callers own provenance and wire validation. */
+export function mapSourceLesson(
+  l: Record<string, unknown>,
+  provenance: Provenance,
+  order: number,
+) {
+  return {
+    id: string(l.lessonId),
+    version: version(l.version),
+    level: l.level,
+    topic: topics(l.topicIds)[0],
+    topicIds: topics(l.topicIds),
+    order,
+    title: string(l.title),
+    descriptionVi: string(l.descriptionVi),
+    sourceText: string(l.sourceText),
+    provenance,
+    translations: list(l.segments).map(s => ({
+      id: string(s.segmentId),
+      start: s.startOffset,
+      end: s.endOffset,
+      source: string(s.text),
+      translationVi: string(s.translationVi),
+    })),
+    words: list(l.suggestedWords).map(w => word(w, provenance.attribution)),
+    quiz: list(l.quiz).map(q => question(q, l.level)),
+  };
+}
+export function mapSourceDeck(
+  d: Record<string, unknown>,
+  provenance: Provenance,
+) {
+  return {
+    id: string(d.deckId),
+    version: version(d.version),
+    title: string(d.title),
+    level: d.level,
+    topic: topics(d.topicIds)[0],
+    entries: list(d.entries).map(e => word(e, provenance.attribution)),
+    provenance,
+  };
 }

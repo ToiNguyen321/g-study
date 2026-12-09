@@ -6,12 +6,12 @@ import { IconButton } from '@/presentation/components/icon-button';
 import { Text } from '@/presentation/components/text';
 import { styles } from './styles';
 
-/** A text action owns its row; the three icon actions never wrap independently. */
+/** Compact sentence toolbar; icons stay together and the text action flexes on narrow screens. */
 export function ReaderSentenceActions({
   translation,
   disabled,
   listen,
-  audioOptions,
+  audioState,
   more,
   status,
 }: {
@@ -23,46 +23,50 @@ export function ReaderSentenceActions({
   };
   disabled: boolean;
   listen: () => void;
-  audioOptions: () => void;
+  audioState: { loading: boolean; playing: boolean };
   more: () => void;
   status: string;
 }) {
   return (
     <View style={styles.container} testID="reader.sentenceActions">
-      {translation && (
-        <Button
-          t18n={translation.label}
-          icon={<Icon name="translate" size="sm" tone="action" />}
-          align="left"
-          variant="ghost"
-          loading={translation.loading}
-          disabled={translation.disabled}
-          onPress={translation.run}
-          testID="reader.translation.action"
-        />
-      )}
-      <View style={styles.icons} testID="reader.sentenceActions.icons">
-        <IconButton
-          icon="volume"
-          labelKey="sampleAudio.title"
-          onPress={listen}
-          disabled={disabled}
-          testID="reader.audio.quick"
-        />
-        <IconButton
-          icon="listening"
-          labelKey="reader.audio.options"
-          onPress={audioOptions}
-          disabled={disabled}
-          testID="reader.audio.open"
-        />
-        <IconButton
-          icon="more"
-          labelKey="reader.sentenceTools"
-          onPress={more}
-          disabled={disabled}
-          testID="reader.sentenceTools.open"
-        />
+      <View style={styles.row}>
+        {translation && (
+          <View style={styles.translation}>
+            <Button
+              t18n={translation.label}
+              icon={<Icon name="translate" size="sm" tone="action" />}
+              align="left"
+              variant="ghost"
+              loading={translation.loading}
+              disabled={translation.disabled}
+              onPress={translation.run}
+              testID="reader.translation.action"
+            />
+          </View>
+        )}
+        <View style={styles.icons} testID="reader.sentenceActions.icons">
+          <Button
+            iconOnly
+            variant="ghost"
+            icon={<Icon name={audioState.playing ? 'stop' : 'volume'} />}
+            t18n={
+              audioState.playing
+                ? 'reader.audio.material.stop'
+                : 'sampleAudio.title'
+            }
+            onPress={listen}
+            loading={audioState.loading}
+            disabled={disabled}
+            testID="reader.audio.quick"
+          />
+          <IconButton
+            icon="more"
+            labelKey="reader.sentenceTools"
+            onPress={more}
+            disabled={disabled}
+            testID="reader.sentenceTools.open"
+          />
+        </View>
       </View>
       {!!status && (
         <Text

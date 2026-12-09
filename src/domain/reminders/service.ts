@@ -135,7 +135,9 @@ export function createStudyReminders(adapter: ReminderAdapter) {
         const allowed = buildReminderPlan(p).some(
           item => item.target === tap.target,
         );
-        return allowed && tap.target === 'review' && reviewSupported
+        return allowed &&
+          (tap.openReview || tap.target === 'review') &&
+          reviewSupported
           ? ('review' as const)
           : ('today' as const);
       }),

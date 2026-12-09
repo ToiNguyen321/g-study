@@ -18,11 +18,16 @@ let nextSession = 0;
 
 type SeekRequest = { value: number; relative: boolean };
 
+/** Owns a cancellable foreground sentence session and stops native playback on cleanup.
+ * `autoGenerate` is opt-in for an explicit Reader speaker tap: synthesize a cache miss
+ * with the installed configuration, then play. Defaults preserve manual generation elsewhere.
+ */
 export function useSampleAudioPlayer(
   { materialId, segmentId, contentVersion, text }: SampleAudioSource,
   cacheOnly = false,
   provider?: SampleAudioProvider,
   autoPlay = false,
+  autoGenerate = false,
 ) {
   const { profile, languageProfile } = useLocalWorkspace();
   const ownerId = profile.id;
@@ -108,12 +113,40 @@ export function useSampleAudioPlayer(
         setError(result.error);
         return;
       }
-      setAsset(result.value);
-      if (autoPlay && result.value !== null) {
+      let selected = result.value;
+      // Only the explicit Reader speaker action opts into synthesis; other players keep manual generation.
+      if (
+        autoPlay &&
+        autoGenerate &&
+        !selected &&
+        !cacheOnly &&
+        resolvedConfig
+      ) {
+        current.pending = true;
+        setGenerating(true);
+        try {
+          const generated = await generateSelected(
+            source,
+            resolvedConfig,
+            signal,
+          );
+          if (signal.aborted) return;
+          if (generated.kind === 'left') {
+            setError(generated.error);
+            return;
+          }
+          selected = generated.value;
+        } finally {
+          current.pending = false;
+          if (!signal.aborted) setGenerating(false);
+        }
+      }
+      setAsset(selected);
+      if (autoPlay && selected !== null) {
         current.pending = true;
         current.action++;
         try {
-          const loaded = await player.load(current.id, result.value.fileId);
+          const loaded = await player.load(current.id, selected.fileId);
           if (signal.aborted) return;
           if (loaded.kind === 'left') {
             if (loaded.error.code === 'missing') setAsset(null);
@@ -147,6 +180,7 @@ export function useSampleAudioPlayer(
     };
   }, [
     readSelected,
+    generateSelected,
     source,
     focused,
     foreground,
@@ -156,6 +190,7 @@ export function useSampleAudioPlayer(
     offlineSettings,
     provider,
     autoPlay,
+    autoGenerate,
   ]);
 
   const playing = state?.playing === true;

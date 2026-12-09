@@ -8,6 +8,7 @@ import { Block } from '@/presentation/components/block';
 import { Button } from '@/presentation/components/button';
 import { Card } from '@/presentation/components/card';
 import { Text } from '@/presentation/components/text';
+import { remoteUpdatesEnabled } from '@/presentation/features/remote-updates/use-updates';
 
 /** Small Home entry using T21 state; does not change T20 summaries, streak or SRS. */
 export function LearningRecommendation() {
@@ -73,7 +74,14 @@ export function LearningRecommendation() {
         <Button
           t18n="learning.explore"
           variant="outline"
-          onPress={() => navigation.navigate('Catalog')}
+          onPress={() =>
+            remoteUpdatesEnabled
+              ? navigation.navigate('Tabs', {
+                  screen: 'Library',
+                  params: { discover: true },
+                })
+              : navigation.navigate('Catalog')
+          }
         />
         {unknown && (
           <Button

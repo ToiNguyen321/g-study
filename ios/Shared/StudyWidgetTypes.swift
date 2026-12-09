@@ -279,3 +279,16 @@ public enum StudyWidgetSnapshotStore {
   }
 }
 
+
+#if canImport(ActivityKit)
+/// Aggregate session progress only. No vocabulary, translation, or learner content on the lock screen.
+@available(iOS 16.2, *)
+public struct ReviewActivityAttributes: ActivityAttributes {
+  public struct ContentState: Codable, Hashable {
+    public var reviewed: Int
+    public var total: Int
+    public var vietnamese: Bool
+  }
+  public var sessionId: String
+}
+#endif

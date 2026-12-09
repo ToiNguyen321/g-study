@@ -76,7 +76,7 @@ test('nâng schema từ T01, giữ hồ sơ và tìm được dữ liệu Unicod
         },
       });
       expect((await database.execute('PRAGMA user_version')).rows).toEqual([
-        { user_version: 31 },
+        { user_version: 35 },
       ]);
       expect(value(await library.list({ archived: false, query: '' }))).toEqual(
         [],

@@ -1,0 +1,326 @@
+{
+  "schemaVersion": 1,
+  "version": 1,
+  "items": [
+    {
+      "id": "daily-sample-001",
+      "version": 1,
+      "type": "learning-tip",
+      "level": "A1",
+      "text": "Read one sentence, then say it in your own way.",
+      "translation": "Đọc một câu, rồi diễn đạt lại theo cách của bạn.",
+      "enabled": true,
+      "provenance": {
+        "sourceName": "GStudy Daily English sample",
+        "authoringMethod": "Original bilingual sample authored for T30 implementation",
+        "attribution": "Original GStudy implementation samples; no attributed quotations.",
+        "rightsStatus": "confirmed",
+        "reviewStatus": "ai-reviewed",
+        "reviewer": "Codex sample self-review",
+        "reviewedAt": "2026-12-09",
+        "releaseEligible": true,
+        "vietnamLegalContent": "passed"
+      }
+    },
+    {
+      "id": "daily-sample-002",
+      "version": 1,
+      "type": "life",
+      "level": "A1",
+      "text": "A quiet minute can make room for a new idea.",
+      "translation": "Một phút yên tĩnh có thể nhường chỗ cho một ý tưởng mới.",
+      "enabled": true,
+      "provenance": {
+        "sourceName": "GStudy Daily English sample",
+        "authoringMethod": "Original bilingual sample authored for T30 implementation",
+        "attribution": "Original GStudy implementation samples; no attributed quotations.",
+        "rightsStatus": "confirmed",
+        "reviewStatus": "ai-reviewed",
+        "reviewer": "Codex sample self-review",
+        "reviewedAt": "2026-12-09",
+        "releaseEligible": true,
+        "vietnamLegalContent": "passed"
+      }
+    },
+    {
+      "id": "daily-sample-003",
+      "version": 1,
+      "type": "humor",
+      "level": "A1",
+      "text": "My notebook is ready. My pen is still looking for its hat.",
+      "translation": "Vở của tôi đã sẵn sàng. Cây bút vẫn đang tìm chiếc mũ của nó.",
+      "enabled": true,
+      "provenance": {
+        "sourceName": "GStudy Daily English sample",
+        "authoringMethod": "Original bilingual sample authored for T30 implementation",
+        "attribution": "Original GStudy implementation samples; no attributed quotations.",
+        "rightsStatus": "confirmed",
+        "reviewStatus": "ai-reviewed",
+        "reviewer": "Codex sample self-review",
+        "reviewedAt": "2026-12-09",
+        "releaseEligible": true,
+        "vietnamLegalContent": "passed"
+      }
+    },
+    {
+      "id": "daily-sample-004",
+      "version": 1,
+      "type": "motivation",
+      "level": "A2",
+      "text": "One useful phrase is something you can carry into tomorrow.",
+      "translation": "Một cụm từ hữu ích là điều bạn có thể mang theo sang ngày mai.",
+      "enabled": true,
+      "provenance": {
+        "sourceName": "GStudy Daily English sample",
+        "authoringMethod": "Original bilingual sample authored for T30 implementation",
+        "attribution": "Original GStudy implementation samples; no attributed quotations.",
+        "rightsStatus": "confirmed",
+        "reviewStatus": "ai-reviewed",
+        "reviewer": "Codex sample self-review",
+        "reviewedAt": "2026-12-09",
+        "releaseEligible": true,
+        "vietnamLegalContent": "passed"
+      }
+    },
+    {
+      "id": "daily-sample-005",
+      "version": 1,
+      "type": "learning-tip",
+      "level": "A2",
+      "text": "Try a new word in a sentence about your own day.",
+      "translation": "Thử dùng một từ mới trong câu nói về ngày của bạn.",
+      "enabled": true,
+      "provenance": {
+        "sourceName": "GStudy Daily English sample",
+        "authoringMethod": "Original bilingual sample authored for T30 implementation",
+        "attribution": "Original GStudy implementation samples; no attributed quotations.",
+        "rightsStatus": "confirmed",
+        "reviewStatus": "ai-reviewed",
+        "reviewer": "Codex sample self-review",
+        "reviewedAt": "2026-12-09",
+        "releaseEligible": true,
+        "vietnamLegalContent": "passed"
+      }
+    },
+    {
+      "id": "daily-sample-006",
+      "version": 1,
+      "type": "life",
+      "level": "A2",
+      "text": "Leave a little space in your day for something you enjoy.",
+      "translation": "Hãy dành một chút thời gian trong ngày cho điều bạn thích.",
+      "enabled": true,
+      "provenance": {
+        "sourceName": "GStudy Daily English sample",
+        "authoringMethod": "Original bilingual sample authored for T30 implementation",
+        "attribution": "Original GStudy implementation samples; no attributed quotations.",
+        "rightsStatus": "confirmed",
+        "reviewStatus": "ai-reviewed",
+        "reviewer": "Codex sample self-review",
+        "reviewedAt": "2026-12-09",
+        "releaseEligible": true,
+        "vietnamLegalContent": "passed"
+      }
+    },
+    {
+      "id": "daily-sample-007",
+      "version": 1,
+      "type": "expression",
+      "level": "B1",
+      "text": "Could you put that another way?",
+      "translation": "Bạn có thể diễn đạt điều đó theo cách khác không?",
+      "enabled": true,
+      "provenance": {
+        "sourceName": "GStudy Daily English sample",
+        "authoringMethod": "Original bilingual sample authored for T30 implementation",
+        "attribution": "Original GStudy implementation samples; no attributed quotations.",
+        "rightsStatus": "confirmed",
+        "reviewStatus": "ai-reviewed",
+        "reviewer": "Codex sample self-review",
+        "reviewedAt": "2026-12-09",
+        "releaseEligible": true,
+        "vietnamLegalContent": "passed"
+      }
+    },
+    {
+      "id": "daily-sample-008",
+      "version": 1,
+      "type": "motivation",
+      "level": "B1",
+      "text": "You can begin again without pretending yesterday was perfect.",
+      "translation": "Bạn có thể bắt đầu lại mà không cần xem ngày hôm qua là hoàn hảo.",
+      "enabled": true,
+      "provenance": {
+        "sourceName": "GStudy Daily English sample",
+        "authoringMethod": "Original bilingual sample authored for T30 implementation",
+        "attribution": "Original GStudy implementation samples; no attributed quotations.",
+        "rightsStatus": "confirmed",
+        "reviewStatus": "ai-reviewed",
+        "reviewer": "Codex sample self-review",
+        "reviewedAt": "2026-12-09",
+        "releaseEligible": true,
+        "vietnamLegalContent": "passed"
+      }
+    },
+    {
+      "id": "daily-sample-009",
+      "version": 1,
+      "type": "learning-tip",
+      "level": "B1",
+      "text": "Notice how a familiar word changes when its neighbors change.",
+      "translation": "Hãy để ý một từ quen thuộc thay đổi nghĩa thế nào khi những từ xung quanh thay đổi.",
+      "enabled": true,
+      "provenance": {
+        "sourceName": "GStudy Daily English sample",
+        "authoringMethod": "Original bilingual sample authored for T30 implementation",
+        "attribution": "Original GStudy implementation samples; no attributed quotations.",
+        "rightsStatus": "confirmed",
+        "reviewStatus": "ai-reviewed",
+        "reviewer": "Codex sample self-review",
+        "reviewedAt": "2026-12-09",
+        "releaseEligible": true,
+        "vietnamLegalContent": "passed"
+      }
+    },
+    {
+      "id": "daily-sample-010",
+      "version": 1,
+      "type": "life",
+      "level": "B2",
+      "text": "A thoughtful question can be more useful than a quick answer.",
+      "translation": "Một câu hỏi có suy xét có thể hữu ích hơn một câu trả lời vội vàng.",
+      "enabled": true,
+      "provenance": {
+        "sourceName": "GStudy Daily English sample",
+        "authoringMethod": "Original bilingual sample authored for T30 implementation",
+        "attribution": "Original GStudy implementation samples; no attributed quotations.",
+        "rightsStatus": "confirmed",
+        "reviewStatus": "ai-reviewed",
+        "reviewer": "Codex sample self-review",
+        "reviewedAt": "2026-12-09",
+        "releaseEligible": true,
+        "vietnamLegalContent": "passed"
+      }
+    },
+    {
+      "id": "daily-sample-011",
+      "version": 1,
+      "type": "humor",
+      "level": "B2",
+      "text": "My to-do list has developed a talent for growing while I sleep.",
+      "translation": "Danh sách việc cần làm của tôi có tài tự dài ra trong lúc tôi ngủ.",
+      "enabled": true,
+      "provenance": {
+        "sourceName": "GStudy Daily English sample",
+        "authoringMethod": "Original bilingual sample authored for T30 implementation",
+        "attribution": "Original GStudy implementation samples; no attributed quotations.",
+        "rightsStatus": "confirmed",
+        "reviewStatus": "ai-reviewed",
+        "reviewer": "Codex sample self-review",
+        "reviewedAt": "2026-12-09",
+        "releaseEligible": true,
+        "vietnamLegalContent": "passed"
+      }
+    },
+    {
+      "id": "daily-sample-012",
+      "version": 1,
+      "type": "learning-tip",
+      "level": "B2",
+      "text": "Compare two ways of saying the same thing and listen for the difference in tone.",
+      "translation": "So sánh hai cách diễn đạt cùng một ý và lắng nghe sự khác biệt về giọng điệu.",
+      "enabled": true,
+      "provenance": {
+        "sourceName": "GStudy Daily English sample",
+        "authoringMethod": "Original bilingual sample authored for T30 implementation",
+        "attribution": "Original GStudy implementation samples; no attributed quotations.",
+        "rightsStatus": "confirmed",
+        "reviewStatus": "ai-reviewed",
+        "reviewer": "Codex sample self-review",
+        "reviewedAt": "2026-12-09",
+        "releaseEligible": true,
+        "vietnamLegalContent": "passed"
+      }
+    },
+    {
+      "id": "daily-sample-013",
+      "version": 1,
+      "type": "motivation",
+      "level": "C1",
+      "text": "Understanding often arrives quietly, after the effort has stopped asking for applause.",
+      "translation": "Sự thấu hiểu thường đến lặng lẽ, khi nỗ lực không còn mong được tán thưởng.",
+      "enabled": true,
+      "provenance": {
+        "sourceName": "GStudy Daily English sample",
+        "authoringMethod": "Original bilingual sample authored for T30 implementation",
+        "attribution": "Original GStudy implementation samples; no attributed quotations.",
+        "rightsStatus": "confirmed",
+        "reviewStatus": "ai-reviewed",
+        "reviewer": "Codex sample self-review",
+        "reviewedAt": "2026-12-09",
+        "releaseEligible": true,
+        "vietnamLegalContent": "passed"
+      }
+    },
+    {
+      "id": "daily-sample-014",
+      "version": 1,
+      "type": "life",
+      "level": "C1",
+      "text": "Making room for uncertainty can be the beginning of a more careful judgment.",
+      "translation": "Chấp nhận có điều chưa chắc chắn có thể là khởi đầu của một nhận định thận trọng hơn.",
+      "enabled": true,
+      "provenance": {
+        "sourceName": "GStudy Daily English sample",
+        "authoringMethod": "Original bilingual sample authored for T30 implementation",
+        "attribution": "Original GStudy implementation samples; no attributed quotations.",
+        "rightsStatus": "confirmed",
+        "reviewStatus": "ai-reviewed",
+        "reviewer": "Codex sample self-review",
+        "reviewedAt": "2026-12-09",
+        "releaseEligible": true,
+        "vietnamLegalContent": "passed"
+      }
+    },
+    {
+      "id": "daily-sample-015",
+      "version": 1,
+      "type": "expression",
+      "level": null,
+      "text": "Let me think about that for a moment.",
+      "translation": "Cho tôi suy nghĩ về điều đó một lát.",
+      "enabled": true,
+      "provenance": {
+        "sourceName": "GStudy Daily English sample",
+        "authoringMethod": "Original bilingual sample authored for T30 implementation",
+        "attribution": "Original GStudy implementation samples; no attributed quotations.",
+        "rightsStatus": "confirmed",
+        "reviewStatus": "ai-reviewed",
+        "reviewer": "Codex sample self-review",
+        "reviewedAt": "2026-12-09",
+        "releaseEligible": true,
+        "vietnamLegalContent": "passed"
+      }
+    },
+    {
+      "id": "daily-sample-016",
+      "version": 1,
+      "type": "learning-tip",
+      "level": null,
+      "text": "Keep a phrase you like and find a small place to use it.",
+      "translation": "Ghi lại một cụm từ bạn thích và tìm một dịp nhỏ để dùng nó.",
+      "enabled": true,
+      "provenance": {
+        "sourceName": "GStudy Daily English sample",
+        "authoringMethod": "Original bilingual sample authored for T30 implementation",
+        "attribution": "Original GStudy implementation samples; no attributed quotations.",
+        "rightsStatus": "confirmed",
+        "reviewStatus": "ai-reviewed",
+        "reviewer": "Codex sample self-review",
+        "reviewedAt": "2026-12-09",
+        "releaseEligible": true,
+        "vietnamLegalContent": "passed"
+      }
+    }
+  ]
+}

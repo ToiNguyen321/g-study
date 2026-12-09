@@ -1,12 +1,12 @@
 import { Pressable, View } from 'react-native';
 
 import type { RecentAttemptItem } from '@/domain/entities/dashboard/dashboard';
-import { translate } from '@/locales/i18n';
 import type { TranslationKey } from '@/locales/i18n';
+import { translate } from '@/locales/i18n';
 import { Block } from '@/presentation/components/block';
 import { Card } from '@/presentation/components/card';
-import { Icon } from '@/presentation/components/icon';
 import type { IconName } from '@/presentation/components/icon';
+import { Icon } from '@/presentation/components/icon';
 import { Text } from '@/presentation/components/text';
 
 import { styles } from './styles';
@@ -90,7 +90,10 @@ export function PracticeSection({
           {readingTitle !== undefined ? (
             <>
               <Text variant="bodySmall" tone="secondary">
-                {`${translate('today.practiceReading')} ${readingTitle}`}
+                {`${translate('today.practiceReading')} `}
+                <Text variant="cardTitle" tone="primary">
+                  {readingTitle}
+                </Text>
               </Text>
               <PracticeRow
                 title={translate('practice.mode.translation')}

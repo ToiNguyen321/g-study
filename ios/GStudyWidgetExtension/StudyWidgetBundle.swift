@@ -10,6 +10,7 @@ struct StudyWidgetBundle: WidgetBundle {
     #if canImport(ActivityKit)
     if #available(iOSApplicationExtension 16.2, *) {
       StudyLiveActivityWidget()
+      ReviewLiveActivityWidget()
     }
     #endif
   }

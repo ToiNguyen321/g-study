@@ -82,11 +82,8 @@ export function useVocabularyImportViewModel(route: {
     if (!route.params?.catalogDeckId) return;
     let active = true;
     localApp
-      .learningCatalog()
-      .then(catalog => {
-        const deck = catalog.decks.find(
-          d => d.id === route.params?.catalogDeckId,
-        );
+      .learningDeck(route.params.catalogDeckId)
+      .then(deck => {
         if (!deck) throw new Error('unavailable');
         if (active) {
           updateInput(JSON.stringify({ version: 1, items: deck.entries }));

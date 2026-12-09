@@ -2,10 +2,13 @@
 
 import { createHash as mockCreateHash } from 'node:crypto';
 import type { AppStateStatus } from 'react-native';
-import { AppState, FlatList, TextInput } from 'react-native';
+import { AppState, FlatList, ScrollView, TextInput } from 'react-native';
 import { act } from 'react-test-renderer';
 
-import type { PlayerSnapshot } from '@/domain/entities/audio/sample-audio';
+import type {
+  AudioResult,
+  PlayerSnapshot,
+} from '@/domain/entities/audio/sample-audio';
 import { translate } from '@/locales/i18n';
 
 import App from '../../../../../App';
@@ -19,10 +22,12 @@ import {
 
 const mockConnection = openTestDatabase();
 let mockCached = false;
-const mockGenerate = jest.fn(async () => {
-  mockCached = true;
-  return { kind: 'right', value: mockClip };
-});
+const mockGenerate = jest.fn(
+  async (): Promise<AudioResult<typeof mockClip>> => {
+    mockCached = true;
+    return { kind: 'right', value: mockClip };
+  },
+);
 const mockClip = {
   fileId: '00000000-0000-4000-8000-000000000001',
   checksum: 'a'.repeat(64),
@@ -48,9 +53,12 @@ jest.mock('@/di/sample-audio', () => ({
 jest.mock('@/presentation/hooks/use-offline-tts', () => ({
   useOfflineTts: () => mockTts,
 }));
-const mockStop = jest.fn(async (_session: string) => {});
+const mockStop = jest.fn(async (_session: string) => {
+  if (mockPlayer && _session === mockPlayerSession) mockPlayer.playing = false;
+});
 let mockNextFile = 1;
 let mockPlayer: PlayerSnapshot;
+let mockPlayerSession: string;
 
 jest.mock('@/infrastructure/storage/open-local-database', () => ({
   openLocalDatabase: async () => mockConnection.database,
@@ -69,7 +77,8 @@ jest.mock('@/specs/NativeGStudyMedia', () => ({
   matches: async () => true,
   remove: async () => {},
   stop: (session: string) => mockStop(session),
-  load: async () => {
+  load: async (session: string) => {
+    mockPlayerSession = session;
     mockPlayer = {
       durationMs: 1000,
       positionMs: 0,
@@ -117,31 +126,60 @@ describe('[Reader] One-tap sentence audio playback', () => {
     await press(findNative(root, 'library.editor.save')[0]);
     await press(findNative(root, 'library.preview.read')[0]);
 
-    // First tap when uncached: skips options popup, opens player without auto-generating.
+    // Explicit speaker tap generates a missing clip and immediately plays without player/options UI.
     await press(findNative(root, 'reader.audio.quick')[0]);
-    expect(findNative(root, 'sampleAudio.root')).toHaveLength(1);
-    expect(findNative(root, 'sampleAudio.generate')).toHaveLength(1);
-    expect(findNative(root, 'reader.audio.provider.setup')).toHaveLength(0);
-    expect(mockGenerate).not.toHaveBeenCalled();
-    await press(findNative(root, 'reader.audio.open')[0]);
-    await press(findNative(root, 'reader.audio.sentence.open')[0]);
-
-    // Generate audio, then close player.
-    await press(findNative(root, 'sampleAudio.generate')[0]);
-    expect(mockGenerate).toHaveBeenCalledTimes(1);
-    await press(findNative(root, 'sampleAudio.close')[0]);
     expect(findNative(root, 'sampleAudio.root')).toHaveLength(0);
-
-    // Tap quick listen again when cached: opens player and auto-plays immediately in 1 tap.
+    expect(findNative(root, 'reader.audio.open')).toHaveLength(0);
+    expect(mockGenerate).toHaveBeenCalledTimes(1);
+    expect(mockPlayer.playing).toBe(true);
     await press(findNative(root, 'reader.audio.quick')[0]);
-    expect(findNative(root, 'sampleAudio.root')).toHaveLength(1);
+    expect(mockStop).toHaveBeenCalled();
+    // Cached replay requires one tap and does not synthesize a second time.
+    await press(findNative(root, 'reader.audio.quick')[0]);
     expect(mockPlayer.playing).toBe(true);
     expect(mockGenerate).toHaveBeenCalledTimes(1);
-
-    // Tapping quick listen again closes the sentence player and stops playback.
-    await press(findNative(root, 'reader.audio.quick')[0]);
     expect(findNative(root, 'sampleAudio.root')).toHaveLength(0);
-    expect(mockStop).toHaveBeenCalled();
+    await press(findNative(root, 'reader.audio.quick')[0]);
+
+    // A late synthesis result cannot play after the selected sentence has changed.
+    mockCached = false;
+    let complete!: (value: { kind: 'right'; value: typeof mockClip }) => void;
+    mockGenerate.mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          complete = resolve;
+        }),
+    );
+    await press(findNative(root, 'reader.audio.quick')[0]);
+    expect(
+      findNative(root, 'reader.audio.quick')[0].props.accessibilityState.busy,
+    ).toBe(true);
+    await press(findNative(root, 'reader.next')[0]);
+    await act(async () => complete({ kind: 'right', value: mockClip }));
+    expect(mockPlayer.playing).toBe(false);
+    expect(findNative(root, 'sampleAudio.root')).toHaveLength(0);
+    expect(
+      findNative(root, 'reader.audio.quick')[0].props.accessibilityState.busy,
+    ).toBe(false);
+
+    await press(findNative(root, 'reader.previous')[0]);
+    expect(mockPlayer.playing).toBe(false);
+    // A synthesis failure clears the loading state; the next speaker tap can retry immediately.
+    mockGenerate.mockResolvedValueOnce({
+      kind: 'left',
+      error: { code: 'offlineBusy' },
+    });
+    await press(findNative(root, 'reader.audio.quick')[0]);
+    expect(
+      findNative(root, 'reader.audio.quick')[0].props.accessibilityState.busy,
+    ).toBe(false);
+    expect(mockPlayer.playing).toBe(false);
+    await press(findNative(root, 'reader.audio.quick')[0]);
+    expect(mockPlayer.playing).toBe(true);
+    await press(findNative(root, 'reader.audio.quick')[0]);
+
+    // Restore the cached clip fixture for the independent full-article regression below.
+    mockCached = true;
 
     // Header button toggles full-article audio directly without digging into sentence tools.
     await press(findNative(root, 'reader.audio.article')[0]);
@@ -206,8 +244,19 @@ describe('[Reader] One-tap sentence audio playback', () => {
         await new Promise(resolve => setTimeout(resolve, 350));
       });
 
-      // Opening "Choose how to listen" and dismissing with X applies it immediately.
-      await press(findNative(root, 'reader.audio.open')[0]);
+      // The full-article speed popup has one viewport, locked only while dragging its slider.
+      await press(findNative(root, 'reader.audio.material.speed')[0]);
+      const popup = findNative(root, 'app.popup.surface')[0];
+      expect(popup.findAllByType(ScrollView)).toHaveLength(1);
+      const slider = findNative(root, 'playbackSpeed.slider')[0];
+      await act(async () => slider.props.onTouchStart());
+      expect(
+        findNative(root, 'playbackSpeed.scroll')[0].props.scrollEnabled,
+      ).toBe(false);
+      await act(async () => slider.props.onTouchCancel());
+      expect(
+        findNative(root, 'playbackSpeed.scroll')[0].props.scrollEnabled,
+      ).toBe(true);
       await press(findNative(root, 'app.popup.dismiss')[0]);
       expect(findNative(root, 'reader.audio.material.cached')).toHaveLength(1);
       expect(findNative(root, 'reader.audio.material.generate')).toHaveLength(

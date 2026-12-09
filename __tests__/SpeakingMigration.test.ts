@@ -161,7 +161,7 @@ test('migration 11 → 12 giữ bài dịch, chính tả và cờ trợ giúp, �
     await database.execute('DROP TABLE attempts_before_speaking');
     await migrateLocalDatabase(database);
     expect((await database.execute('PRAGMA user_version')).rows).toEqual([
-      { user_version: 31 },
+      { user_version: 35 },
     ]);
     expect(value(await translation.readResult(translationDraft.id))).toEqual(
       oldTranslation,
