@@ -129,3 +129,6 @@ T20 bổ sung migration 27 (`study_preferences`, `study_segments`) và backup sc
 Delta Giới thiệu 08/12/2026: Giấy phép và ghi công chỉ có nút mở/đóng tài liệu giấy phép offline; ẩn danh sách tên/phiên bản thư viện, ô tìm kiếm và dòng URL source riêng. Nội dung copyright/LICENSE/NOTICE gốc được giữ đầy đủ trong tài liệu, không sửa payload hoặc quyền phân phối.
 
 Delta input mục tiêu 08/12/2026: tách rõ đơn vị thẻ ôn (1–100 thẻ/ngày) và thời gian học (5–180 phút/ngày) trong nhãn, placeholder ví dụ và helper; placeholder không thay giá trị đã lưu. Giữ chuỗi rỗng khi xóa để nhập lại, kiểm tra số nguyên/range khi lưu, không lưu mặc định khi field rỗng. Tắt/bật trong cùng form giữ draft thời gian; bật từ trạng thái đã lưu tắt dùng draft trước đó hoặc giá trị khởi đầu 20 phút, chỉ persist sau Lưu. Không thay trần mục tiêu, scheduler/streak hoặc notification policy.
+
+
+Delta 10/12/2026: nhóm Dữ liệu có thêm entry “Xóa dữ liệu người dùng”. Contract/phạm vi xóa, giữ gói offline, xác nhận và recovery do [T31](T31_USER_DATA_DELETION.md) sở hữu; backup/restore F08 hiện hữu giữ hành vi.

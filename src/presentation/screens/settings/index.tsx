@@ -269,6 +269,13 @@ export function SettingsScreen() {
                 onPress={model.openBackup}
                 testID="settings.data.backup"
               />
+              <SettingsLink
+                title="userData.title"
+                description="userData.settingsDescription"
+                icon="trash"
+                onPress={model.openUserDataDeletion}
+                testID="settings.data.delete"
+              />
             </SettingsGroup>
           )}
           <AppInformationLinks />

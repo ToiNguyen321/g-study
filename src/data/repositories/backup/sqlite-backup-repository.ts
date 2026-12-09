@@ -1,3 +1,4 @@
+import { studyDataDeleteOrder } from '@/data/datasources/local/sqlite/maintenance/study-data';
 import { pruneEndedStudyQueue } from '@/data/datasources/local/sqlite/maintenance/review-study-queue';
 import type {
   SqliteDatabase,
@@ -465,44 +466,6 @@ const tableColumns = {
 
 type TableName = keyof typeof tableColumns;
 
-const deleteOrder: TableName[] = [
-  'daily_english_preferences',
-  'daily_english_snapshots',
-  'study_segments',
-  'study_preferences',
-  'catalog_deck_links',
-  'learning_levels',
-  'placement_attempts',
-  'catalog_material_links',
-  'catalog_quiz_attempts',
-
-  'mistakes',
-  'review_study_undo',
-  'review_study_events',
-  'review_study_items',
-  'review_study_sessions',
-  'review_logs',
-  'review_cards',
-  'assessments',
-  'practice_attempts',
-  'practice_sessions',
-  'recording_drafts',
-  'audio_assets',
-  'translations',
-  'vocabulary_occurrences',
-  'vocabulary_deck_items',
-  'vocabulary_decks',
-  'vocabulary_senses',
-  'vocabulary',
-  'annotations',
-  'reading_progress',
-  'segments',
-  'materials',
-  'app_settings',
-  'language_profiles',
-  'local_profiles',
-];
-
 function bindParameter(value: unknown): SqliteParameter {
   if (
     value === null ||
@@ -694,7 +657,7 @@ export function createSqliteBackupRepository(
         await database.transaction(async tx => {
           await tx.execute('DELETE FROM ai_cache');
           await tx.execute('DELETE FROM vocabulary_import_receipts');
-          for (const table of deleteOrder) {
+          for (const table of studyDataDeleteOrder) {
             await tx.execute(`DELETE FROM ${table}`);
           }
 

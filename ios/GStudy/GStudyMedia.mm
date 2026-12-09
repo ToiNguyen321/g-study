@@ -406,6 +406,42 @@ RCT_EXPORT_MODULE(GStudyMedia)
   });
 }
 
+// Serialized with media I/O; fixed roots never include offline model/dictionary packs.
+- (void)clearUserMedia:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
+{
+  dispatch_async(dispatch_get_main_queue(), ^{
+    [self cancelCapture];
+    [self releasePlayer];
+    [self releaseQueuePlayer];
+    if (![GStudyWidgetBridge.shared clearUserData]) {
+      reject(@"storage", @"Widget cleanup is incomplete", nil);
+      return;
+    }
+    dispatch_async(self->_files, ^{
+      NSFileManager *fm = NSFileManager.defaultManager;
+      for (NSURL *url in @[AudioDirectory(), RecordingDirectory()]) {
+        NSError *error = nil;
+        if ([fm fileExistsAtPath:url.path] && ![fm removeItemAtURL:url error:&error]) {
+          reject(@"storage", @"User media cleanup is incomplete", error);
+          return;
+        }
+      }
+      // Internal export staging is private; copies saved by the user outside the app are untouched.
+      NSURL *temp = [NSURL fileURLWithPath:NSTemporaryDirectory() isDirectory:YES];
+      NSError *error = nil;
+      NSArray<NSURL *> *files = [fm contentsOfDirectoryAtURL:temp includingPropertiesForKeys:nil options:0 error:&error];
+      if (!files) { reject(@"storage", @"Temporary file cleanup is incomplete", error); return; }
+      for (NSURL *url in files) {
+        if ([url.lastPathComponent hasPrefix:@"gstudy-backup-"] && [url.pathExtension isEqualToString:@"zip"] &&
+            ![fm removeItemAtURL:url error:&error]) {
+          reject(@"storage", @"Temporary file cleanup is incomplete", error); return;
+        }
+      }
+      resolve(nil);
+    });
+  });
+}
+
 - (void)matches:(NSString *)fileId length:(double)length checksum:(NSString *)checksum
         resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
 {

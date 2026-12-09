@@ -12,20 +12,21 @@ import { translate } from '@/locales/i18n';
 import { useOverlays } from '@/presentation/components/overlay-host/hook';
 import type { OverlayHandle } from '@/presentation/components/overlay-host/hook';
 import { openUpdateDestination } from './destination';
+import { AppUpdatePrompt } from './app-update-prompt';
 import { StartupUpdateToast } from './startup-toast';
 import { remoteUpdatesEnabled } from './use-updates';
 import { noticeIcons } from './notice-appearance';
 
-/** Presents a single grouped toast after the cold-start check and navigation readiness. SQLite claims persist across restarts independently of read state. */
+/** Presents an optional app popup in all builds, or the DEV content toast after startup. SQLite claims survive restarts independently of read state. */
 export function useStartupUpdateToast(
   navigation: NavigationContainerRef<ReactNavigation.RootParamList>,
   ready: boolean,
 ) {
   const { settings, profile, languageProfile } = useLocalWorkspace();
   const build = useAppBuildInfo();
-  const { showToast } = useOverlays();
+  const { showToast, showPopup } = useOverlays();
   useEffect(() => {
-    if (!ready || !remoteUpdatesEnabled) return;
+    if (!ready) return;
     let alive = true,
       busy = false,
       presented = false;
@@ -50,11 +51,39 @@ export function useStartupUpdateToast(
           Platform.OS,
           build,
         );
+        const appNotice = release
+          ? buildAppNotice(Platform.OS, release, snapshot.cache.lastSuccess)
+          : null;
+        const storeUrl = release?.storeUrl;
+        if (release && storeUrl && appNotice) {
+          const claims = await repository.claimPresentation(
+            appNotice,
+            valid,
+            'app',
+          );
+          if (!valid()) return;
+          if (claims.length) {
+            presented = true;
+            checker.notify();
+            handle = showPopup(popup => (
+              <AppUpdatePrompt
+                version={release.latestVersion}
+                url={storeUrl}
+                onLater={popup.dismiss}
+              />
+            ));
+            return;
+          }
+        }
+        // Learning rollout stays DEV-only. Its toast must not consume or overlap the app prompt.
+        if (!remoteUpdatesEnabled) {
+          presented = true;
+          return;
+        }
         const items = await repository.claimPresentation(
-          release
-            ? buildAppNotice(Platform.OS, release, snapshot.cache.lastSuccess)
-            : null,
+          appNotice,
           valid,
+          'content',
         );
         if (!valid()) return;
         presented = true;
@@ -111,6 +140,7 @@ export function useStartupUpdateToast(
     navigation,
     ready,
     showToast,
+    showPopup,
     settings.uiLocale,
     build,
     profile.id,

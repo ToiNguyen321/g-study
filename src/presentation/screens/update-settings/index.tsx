@@ -37,11 +37,9 @@ export function UpdateSettingsScreen() {
                   variant="caption"
                   tone="secondary"
                 />
-                <Text variant="cardTitle">
+                <Text variant="cardTitle" testID="updates.installed.version">
                   {m.build?.version
-                    ? `${m.build.version}${
-                        m.build.build ? ` (${m.build.build})` : ''
-                      }`
+                    ? m.build.version
                     : translate('updates.buildUnavailable')}
                 </Text>
                 <Text

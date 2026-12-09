@@ -13,6 +13,8 @@ import type { ResultState } from '@/core/result-state';
 import type { LocalWorkspace } from '@/domain/entities/local-profile/local-workspace';
 
 import App from '../App';
+import { Icon } from '@/presentation/components/icon';
+import { Text } from '@/presentation/components/text';
 import { createUpdateChecker } from '@/domain/remote-updates/checker';
 import { findByRole, findNative, press, render } from '../test-utils/render';
 
@@ -149,7 +151,9 @@ beforeEach(() => {
 });
 
 test('opens Home and switches to Settings', async () => {
-  const root = await render(<App />);
+  const root = await render(
+    <App buildInfo={{ version: '1.0.1', build: '12' }} />,
+  );
   const [homeTab, libraryTab, vocabularyTab, practiceTab, settingsTab] =
     findByRole(root, 'tab');
   expect(libraryTab.props.accessibilityLabel).toBe(translate('library.title'));
@@ -164,12 +168,28 @@ test('opens Home and switches to Settings', async () => {
   );
   expect(homeTab.props.accessibilityLabel).toBe(translate('home.title'));
   expect(homeTab.props.accessibilityState.selected).toBe(true);
+  expect(homeTab.findByType(Icon).props.tone).toBe('action');
+  expect(homeTab.findByType(Text).props.tone).toBe('action');
+  expect(
+    StyleSheet.flatten(
+      findNative(homeTab, 'navigation.tab.home.icon')[0].props.style,
+    ).backgroundColor,
+  ).toBeUndefined();
   expect(findNative(root, 'home.screen.root')).toHaveLength(1);
   expect(findNative(root, 'settings.screen.root')).toHaveLength(0);
 
   await press(findNative(root, 'navigation.tab.settings')[0]);
 
   expect(findNative(root, 'settings.screen.root')).toHaveLength(1);
+  expect(settingsTab.props.accessibilityState.selected).toBe(true);
+  expect(settingsTab.findByType(Icon).props.tone).toBe('action');
+  expect(settingsTab.findByType(Text).props.tone).toBe('action');
+  expect(homeTab.findByType(Icon).props.tone).toBe('secondary');
+  expect(
+    StyleSheet.flatten(
+      findNative(settingsTab, 'navigation.tab.settings.icon')[0].props.style,
+    ).backgroundColor,
+  ).toBeUndefined();
   expect(
     root.findAll(
       node =>
@@ -179,6 +199,11 @@ test('opens Home and switches to Settings', async () => {
   ).toHaveLength(1);
 
   expect(findNative(root, 'settings.header.back')).toHaveLength(0);
+  await press(findNative(root, 'settings.about.open')[0]);
+  expect(findNative(root, 'settings.about.version')[0].props.children).toBe(
+    `${translate('settings.about.version')} 1.0.1`,
+  );
+  await press(findNative(root, 'settings.about.screen.header.back')[0]);
   await press(homeTab);
   expect(homeTab.props.accessibilityState.selected).toBe(true);
 });

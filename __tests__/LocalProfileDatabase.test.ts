@@ -52,7 +52,7 @@ test('khởi tạo nguyên tử, gộp lần mở đồng thời và đọc lạ
     });
     expect(
       (await connection.database.execute('PRAGMA user_version')).rows,
-    ).toEqual([{ user_version: 36 }]);
+    ).toEqual([{ user_version: 37 }]);
     expect(
       (await connection.database.execute('PRAGMA journal_mode')).rows,
     ).toEqual([{ journal_mode: 'wal' }]);

@@ -20,6 +20,7 @@ export interface Spec extends TurboModule {
   ): Promise<string>;
   learningTransferBytes(requestId: string): Promise<number>;
   cancelLearningTransfer(requestId: string): Promise<void>;
+  clearUserMedia(): Promise<void>;
   put(base64: string): Promise<string>;
   matches(fileId: string, length: number, checksum: string): Promise<boolean>;
   remove(fileId: string): Promise<void>;

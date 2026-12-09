@@ -9,11 +9,12 @@ export function useWelcome() {
   const focused = useIsFocused();
   useEffect(() => {
     if (!focused) return;
+    let alive = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const clear = () => clearTimeout(timer);
     const update = () => {
       clear();
-      if (AppState.currentState !== 'active') return;
+      if (!alive || AppState.currentState !== 'active') return;
       const currentTime = new Date();
       setNow(currentTime);
       timer = setTimeout(update, 60000 - (+currentTime % 60000));
@@ -21,6 +22,9 @@ export function useWelcome() {
     update();
     const listener = AppState.addEventListener('change', update);
     return () => {
+      // A queued native AppState callback may arrive after blur/reset removed this listener.
+      // It must not recreate a timer in the retired learner tree.
+      alive = false;
       clear();
       listener.remove();
     };

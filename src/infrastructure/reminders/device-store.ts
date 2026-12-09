@@ -105,6 +105,11 @@ export function parseReminderPreferences(raw: unknown): ReminderPreferences {
   };
 }
 export const reminderStore = {
+  /** Remove device preference/tap slots after OS notifications were cancelled. */
+  async reset() {
+    const { fs, root } = await files();
+    if (await fs.exists(root)) await fs.unlink(root);
+  },
   async read(): Promise<StoredReminders> {
     const raw = await read('preferences');
     if (raw === null) return { ...emptyReminderStore };

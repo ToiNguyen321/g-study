@@ -1,73 +1,57 @@
 import type { ReactNode } from 'react';
-import { Block } from '@/presentation/components/block';
-import { Button } from '@/presentation/components/button';
+import { View } from 'react-native';
+import { Icon } from '@/presentation/components/icon';
 import { Loading } from '@/presentation/components/loading';
 import { ScreenWrapper } from '@/presentation/components/screen-wrapper';
 import { Text } from '@/presentation/components/text';
 import { useStoreLink } from '../use-store-link';
 import { useRequiredUpdate } from './hook';
+import { UpdateSummary } from './components/update-summary';
+import { UpdateActions } from './components/update-actions';
+import { styles } from './styles';
 
-/** Replaces the navigation tree instead of presenting a dismissible route/modal; deep links and Back cannot bypass it. */
+/** Replaces navigation and overlays; presentation changes cannot dismiss or bypass mandatory policy. */
 export function RequiredUpdateGate({ children }: { children: ReactNode }) {
   const model = useRequiredUpdate();
   const store = useStoreLink(model.release?.storeUrl ?? null);
   if (model.hydration === 'ready' && !model.release) return <>{children}</>;
   if (model.hydration === 'loading')
     return (
-      <ScreenWrapper testID="updates.required.loading">
-        <Loading />
+      <ScreenWrapper padding="none" testID="updates.required.loading">
+        <View style={styles.loading}>
+          <Loading />
+        </View>
       </ScreenWrapper>
     );
   return (
     <ScreenWrapper
       scroll
+      padding="none"
       testID="updates.required.screen"
       footer={
-        <Block gap="sm">
-          {model.release && (
-            <Button
-              t18n="updates.openStore"
-              disabled={!store.url}
-              onPress={store.open}
-              testID="updates.required.store"
-            />
-          )}
-          <Button
-            t18n="updates.checkNow"
-            variant="outline"
-            loading={model.refreshing}
-            onPress={model.retry}
-            testID="updates.required.retry"
-          />
-        </Block>
+        <UpdateActions
+          showStore={model.release !== null}
+          storeAvailable={Boolean(store.url)}
+          refreshing={model.refreshing}
+          onStore={store.open}
+          onRetry={model.retry}
+        />
       }
     >
-      <Block gap="lg">
-        <Text
-          t18n={
-            model.release
-              ? 'updates.required.title'
-              : 'updates.required.readError'
-          }
-          variant="screenTitle"
-          accessibilityRole="header"
-        />
-        {model.release && (
-          <>
-            <Text t18n="updates.required.description" />
-            <Text testID="updates.required.version">{`${model.release.latestVersion} (${model.release.latestBuild})`}</Text>
-            <Text t18n="updates.required.connection" tone="secondary" />
-          </>
-        )}
-        {(model.error || store.failed) && (
-          <Text
-            t18n="updates.cachedError"
-            tone="error"
-            accessibilityLiveRegion="polite"
-            testID="updates.required.error"
+      <View style={styles.content}>
+        <View style={styles.brand}>
+          <Icon name="bookOpen" tone="action" size="sm" />
+          <Text variant="label" tone="secondary">
+            GStudy English
+          </Text>
+        </View>
+        <View style={styles.summary}>
+          <UpdateSummary
+            release={model.release}
+            failure={store.failed ? 'store' : model.error ? 'check' : null}
           />
-        )}
-      </Block>
+        </View>
+      </View>
     </ScreenWrapper>
   );
 }

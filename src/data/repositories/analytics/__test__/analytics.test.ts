@@ -187,6 +187,7 @@ async function removeRemoteTablesForLegacyFixture(
     'remote_pack_stage',
     'remote_download_job',
     'remote_learning_items',
+    'user_data_deletion',
     'remote_app_update_policy',
     'remote_update_cache',
     'remote_update_preferences',
@@ -238,7 +239,7 @@ test('migration 27 rollback preserves schema 26 and retry succeeds without losin
     await migrateLocalDatabase(connection.database);
     expect(
       (await connection.database.execute('PRAGMA user_version')).rows,
-    ).toEqual([{ user_version: 36 }]);
+    ).toEqual([{ user_version: 37 }]);
     expect(
       (await connection.database.execute('SELECT id FROM local_profiles')).rows,
     ).toEqual([{ id: w.value.profile.id }]);
@@ -310,7 +311,7 @@ test('migration 28 restores History on early schema 27 without rewriting existin
     ).toEqual([]);
     expect(
       (await connection.database.execute('PRAGMA user_version')).rows,
-    ).toEqual([{ user_version: 36 }]);
+    ).toEqual([{ user_version: 37 }]);
   } finally {
     connection.close();
   }

@@ -19,6 +19,7 @@ export function useDailyEnglish() {
     const request = ++token.current;
     try {
       const level = await placement.level();
+      if (request !== token.current) return;
       const data = await service.read(scope, level?.level ?? null);
       if (request === token.current) {
         setState({ scope: scopeKey, data });
@@ -30,13 +31,14 @@ export function useDailyEnglish() {
   }, [placement, scope, scopeKey, service]);
   useFocusEffect(
     useCallback(() => {
+      let alive = true;
       let timer: ReturnType<typeof setTimeout> | undefined;
       const clear = () => {
         if (timer) clearTimeout(timer);
       };
       const reconcile = () => {
         clear();
-        if (AppState.currentState !== 'active') return;
+        if (!alive || AppState.currentState !== 'active') return;
         load();
         const now = new Date(),
           midnight = new Date(
@@ -48,10 +50,13 @@ export function useDailyEnglish() {
       };
       reconcile();
       const unsubscribe = service.subscribe(() => {
-        if (AppState.currentState === 'active') load();
+        if (alive && AppState.currentState === 'active') load();
       });
       const listener = AppState.addEventListener('change', reconcile);
       return () => {
+        // Queued native/service callbacks must not resurrect the retired scope's
+        // midnight timer or read/write a daily snapshot after data deletion.
+        alive = false;
         token.current++;
         clear();
         unsubscribe();

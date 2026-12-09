@@ -53,6 +53,7 @@ test('the reading quiz reveals correct, wrong and unanswered choices only after 
   )!;
   await press(library);
   await press(findNative(root, 'library.discover')[0]);
+  await press(findNative(root, 'catalog.folder.level.A1')[0]);
   await press(findNative(root, `learning.lesson.${lesson.id}`)[0]);
   await press(findNative(root, 'learning.startLesson')[0]);
   await press(findNative(root, 'learning.reader.quiz')[0]);

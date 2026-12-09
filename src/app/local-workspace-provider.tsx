@@ -1,3 +1,4 @@
+import { UserDataDeletionStatus } from '@/presentation/features/user-data-deletion/status';
 import { View } from 'react-native';
 import {
   useWorkspaceStartup,
@@ -148,6 +149,15 @@ export function LocalWorkspaceProvider({
     </Block>
   );
   if (!model.workspace) {
+    if (model.issue?.kind === 'deletion') {
+      return renderFallback(
+        <UserDataDeletionStatus
+          failed={!model.loading}
+          retryDisabled={!model.loading && !model.canRetry}
+          onRetry={model.retry}
+        />,
+      );
+    }
     if (model.error === null)
       return renderFallback(
         <ScreenWrapper testID="local-app.screen.loading">

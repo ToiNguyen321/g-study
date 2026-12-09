@@ -123,6 +123,7 @@ export function createNoticeRepository(
     async claimPresentation(
       appNotice: UpdateNotice | null,
       valid: () => boolean,
+      scope: 'all' | 'app' | 'content' = 'all',
     ): Promise<UpdateNotice[]> {
       let claimed: UpdateNotice[] = [];
       await db.transaction(async tx => {
@@ -133,8 +134,16 @@ export function createNoticeRepository(
             [appNotice.id, JSON.stringify(appNotice)],
           );
         }
+        // App popup and DEV content toast claim independently; neither may consume the other's presentation.
+        const filter =
+          scope === 'app'
+            ? ' AND id=?'
+            : scope === 'content'
+            ? " AND id NOT LIKE 'app:%'"
+            : '';
         const { rows } = await tx.execute(
-          "SELECT * FROM remote_update_notices WHERE presented_at IS NULL AND read_at IS NULL AND dismissed_at IS NULL ORDER BY json_extract(payload,'$.publishedAt') DESC,id DESC LIMIT 1000",
+          `SELECT * FROM remote_update_notices WHERE presented_at IS NULL AND read_at IS NULL AND dismissed_at IS NULL${filter} ORDER BY json_extract(payload,'$.publishedAt') DESC,id DESC LIMIT 1000`,
+          scope === 'app' ? [appNotice?.id ?? ''] : [],
         );
         const items = rows.map(row => {
           if (typeof row.payload !== 'string') throw new Error('invalid');

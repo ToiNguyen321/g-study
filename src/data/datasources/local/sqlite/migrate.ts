@@ -1,3 +1,4 @@
+import { userDataDeletionMigration } from './migrations/037-user-data-deletion';
 import { updateNoticePresentationMigration } from './migrations/035-update-notice-presentation';
 import { dailyEnglishRotationMigration } from './migrations/034-daily-english-rotation';
 import { dailyEnglishMigration } from './migrations/033-daily-english';
@@ -78,6 +79,7 @@ const migrations = [
   dailyEnglishRotationMigration,
   updateNoticePresentationMigration,
   appUpdatePolicyMigration,
+  userDataDeletionMigration,
 ];
 
 /** Enables connection constraints and upgrades to the current schema without dropping data. */

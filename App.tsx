@@ -1,3 +1,4 @@
+import { UserDataDeletionProvider } from '@/app/user-data-deletion-provider';
 import { AppBuildInfoContext } from '@/app/app-build-info';
 import type { AppBuildInfo } from '@/app/app-build-info';
 import { studyActivity } from '@/di/study-activity';
@@ -134,17 +135,19 @@ function ReadyApp() {
 function App({ buildInfo }: { buildInfo?: AppBuildInfo }) {
   return (
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-      <LocalWorkspaceProvider
-        initialize={localApp.initialize}
-        recoverInvalidWorkspace={localApp.recoverInvalidWorkspace}
-        renderFallback={content => (
-          <StartupAppearance>{content}</StartupAppearance>
-        )}
-      >
-        <AppBuildInfoContext.Provider value={buildInfo}>
-          <ReadyApp />
-        </AppBuildInfoContext.Provider>
-      </LocalWorkspaceProvider>
+      <UserDataDeletionProvider>
+        <LocalWorkspaceProvider
+          initialize={localApp.initialize}
+          recoverInvalidWorkspace={localApp.recoverInvalidWorkspace}
+          renderFallback={content => (
+            <StartupAppearance>{content}</StartupAppearance>
+          )}
+        >
+          <AppBuildInfoContext.Provider value={buildInfo}>
+            <ReadyApp />
+          </AppBuildInfoContext.Provider>
+        </LocalWorkspaceProvider>
+      </UserDataDeletionProvider>
     </SafeAreaProvider>
   );
 }

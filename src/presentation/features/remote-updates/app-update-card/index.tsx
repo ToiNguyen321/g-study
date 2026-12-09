@@ -16,7 +16,7 @@ export function AppUpdateCard({
     <Card testID="updates.app.banner">
       <Block gap="sm">
         <Text t18n="updates.appAvailable" variant="cardTitle" />
-        <Text>{`${release.latestVersion} (${release.latestBuild})`}</Text>
+        <Text testID="updates.app.version">{release.latestVersion}</Text>
         {!url && <Text t18n="updates.storeMissing" tone="secondary" />}
         {failed && <Text t18n="updates.cachedError" tone="error" />}
         <Button

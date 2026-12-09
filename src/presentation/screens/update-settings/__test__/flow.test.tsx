@@ -44,7 +44,9 @@ test('Home stays usable during a pending request; Settings manual retry keeps ca
       ? remoteFixture('manifest')
       : remoteFixture('catalog'),
   );
-  const root = await render(<App buildInfo={{ version: '1.0', build: '1' }} />);
+  const root = await render(
+    <App buildInfo={{ version: '1.0.0', build: '1' }} />,
+  );
   await skipOnboarding(root);
   expect(findNative(root, 'home.screen.root')).toHaveLength(1);
   expect(findNative(root, 'updates.app.banner')).toHaveLength(0);
@@ -53,6 +55,9 @@ test('Home stays usable during a pending request; Settings manual retry keeps ca
   expect(findNative(appInformation, 'settings.updates')).toHaveLength(1);
   expect(findNative(root, 'settings.updates')).toHaveLength(1);
   await press(findNative(appInformation, 'settings.updates')[0]);
+  expect(findNative(root, 'updates.installed.version')[0].props.children).toBe(
+    '1.0.0',
+  );
   expect(
     findNative(root, 'updates.check')[0].props.accessibilityState.busy,
   ).toBe(true);
@@ -92,6 +97,9 @@ test('Home stays usable during a pending request; Settings manual retry keeps ca
   );
   await press(findNative(root, 'updates.check')[0]);
   const settings = findNative(root, 'updates.settings')[0];
+  expect(findNative(settings, 'updates.app.version')[0].props.children).toBe(
+    '2.0.0',
+  );
   expect(
     findNative(settings, 'updates.store')[0].props.accessibilityState.disabled,
   ).toBe(false);

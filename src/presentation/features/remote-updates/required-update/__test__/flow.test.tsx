@@ -4,6 +4,7 @@ import App from '../../../../../../App';
 import { createLocalApp } from '@/di/local-app';
 import { studyReminders, notificationEvents } from '@/di/study-reminders';
 import { parseManifest } from '@/domain/remote-updates/contract';
+import { translate } from '@/locales/i18n';
 import type { RemoteTransport } from '@/domain/remote-updates/checker';
 import { createUpdateRepository } from '@/data/repositories/remote-updates/cache';
 import { openTestDatabase } from '../../../../../../test-utils/open-test-database';
@@ -105,6 +106,26 @@ test.each(['ios', 'android'] as const)(
     );
     let root = await render(<App buildInfo={{ version: '1.0', build: '1' }} />);
     expect(findNative(root, 'updates.required.screen')).toHaveLength(1);
+    expect(findNative(root, 'updates.required.assurance')).toHaveLength(1);
+    expect(
+      root.findAll(
+        node =>
+          typeof node.type === 'string' &&
+          node.props.children === 'GStudy English',
+      ).length,
+    ).toBeGreaterThan(0);
+    expect(translate('updates.required.description')).toContain(
+      'GStudy English',
+    );
+    expect(findNative(root, 'updates.required.version')[0].props.children).toBe(
+      translate('updates.required.version').replace('%{version}', '1.0.2'),
+    );
+    expect(
+      findNative(root, 'updates.required.store')[0].props.accessibilityLabel,
+    ).toBe(translate('updates.required.updateAction'));
+    expect(
+      findNative(root, 'updates.required.retry')[0].props.accessibilityLabel,
+    ).toBe(translate('updates.required.retryAction'));
     expect(findNative(root, 'onboarding.screen')).toHaveLength(0);
     expect(findNative(root, 'navigation.tab.home')).toHaveLength(0);
     const open = jest
@@ -113,6 +134,9 @@ test.each(['ios', 'android'] as const)(
     await press(findNative(root, 'updates.required.store')[0]);
     expect(open).toHaveBeenCalledWith(forceManifest().app[platform]!.storeUrl);
     expect(findNative(root, 'updates.required.error')).toHaveLength(1);
+    expect(findNative(root, 'updates.required.error')[0].props.children).toBe(
+      translate('updates.required.storeError'),
+    );
     expect(findNative(root, 'updates.required.screen')).toHaveLength(1);
     await unmount(root);
 
@@ -160,6 +184,9 @@ test('a newly downloaded mandatory policy replaces active navigation; offline re
   mockNetwork.mockRejectedValue(new Error('offline'));
   await press(findNative(root, 'updates.required.retry')[0]);
   expect(findNative(root, 'updates.required.screen')).toHaveLength(1);
+  expect(findNative(root, 'updates.required.error')[0].props.children).toBe(
+    translate('updates.required.checkError'),
+  );
   m.revision++;
   m.app.ios!.forceUpdate = false;
   m.app.android!.forceUpdate = false;

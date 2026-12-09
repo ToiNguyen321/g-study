@@ -1,3 +1,4 @@
+import { UserDataDeletionScreen } from '@/presentation/screens/user-data-deletion';
 import { CatalogItemsScreen } from '@/presentation/screens/catalog-items';
 import { CatalogScreen } from '@/presentation/screens/catalog/screen';
 import { LearningLevelScreen } from '@/presentation/screens/learning-level';
@@ -165,6 +166,7 @@ const AppStack = createNativeStackNavigator({
     OfflinePronunciation: OfflinePronunciationScreen,
     OfflineLessonAudio: OfflineLessonAudioScreen,
     BackupRestore: BackupRestoreScreen,
+    UserDataDeletion: UserDataDeletionScreen,
     Reader: ReaderScreen,
     Translation: TranslationScreen,
     Listening: ListeningScreen,

@@ -14,6 +14,7 @@ Dùng migration hiện có hoặc migration theo phiên bản tuần tự; test 
 
 ## Nguyên tắc liên tính năng
 - Giữ lịch sử đã nộp, snapshot, log bất biến; dùng action ID/transaction guard chống ghi trùng. Không cascade xóa dữ liệu học khi archive. Chỉ dọn file tạm/mồ côi không được tham chiếu.
+- Ngoại lệ theo yêu cầu xóa dữ liệu đã xác nhận của [T31](../features/T31_USER_DATA_DELETION.md): được xóa toàn bộ learner graph/log/history/media và tạo owner mới. Durable cleanup intent giữ quá trình chặn cho tới khi dọn xong; không đưa journal vào backup, không xóa policy cập nhật bắt buộc hoặc gói offline đã tải. Đây là hành động người dùng chủ động, không là auto-purge/archive.
 - Mọi thay đổi schema phải có contract, migration, fixture nâng cấp, rollback, foreign_key_check, chiến lược backup/restore và phạm vi dữ liệu được thêm ngay trong spec sở hữu thay đổi. Không duy trì bảng schema tổng thứ hai bằng tay.
 - Backup validate toàn bộ trước mutation; stage media, không ghi đè file live trước commit; rollback giữ DB và byte file; secret nằm ngoài backup.
 

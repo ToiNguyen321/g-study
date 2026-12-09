@@ -51,11 +51,14 @@ export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
               pressed && !selected && styles.pressed,
             ]}
           >
-            <View style={[styles.pill, selected && styles.selected]}>
+            <View
+              style={styles.iconFrame}
+              testID={`${options.tabBarButtonTestID}.icon`}
+            >
               <Icon
                 name={iconName}
                 size="sm"
-                tone={selected ? 'onSelected' : 'secondary'}
+                tone={selected ? 'action' : 'secondary'}
               />
             </View>
             <Text

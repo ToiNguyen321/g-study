@@ -126,6 +126,6 @@ test('Home badge opens durable news, read routes to Library discovery, and read 
     findNative(inbox, 'updates.notice.announcement:release-news'),
   ).toHaveLength(1);
   await press(findNative(inbox, 'updates.filter.app')[0]);
-  await press(findNative(inbox, 'updates.notice.open.app:ios:2')[0]);
+  await press(findNative(inbox, 'updates.notice.open.app:ios:2.0.0')[0]);
   expect(findNative(root, 'updates.settings')).toHaveLength(1);
 });

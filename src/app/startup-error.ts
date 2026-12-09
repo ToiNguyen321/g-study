@@ -1,12 +1,15 @@
+import { UserDataDeletionPendingError } from '@/domain/user-data/deletion';
 import { DatabaseMigrationError } from '@/data/datasources/local/sqlite/migration-error';
 import { InvalidActiveProfileError } from '@/domain/entities/local-profile/local-workspace';
 
 export type StartupIssue = {
-  kind: 'temporary' | 'schema' | 'native' | 'profile' | 'storage';
+  kind: 'temporary' | 'schema' | 'native' | 'profile' | 'storage' | 'deletion';
   retryable: boolean;
 };
 /** Maps technical causes to safe UI categories. Raw messages are inspected locally and never rendered/logged. */
 export function classifyStartupError(cause: unknown): StartupIssue {
+  if (cause instanceof UserDataDeletionPendingError)
+    return { kind: 'deletion', retryable: true };
   if (cause instanceof InvalidActiveProfileError)
     return { kind: 'profile', retryable: false };
   if (cause instanceof DatabaseMigrationError) {

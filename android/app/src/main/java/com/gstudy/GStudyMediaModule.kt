@@ -154,6 +154,25 @@ class GStudyMediaModule(private val context: ReactApplicationContext) :
     }
   }
 
+  // Only personal audio roots are removed; downloaded offline-models/dictionaries stay intact.
+  override fun clearUserMedia(promise: Promise) {
+    playback.post {
+      cancelCapture()
+      releasePlayer()
+      io.execute {
+        try {
+          for (root in listOf(directory, recordingDirectory)) {
+            check(root.canonicalFile.parentFile == context.noBackupFilesDir.canonicalFile)
+            check(!root.exists() || root.deleteRecursively())
+          }
+          promise.resolve(null)
+        } catch (_: Exception) {
+          promise.reject("storage", "User media cleanup is incomplete")
+        }
+      }
+    }
+  }
+
   override fun remove(fileId: String, promise: Promise) {
     io.execute {
       try {

@@ -1,3 +1,7 @@
+import { createUserDataDeletion } from '@/domain/user-data/deletion';
+import type { UserDataCleanup } from '@/domain/user-data/deletion';
+import { createUserDataDeletionRepository } from '@/data/repositories/user-data/sqlite-user-data-deletion';
+import { clearUserDeviceData } from '@/infrastructure/user-data/cleanup';
 import { createDailyEnglish } from '@/domain/daily-english/service';
 import { parseDailyPack } from '@/domain/daily-english/content';
 import { createDailyRepository } from '@/data/repositories/daily-english/repository';
@@ -104,6 +108,7 @@ import { createRemoteItems } from '@/data/repositories/remote-updates/items';
 export function createLocalApp(
   openDatabase: () => Promise<SqliteDatabase>,
   now: () => Date,
+  cleanupUserData: UserDataCleanup = clearUserDeviceData,
 ) {
   let database: SqliteDatabase | undefined;
   let dailyEnglish: ReturnType<typeof createDailyEnglish> | undefined;
@@ -194,6 +199,10 @@ export function createLocalApp(
     try {
       database ??= await openDatabase();
       await migrateLocalDatabase(database);
+      await createUserDataDeletion(
+        createUserDataDeletionRepository(database),
+        cleanupUserData,
+      ).recover();
       if (!prunedStudyQueue) {
         // Apply the same retention rule to completed runs written by earlier releases.
         await pruneEndedStudyQueue(database);
@@ -224,6 +233,31 @@ export function createLocalApp(
   }
 
   return {
+    /** Called only after the learner tree unmounts. Keep inference/network publishers suspended until reset/recovery succeeds. */
+    async deleteUserData() {
+      if (!database) throw new Error('Local database is unavailable.');
+      const resumeUpdates = this.suspendRemoteUpdates();
+      const resumeInference = offlineInference.suspend();
+      try {
+        // interrupt cancels transfers; pause also drains their final persisted job
+        // writes so an old owner snapshot cannot reappear after the reset commit.
+        await learningBatch?.interrupt();
+        await learningBatch?.pause();
+        await createUserDataDeletion(
+          createUserDataDeletionRepository(database),
+          cleanupUserData,
+        ).delete();
+        offlineByProfile.clear();
+        audioFilesInUse.clear();
+        dailyEnglish = undefined;
+        updateChecker = undefined;
+        learningBatch = undefined;
+        remoteItems = undefined;
+      } finally {
+        resumeUpdates();
+        resumeInference();
+      }
+    },
     dailyEnglish: dailyContent,
     async reconcileRemoteContent() {
       await learningItems().reconcile();

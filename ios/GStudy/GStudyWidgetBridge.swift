@@ -136,6 +136,21 @@ public final class GStudyWidgetBridge: NSObject {
     return readPrivacyJSON()
   }
 
+  // Deletion removes published personal snapshots, rather than only hiding lock-screen content.
+  @objc public func clearUserData() -> Bool {
+    _ = handleRestore("success")
+    let urls = [StudyWidgetSnapshotStore.sharedSnapshotURL(),
+      StudyWidgetSnapshotStore.privateSupportDirectoryURL()?.appendingPathComponent(StudyWidgetConstants.snapshotFileName)].compactMap { $0 }
+    do {
+      for url in urls where FileManager.default.fileExists(atPath: url.path) {
+        try FileManager.default.removeItem(at: url)
+      }
+      defaults.set(true, forKey: liveActivityKey)
+      reloadAllWidgets()
+      return true
+    } catch { return false }
+  }
+
   @objc public func handleRestore(_ outcome: String) -> String {
     lock.lock()
     runtimeGrantActive = false

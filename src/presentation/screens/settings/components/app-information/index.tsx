@@ -38,10 +38,7 @@ function useVersionLabel() {
   const buildInfo = useAppBuildInfo();
   if (!buildInfo?.version)
     return translate('settings.about.versionUnavailable');
-  const detail = buildInfo.build
-    ? `${buildInfo.version} (${buildInfo.build})`
-    : buildInfo.version;
-  return `${translate('settings.about.version')} ${detail}`;
+  return `${translate('settings.about.version')} ${buildInfo.version}`;
 }
 
 /** Entry points remain available offline and open dedicated reading screens. */

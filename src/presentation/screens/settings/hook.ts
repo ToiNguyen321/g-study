@@ -130,6 +130,7 @@ export function useSettingsViewModel() {
     selectLockContent,
     hasWorkspace: workspace !== null,
     openBackup: () => navigation?.navigate('BackupRestore'),
+    openUserDataDeletion: () => navigation?.navigate('UserDataDeletion'),
     openOfflineAudio: () => navigation?.navigate('OfflineVoice'),
     openOfflineDictionary: () => navigation?.navigate('OfflineDictionary'),
     openReminders: () => navigation?.navigate('StudyReminders'),

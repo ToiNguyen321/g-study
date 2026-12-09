@@ -23,23 +23,23 @@ export type UpdateNotice = {
   dismissed: boolean;
 };
 
-/** Stable platform/build identity prevents a new manifest revision from advertising the same app release again. */
+/** Stable platform/version identity prevents repeat prompts when only a build or manifest revision changes. */
 export function buildAppNotice(
   platform: string,
   release: AppRelease,
   at: string,
 ): UpdateNotice {
   return {
-    id: `app:${platform}:${release.latestBuild}`,
+    id: `app:${platform}:${release.latestVersion}`,
     kind: 'app',
     publishedAt: at,
     vi: {
       title: 'Có phiên bản app mới',
-      message: `GStudy English ${release.latestVersion} (${release.latestBuild})`,
+      message: `GStudy English ${release.latestVersion}`,
     },
     en: {
       title: 'App update available',
-      message: `GStudy English ${release.latestVersion} (${release.latestBuild})`,
+      message: `GStudy English ${release.latestVersion}`,
     },
     read: false,
     dismissed: false,

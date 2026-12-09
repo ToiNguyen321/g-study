@@ -22,14 +22,12 @@ export const styles = StyleSheet.create(
       paddingHorizontal: 2,
       paddingVertical: spacing.xs,
     },
-    pill: {
+    iconFrame: {
       paddingHorizontal: spacing.md,
       paddingVertical: 3,
-      borderRadius: radius.pill,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    selected: { backgroundColor: colors.action.selected },
-    pressed: { backgroundColor: colors.bg.surfaceMuted },
+    pressed: { opacity: 0.7 },
   }),
 );

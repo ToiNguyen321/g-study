@@ -239,3 +239,13 @@ export function createNativeReminders(): ReminderAdapter {
     },
   };
 }
+
+/** Clears only GStudy study/review notifications and device preferences; does not revoke OS permissions. */
+export async function clearDeviceReminders() {
+  const sdk = await notificationApi();
+  if (sdk) {
+    await sdk.default.cancelTriggerNotifications([...reminderIds]);
+    await sdk.default.cancelDisplayedNotifications([...reminderIds]);
+  }
+  await reminderStore.reset();
+}

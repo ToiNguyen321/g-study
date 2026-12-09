@@ -167,7 +167,7 @@ test('Settings scrolls to app information and opens offline legal documents', as
   expect(findNative(root, 'settings.appInfo')).toHaveLength(1);
   await press(findNative(root, 'settings.about.open')[0]);
   expect(findNative(root, 'settings.about.version')[0].props.children).toBe(
-    'Phiên bản 1.4.2 (29)',
+    `${translate('settings.about.version')} 1.4.2`,
   );
   await press(findNative(root, 'settings.about.screen.header.back')[0]);
   await press(findNative(root, 'settings.privacy.open')[0]);
