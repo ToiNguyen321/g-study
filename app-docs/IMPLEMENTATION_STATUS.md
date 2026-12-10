@@ -1864,3 +1864,10 @@ Bằng chứng T29 ngày 08/12/2026:
 
 - Chủ dự án yêu cầu commit toàn bộ phần đang hoàn thành, sau đó đính chính chỉ commit, chưa build. Không khởi chạy Gradle/Xcode build, không cài app hoặc push. Snapshot gồm các sửa lỗi audio/download, listening/speaking, reminder/update policy đã staged từ các task trước, Store assets và đồng bộ icon native.
 - PASS `yarn typecheck`; `yarn lint` exit 0 (173 warnings, 0 errors); `yarn format:check`; `git diff --cached --check`. PASS toàn bộ Jest: 172 suites, 709 tests bằng `yarn test --runInBand --watchman=false`, exit 0. Lượt đầu Watchman bị sandbox chặn trước khi chạy suite; dùng Node crawler với `--watchman=false`, không sửa test/config để vượt gate. Jest có cảnh báo async handle chưa đóng ngay sau test; process đã tự thoát exit 0. Log `/tmp/gstudy-release-{typecheck,lint,format,tests}.log`. Không coi commit/test snapshot là phê duyệt phát hành hoặc runtime smoke bản Release mới.
+
+
+### T23 — cấu hình repo assets giữ content bundled, 10/12/2026
+
+- Theo yêu cầu chủ dự án bổ sung setup bên repo `../g-study-assets`, chưa cập nhật/phát hành content thông báo. Config `updates/config.json` đặt `studyReminders: null`; generator chấp nhận null/thiếu, bỏ descriptor optional khỏi manifest. Chặn giá trị khác để tránh bật remote khi chưa có pipeline xuất/duyệt catalog; không tạo path/hash placeholder hoặc sao chép content trùng. README/CONTENT_WORKFLOW của assets ghi rõ trạng thái và các bước cần triển khai trước khi bật remote.
+- App giữ nguyên code và catalog bundled 1.1.0; manifest thiếu descriptor không tải content T23. Nếu tương lai đã có cache remote hợp lệ mới hơn, contract vẫn giữ last-known-good; null không xóa cache/ép downgrade.
+- PASS repo assets `npm test`: 60 tests, gồm null→bundled/manifest-revision không đổi và reject bật nhầm; `npm run check:updates` PASS, manifest public vẫn revision 5 và bytes không đổi; git diff check PASS. Không sửa học liệu, không cần content-validation lại cho delta config/tooling/docs. Không build/commit/push/publish repo nào; các thay đổi assets nằm local, status app ghi bằng chứng này.
