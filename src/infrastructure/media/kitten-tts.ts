@@ -9,6 +9,7 @@ import type { AudioResult } from '@/domain/entities/audio/sample-audio';
 import type { OfflineSpeechProvider } from '@/domain/services/offline-tts-ports';
 import { offlineInference } from '@/infrastructure/offline-ai/inference';
 import { offlineModelDownloads } from '@/infrastructure/offline-ai/model-pack';
+import { downloadKittenAssets, KittenDownloadFailure } from './kitten-download';
 
 type QueuedOperation = () => Promise<void>;
 const idleEngineTimeoutMs = 30_000;
@@ -26,6 +27,7 @@ const nativeModules = {
  */
 export function createKittenSpeechProvider(
   modules = nativeModules,
+  downloadAssets = downloadKittenAssets,
 ): OfflineSpeechProvider {
   let engine: { model: OfflineModelId; value: KittenTTS } | undefined;
   let idleTimer: ReturnType<typeof setTimeout> | undefined;
@@ -86,8 +88,24 @@ export function createKittenSpeechProvider(
     const rulesPath = `${storageDirectory}/CEPhonemizer/en_rules`;
     const listPath = `${storageDirectory}/CEPhonemizer/en_list`;
     const sizes = await Promise.all(
-      [cache.onnxPath, cache.voicesPath, rulesPath, listPath].map(async path =>
-        (await fs.exists(path)) ? Number((await fs.stat(path)).size) : 0,
+      [cache.onnxPath, cache.voicesPath, rulesPath, listPath].map(
+        async path => {
+          if (!(await fs.exists(path))) return 0;
+          try {
+            return Number((await fs.stat(path)).size);
+          } catch (error) {
+            // A concurrent atomic promotion may rename the installed directory
+            // between exists/stat. Treat only a vanished file as a cache miss.
+            if (
+              typeof error === 'object' &&
+              error !== null &&
+              'code' in error &&
+              error.code === 'ENOENT'
+            )
+              return 0;
+            throw error;
+          }
+        },
       ),
     );
     return {
@@ -205,8 +223,11 @@ export function createKittenSpeechProvider(
   }
 
   return {
-    models: () =>
-      enqueue(async () => {
+    // Installed-cache metadata must stay readable during a transfer. Settings
+    // reopens while onboarding downloads; queuing this read behind network I/O
+    // would hide the catalog and its cancel controls until the download ended.
+    models: async () => {
+      try {
         const models = await Promise.all(
           offlineModels.map(async (id, index) => {
             const { sdk, config, sizes, ready, location } =
@@ -227,8 +248,11 @@ export function createKittenSpeechProvider(
           }),
         );
         return success(models);
-      }),
-    install: (id, repair, onProgress) =>
+      } catch {
+        return audioFailure('unavailable');
+      }
+    },
+    install: (id, repair, onProgress, signal) =>
       enqueue(async () => {
         const current = await installedFiles(id);
         const staging = await sdkFiles(id, 'staging');
@@ -241,21 +265,29 @@ export function createKittenSpeechProvider(
           return audioFailure('offlineStorageFull');
         }
         try {
-          const downloaded = await offlineModelDownloads.run(() =>
-            sdk.KittenTTS.predownload(config, (_, info) => {
-              if (
-                info?.stage === 'downloading' &&
-                info.bytesWritten !== undefined
-              ) {
-                onProgress({
-                  bytesWritten: info.bytesWritten,
-                  totalBytes: info.contentLength,
-                });
-              }
-            }),
+          const downloaded = await offlineModelDownloads.run(
+            active =>
+              downloadAssets({
+                fs,
+                model: config.model,
+                onnxPath: staging.cache.onnxPath,
+                voicesPath: staging.cache.voicesPath,
+                storageDirectory: config.storageDirectory,
+                maximumBytes: Math.min(
+                  200 * 1024 * 1024,
+                  sdk.approximateDownloadBytes(config.model) * 2,
+                ),
+                signal: active,
+                onProgress,
+              }),
+            signal,
           );
           if (downloaded.kind !== 'completed')
-            return audioFailure('offlineBusy');
+            return audioFailure(
+              downloaded.kind === 'canceled'
+                ? 'offlineDownloadCancelled'
+                : 'offlineDownloadBusy',
+            );
           // Keep the working files on disk while validating. Opening a
           // candidate must not hold two ONNX sessions in memory.
           const verification = await offlineInference.run(
@@ -267,16 +299,19 @@ export function createKittenSpeechProvider(
               if (verified.kind === 'right') await verified.value.dispose();
               return verified;
             },
-            undefined,
+            signal,
             engineOwner,
           );
           if (verification.kind !== 'completed')
             return audioFailure(
-              verification.kind === 'canceled' ? 'cancelled' : 'offlineBusy',
+              verification.kind === 'canceled'
+                ? 'offlineDownloadCancelled'
+                : 'offlineBusy',
             );
           const verified = verification.value;
           if (verified.kind === 'left') return verified;
 
+          if (signal?.aborted) return audioFailure('offlineDownloadCancelled');
           const installed = await sdkFiles(id, 'installed');
           const previous = await sdkFiles(id, 'previous');
           const legacy = await sdkFiles(id, 'legacy');
@@ -289,6 +324,7 @@ export function createKittenSpeechProvider(
           } else {
             await removeDirectory(fs, destination);
           }
+          if (signal?.aborted) return audioFailure('offlineDownloadCancelled');
           // If the app stops between these renames, installedFiles opens the
           // previous model (or the original SDK cache) on the next launch.
           await fs.moveFile(config.storageDirectory, destination);
@@ -301,8 +337,12 @@ export function createKittenSpeechProvider(
             }),
           ]);
           return success(undefined);
-        } catch {
-          return audioFailure('offlineDownloadFailed');
+        } catch (error) {
+          return audioFailure(
+            error instanceof KittenDownloadFailure
+              ? error.code
+              : 'offlineDownloadFailed',
+          );
         } finally {
           await removeDirectory(fs, config.storageDirectory).catch(
             () => undefined,

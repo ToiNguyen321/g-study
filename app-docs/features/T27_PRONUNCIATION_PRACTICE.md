@@ -4,7 +4,7 @@
 ```json
 {
   "featureId": "T27",
-  "specVersion": "0.1.3",
+  "specVersion": "0.1.4",
   "ownerTasks": [
     "T27"
   ],
@@ -95,3 +95,6 @@ No native inference on mount/history. Lazy load selected attempt details, bounde
 Delta v0.1.2 ngày 08/12/2026: T26 cung cấp luồng Ghi âm → Dừng và chấm → kết quả để giảm bước Nộp/Chấm riêng. UX kết quả/luyện từ/IPA/F07 giữ nguyên, không tự lưu sổ lỗi; mở history không trigger chấm. Nếu muốn nghe lại trước, vẫn Dừng và lưu rồi Nộp và chấm ở footer. Nếu engine unavailable, giữ baseline lưu/nộp không chấm. Không đổi guidance/quality gates.
 
 Delta v0.1.3 ngày 08/12/2026 theo yêu cầu redesign UI/UX lịch sử/kết quả: giữ GStudy teal/system font/theme và component hiện có, không đổi scoring/threshold/guidance. Kết quả gần nhất mở mặc định, tổng thể/accuracy thành hai metric chung vùng; thông tin version/coverage/probability/limitations mở theo mục Thông tin lần chấm. Các assessment cũ là row điểm + ngày; chọn một kết quả đầy đủ tại một thời điểm, có về mới nhất, không inference khi chọn lịch sử. Từ trong câu là chip theo offset ổn định, màu display band đã duyệt và nhãn text, unknown trung tính; không render gap/dấu câu thành item flex rời vì câu mẫu đầy đủ vẫn ở đầu. Viền có độ rộng ổn định trước/sau chọn, hỗ trợ wrap/font lớn, không thay score thành chẩn đoán. Panel âm gom IPA/band/điểm theo hàng; không lặp lời báo thiếu guidance cho từng âm nhưng không bật asset draft hoặc bịa hướng dẫn. Kết quả luyện nói gọn mode/ngày/thời lượng, nghe mẫu mở khi chọn, luyện lại/câu tiếp theo ở footer. Lịch sử recording hiển thị mode/ngày/thời lượng/câu trích; không gắn điểm suy đoán cho attempt chưa chấm.
+
+
+Delta sửa theo chủ dự án 10/12/2026: Dừng và chấm/Nộp và chấm thực thi lưu attempt và chấm ngay trong hành động ghi âm; giữ busy/cancel fencing tới khi chấm settle rồi mở kết quả đã lưu hoặc lỗi rõ ràng để retry. Không phụ thuộc navigation effect tự bấm Chấm sau khi mở result, không chấm lại khi xem history.

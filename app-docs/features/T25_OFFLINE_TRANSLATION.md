@@ -4,7 +4,7 @@
 ```json
 {
   "featureId": "T25",
-  "specVersion": "0.1.5",
+  "specVersion": "0.1.6",
   "ownerTasks": [
     "T25"
   ],
@@ -77,3 +77,5 @@ Delta v0.1.3 ngày 08/12/2026 thay thế quyết định bỏ attribution của 
 Delta v0.1.4 ngày 08/12/2026 theo yêu cầu hiển thị dung lượng tải của chủ dự án: Tiến độ tải ML Kit xuất tùy chọn trong status, tương thích binary cũ. iOS đọc NSProgress thật; chỉ gọi là byte khi kind=NSProgressKindFile, nếu là units chỉ hiện phần trăm. Android SDK hiện không expose byte progress: giữ indeterminate và thêm thời gian chờ, không quét private SDK file hay giả phần trăm. Poll khi đang tải/foreground, cleanup khi unmount, không tự tải hoặc giả hủy SDK. Không thay engine/branding hoặc lưu lịch sử.
 
 Delta v0.1.5 ngày 08/12/2026 theo báo lỗi tải mãi trên iPhone và xác nhận máy dùng 4G/5G: mỗi lần tải mở xác nhận mạng với Hủy / Chỉ Wi-Fi / Cho phép 4G/5G (cảnh báo phí); không giữ toggle ẩn hoặc tự dùng cellular. iOS dùng NWPathMonitor native trên worker hiện có, từ chối trước khi gọi SDK nếu mất mạng hoặc Wi-Fi-only trên cellular, trả lỗi localized và cho retry sau xác nhận mới. Nếu đang tải mà mạng đổi, status mô tả waitingForWifi/waitingForNetwork thật. Tải tương tác dùng allowsBackgroundDownloading=NO để không bị hoãn theo lịch background; rời màn hình trong app vẫn giữ SDK task, app background có thể tạm dừng, không giả hủy hoặc khởi chạy lượt trùng. Readiness thật của installed registry được dùng để settle promise nếu terminal notification bị lỡ; không coi progress=100% là model ready. Không thêm dependency hoặc đổi SDK, model, attribution, DB hoặc quyền mạng của lượt đang chạy.
+
+Delta bổ sung 10/12/2026: SDK-managed download không giữ khóa writer của gói app-managed T14/T26/T28 vì SDK sở hữu private store và Android không có API hủy đáng tin cậy. Kiểm tra native connectivity trước SDK request, chờ tối đa120 giây hoặc dừng chờ/mất mạng; UI giải thích rõ SDK có thể tiếp tục nền, không gọi đó là hủy transfer. Theo dõi/rejoin cùng SDK Task cho retry, không tạo request trùng; late completion chỉ cập nhật SDK registry, không giữ global app download lock. Inference vẫn giữ lease tới native settle theo T24, remove vẫn giữ guard riêng.

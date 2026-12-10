@@ -39,7 +39,7 @@ jest.mock('@/infrastructure/storage/learning-download', () => ({
   downloadLearningText: (...args: Parameters<RemoteTransport>) =>
     mockNetwork(...args),
 }));
-// Exercise Release presentation without enabling the learning-content rollout.
+// App-version presentation remains independent of the optional content switch.
 jest.mock('../use-updates', () => ({
   ...jest.requireActual<typeof import('../use-updates')>('../use-updates'),
   remoteUpdatesEnabled: false,

@@ -4,6 +4,6 @@
         <item name="android:editTextBackground">@drawable/rn_edit_text_material</item>
         <item name="android:windowBackground">@color/gstudy_launch_background</item>
         <item name="android:windowSplashScreenBackground">@color/gstudy_launch_background</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/gstudy_splash_icon</item>
     </style>
 </resources>

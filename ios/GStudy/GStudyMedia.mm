@@ -137,6 +137,7 @@ static BOOL ExtractDictionaryGzip(NSString *source, NSString *destination, NSUIn
 @property(nonatomic, assign) BOOL wifiOnly;
 @property(nonatomic, assign) BOOL exactLength;
 @property(nonatomic, assign) NSTimeInterval timeoutSeconds;
+@property(nonatomic, assign) NSTimeInterval idleTimeoutSeconds;
 @property(atomic, assign) NSUInteger transferredBytes;
 - (void)extract:(NSString *)source destination:(NSString *)destination limit:(NSUInteger)limit resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject;
 - (void)start:(NSURL *)url destination:(NSString *)destination limit:(NSUInteger)limit resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject;
@@ -181,6 +182,7 @@ static BOOL ExtractDictionaryGzip(NSString *source, NSString *destination, NSUIn
     configuration.timeoutIntervalForRequest = self.timeoutSeconds;
     configuration.timeoutIntervalForResource = self.timeoutSeconds;
   }
+  if (self.idleTimeoutSeconds > 0) configuration.timeoutIntervalForRequest = self.idleTimeoutSeconds;
   configuration.HTTPCookieStorage = nil; configuration.HTTPShouldSetCookies = NO; configuration.URLCredentialStorage = nil;
   _session = [NSURLSession sessionWithConfiguration:configuration delegate:self delegateQueue:queue];
   NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
@@ -661,6 +663,13 @@ RCT_EXPORT_MODULE(GStudyMedia)
 - (void)audioPlayerDecodeErrorDidOccur:(AVAudioPlayer *)player error:(NSError *)error
 {
   if (player == _player) [self releasePlayer];
+}
+
+- (void)microphonePermission:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
+{
+  AVAudioSessionRecordPermission permission = AVAudioSession.sharedInstance.recordPermission;
+  resolve(permission == AVAudioSessionRecordPermissionGranted ? @"granted" :
+          permission == AVAudioSessionRecordPermissionUndetermined ? @"notDetermined" : @"denied");
 }
 
 - (void)requestMicrophone:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
@@ -1256,6 +1265,51 @@ RCT_EXPORT_MODULE(GStudyMedia)
     self->_modelFileDownload.wifiOnly = wifiOnly;
     self->_modelFileDownload.exactLength = YES;
     [self->_modelFileDownload start:parsed destination:target limit:(NSUInteger)maxBytes resolve:resolve reject:reject];
+  });
+}
+
+// Same bounded, cancellable native writer as app-managed model packs. Only voice staging is writable.
+- (void)downloadVoiceModelFile:(NSString *)url destination:(NSString *)destination maxBytes:(double)maxBytes resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
+{
+  dispatch_async(dispatch_get_main_queue(), ^{
+    NSString *root = [[[NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask].firstObject.path stringByAppendingPathComponent:@"KittenTTS"] stringByResolvingSymlinksInPath];
+    NSString *prefix = [root stringByAppendingString:@"/"];
+    NSString *resolved = destination.stringByResolvingSymlinksInPath;
+    NSString *relative = [resolved hasPrefix:prefix] ? [resolved substringFromIndex:prefix.length] : @"";
+    NSString *pattern = @"^(NanoInt8|Nano|Micro|Mini)-staging/(kitten-tts-(nano|micro|mini)-0[.]8(-int8)?/(kitten_tts_(nano|micro|mini)_v0_8[.]onnx|voices[.]npz)|CEPhonemizer/(en_rules|en_list))$";
+    BOOL validPath = [[NSPredicate predicateWithFormat:@"SELF MATCHES %@", pattern] evaluateWithObject:relative] && [resolved isEqualToString:[root stringByAppendingPathComponent:relative]];
+    NSSet *hosts = [NSSet setWithArray:@[@"huggingface.co", @"us.aws.cdn.hf.co", @"cdn-lfs.huggingface.co", @"cdn-lfs-us-1.hf.co", @"cdn-lfs-eu-1.hf.co", @"cas-bridge.xethub.hf.co", @"raw.githubusercontent.com"]];
+    BOOL (^checkURL)(NSURL *) = ^BOOL(NSURL *candidate) { return DictionaryHTTPSURL(candidate) && [hosts containsObject:candidate.host.lowercaseString]; };
+    NSURL *parsed = [NSURL URLWithString:url];
+    if (!validPath || !checkURL(parsed) || parsed.query || !std::isfinite(maxBytes) || maxBytes <= 0 || maxBytes > 200 * 1024 * 1024 || std::floor(maxBytes) != maxBytes || [NSFileManager.defaultManager fileExistsAtPath:destination]) {
+      reject(@"invalid", @"Invalid voice model staging request", nil); return;
+    }
+    if (self->_modelFileDownload.running) { reject(@"unavailable", @"Model transfer is busy", nil); return; }
+    self->_modelFileDownload = [GStudyBoundedFileTransfer new];
+    self->_modelFileDownload.redirectPolicy = checkURL;
+    self->_modelFileDownload.timeoutSeconds = 300;
+    self->_modelFileDownload.idleTimeoutSeconds = 15;
+    [self->_modelFileDownload start:parsed destination:destination limit:(NSUInteger)maxBytes resolve:resolve reject:^(NSString *code, NSString *message, NSError *error) {
+      reject(error.code == NSURLErrorTimedOut ? @"timeout" : code, @"Voice model transfer failed", error);
+    }];
+  });
+}
+
+- (void)getLearningConnectivity:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
+{
+  dispatch_async(dispatch_get_main_queue(), ^{
+    __block nw_path_monitor_t monitor = nw_path_monitor_create();
+    __block BOOL finished = NO;
+    nw_path_monitor_set_queue(monitor, dispatch_get_main_queue());
+    nw_path_monitor_set_update_handler(monitor, ^(nw_path_t path) {
+      if (finished) return;
+      finished = YES; resolve(@(nw_path_get_status(path) == nw_path_status_satisfied));
+      nw_path_monitor_cancel(monitor); monitor = nil;
+    });
+    nw_path_monitor_start(monitor);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+      if (!finished) { finished = YES; nw_path_monitor_cancel(monitor); monitor = nil; resolve(@NO); }
+    });
   });
 }
 

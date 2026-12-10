@@ -1,4 +1,5 @@
 import type { NavigationContainerRef } from '@react-navigation/native';
+import { act } from 'react-test-renderer';
 import { AppState, Linking } from 'react-native';
 
 import { useStudyDeepLinkAndWidgets } from '@/presentation/navigation/use-study-deep-link';
@@ -87,11 +88,13 @@ describe('useStudyDeepLinkAndWidgets', () => {
     await render(<Harness />);
     expect(mockPublishSnapshot).toHaveBeenCalledTimes(1);
 
-    urlListener?.({
-      url: `gstudy://reader?materialId=${materialId}&contentVersion=2&profileId=${profileId}`,
+    await act(async () => {
+      urlListener?.({
+        url: `gstudy://reader?materialId=${materialId}&contentVersion=2&profileId=${profileId}`,
+      });
+      await Promise.resolve();
+      await Promise.resolve();
     });
-    await Promise.resolve();
-    await Promise.resolve();
 
     expect(mockNavigate).toHaveBeenCalledWith('Reader', {
       materialId,
@@ -107,11 +110,13 @@ describe('useStudyDeepLinkAndWidgets', () => {
     });
     await render(<Harness />);
 
-    urlListener?.({
-      url: `gstudy://reader?materialId=${materialId}&contentVersion=1&profileId=${profileId}`,
+    await act(async () => {
+      urlListener?.({
+        url: `gstudy://reader?materialId=${materialId}&contentVersion=1&profileId=${profileId}`,
+      });
+      await Promise.resolve();
+      await Promise.resolve();
     });
-    await Promise.resolve();
-    await Promise.resolve();
 
     expect(mockNavigate).not.toHaveBeenCalled();
     expect(mockShowToast).toHaveBeenCalledWith('reader.versionUpdatedNotice', {
@@ -123,10 +128,12 @@ describe('useStudyDeepLinkAndWidgets', () => {
     await render(<Harness />);
 
     // Profile mismatch -> Home + toast
-    urlListener?.({
-      url: `gstudy://reader?materialId=${materialId}&profileId=99999999-9999-4999-8999-999999999999`,
+    await act(async () => {
+      urlListener?.({
+        url: `gstudy://reader?materialId=${materialId}&profileId=99999999-9999-4999-8999-999999999999`,
+      });
+      await Promise.resolve();
     });
-    await Promise.resolve();
     expect(mockNavigate).toHaveBeenCalledWith('Tabs', { screen: 'Home' });
     expect(mockShowToast).toHaveBeenCalledWith('deepLink.unavailable', {
       tone: 'info',
@@ -137,9 +144,11 @@ describe('useStudyDeepLinkAndWidgets', () => {
       kind: 'left',
       value: { kind: 'notFound' },
     });
-    urlListener?.({ url: `gstudy://reader?materialId=${materialId}` });
-    await Promise.resolve();
-    await Promise.resolve();
+    await act(async () => {
+      urlListener?.({ url: `gstudy://reader?materialId=${materialId}` });
+      await Promise.resolve();
+      await Promise.resolve();
+    });
     expect(mockNavigate).toHaveBeenCalledWith('Tabs', { screen: 'Library' });
 
     // Archived vocabulary -> Vocabulary tab + toast
@@ -147,9 +156,13 @@ describe('useStudyDeepLinkAndWidgets', () => {
       kind: 'right',
       value: { id: vocabularyId, archived: true },
     });
-    urlListener?.({ url: `gstudy://vocabulary?vocabularyId=${vocabularyId}` });
-    await Promise.resolve();
-    await Promise.resolve();
+    await act(async () => {
+      urlListener?.({
+        url: `gstudy://vocabulary?vocabularyId=${vocabularyId}`,
+      });
+      await Promise.resolve();
+      await Promise.resolve();
+    });
     expect(mockNavigate).toHaveBeenCalledWith('Tabs', {
       screen: 'Vocabulary',
     });

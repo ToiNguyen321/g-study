@@ -23,6 +23,8 @@ type PopupOptions = DialogOptions & {
   height?: `${number}%`;
 };
 type SheetOptions = GuardedDialogOptions & {
+  /** Wheel/gesture controls own content drags; the sheet handle can still dismiss. */
+  enableContentPanningGesture?: boolean;
   /** Fixed-height content owns its scroll viewport and pinned actions. */
   fillContent?: boolean;
   dismissOnBackdrop?: boolean;
@@ -63,6 +65,9 @@ type OverlayActions = {
   ): OverlayHandle;
   dismissToast(): void;
 };
+
+/** Blocking overlay state for features that must postpone system permission dialogs. */
+export const OverlayBlockingContext = createContext(false);
 
 export const OverlayContext = createContext<OverlayActions | null>(null);
 

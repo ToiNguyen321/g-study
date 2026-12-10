@@ -80,6 +80,21 @@ export function TranslationModelCard({
               />
             )}
             <Text t18n="offlineTranslation.waitForSdk" tone="secondary" />
+            {model.operation === 'downloading' && model.stopDownloadWait && (
+              <>
+                <Button
+                  t18n="offlineTranslation.stopWaiting"
+                  variant="outline"
+                  onPress={model.stopDownloadWait}
+                  testID="offlineTranslation.stopWaiting"
+                />
+                <Text
+                  t18n="offlineTranslation.stopWaitingNote"
+                  variant="caption"
+                  tone="secondary"
+                />
+              </>
+            )}
           </>
         ) : (
           model.status?.supported &&

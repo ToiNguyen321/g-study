@@ -81,6 +81,7 @@ export function useTranslationModels() {
     status,
     error,
     operation,
+    stopDownloadWait: models.stopDownloadWait,
     retry: () => {
       setStatus(null);
       setError(null);

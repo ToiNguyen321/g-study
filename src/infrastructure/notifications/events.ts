@@ -1,10 +1,11 @@
 import { Platform } from 'react-native';
+import { isReminderTarget } from '@/domain/reminders/reminders';
 import type { ReminderTap } from '@/domain/reminders/reminders';
 import type { Notification } from 'react-native-notify-kit';
 import { reminderStore } from '@/infrastructure/reminders/device-store';
 import {
   notificationApi,
-  reminderIds,
+  isReminderId,
   reminderAction,
   reminderSource,
 } from '@/infrastructure/reminders/notification-api';
@@ -26,7 +27,7 @@ function receiveTap(
 ): Promise<void> {
   if (!notification) return Promise.resolve();
   if (
-    reminderIds.some(id => id === notification.id) &&
+    isReminderId(notification.id) &&
     notification.data?.source === reminderSource
   )
     return capture(notification, actionId === reminderAction);
@@ -50,7 +51,7 @@ export function subscribeExternalNotificationTaps(listener: () => void) {
 function capture(notification: Notification | undefined, openReview = false) {
   if (
     !notification ||
-    !reminderIds.some(id => id === notification.id) ||
+    !isReminderId(notification.id) ||
     notification.data?.source !== reminderSource
   )
     return Promise.resolve();
@@ -61,14 +62,28 @@ function capture(notification: Notification | undefined, openReview = false) {
     typeof data.revision !== 'string' ||
     !/^\d+$/.test(data.revision) ||
     !Number.isSafeInteger(Number(data.revision)) ||
-    (data.target !== 'today' && data.target !== 'review')
+    !isReminderTarget(data.target)
   )
     return Promise.resolve();
   const tap: ReminderTap = {
     ownerId: data.ownerId,
     languageProfileId: data.languageProfileId,
     revision: Number(data.revision),
-    openReview,
+    openReview: data.actionVersion === '2' ? false : openReview,
+    materialId:
+      typeof data.materialId === 'string' && data.materialId
+        ? data.materialId
+        : undefined,
+    segmentId:
+      typeof data.segmentId === 'string' && data.segmentId
+        ? data.segmentId
+        : undefined,
+    contentVersion:
+      typeof data.contentVersion === 'string' &&
+      /^\d+$/.test(data.contentVersion) &&
+      Number.isSafeInteger(Number(data.contentVersion))
+        ? Number(data.contentVersion)
+        : undefined,
     target: data.target,
   };
   const key = `${notification.id}:${data.ownerId}:${data.languageProfileId}:${data.revision}:${openReview}`;

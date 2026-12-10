@@ -69,10 +69,14 @@ function RecordingContent({ params }: { params: RecordingParams }) {
             <Block gap="sm">
               {model.pronunciationAvailable && (
                 <Button
-                  t18n="pronunciation.submitAndAssess"
+                  t18n={
+                    model.busy === 'assess'
+                      ? 'pronunciation.assessing'
+                      : 'pronunciation.submitAndAssess'
+                  }
                   onPress={model.submitAndAssess}
                   disabled={locked}
-                  loading={model.busy === 'submit'}
+                  loading={model.busy === 'submit' || model.busy === 'assess'}
                   testID="pronunciation.submitAndAssess"
                 />
               )}
@@ -81,7 +85,7 @@ function RecordingContent({ params }: { params: RecordingParams }) {
                 variant={model.pronunciationAvailable ? 'outline' : 'primary'}
                 onPress={() => model.run('submit')}
                 disabled={locked}
-                loading={model.busy === 'submit'}
+                loading={model.busy === 'submit' || model.busy === 'assess'}
                 testID="speaking.submit"
               />
             </Block>

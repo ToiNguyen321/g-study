@@ -1,8 +1,4 @@
-import {
-  buildReminderPlan,
-  defaultReminders,
-  reminderActive,
-} from '../reminders';
+import { defaultReminders, reminderActive } from '../reminders';
 import type {
   ReminderAdapter,
   ReminderPermission,
@@ -10,8 +6,7 @@ import type {
   ReminderTap,
 } from '../reminders';
 import { createStudyReminders } from '../service';
-
-const scope = { ownerId: 'owner-a', languageProfileId: 'profile-a' };
+import { context, now, scope } from './fixtures';
 function fixture() {
   let state: ReminderSnapshot = {
     preferences: null,
@@ -19,135 +14,154 @@ function fixture() {
     scheduledIds: [],
     pendingError: false,
   };
-  let nextPermission: ReminderPermission = 'granted';
-  let fail = false;
-  let tap: ReminderTap | null = null;
+  let fail = false,
+    tap: ReminderTap | null = null;
+  const readContext = jest.fn(async () => context());
   const adapter: ReminderAdapter = {
     read: jest.fn(async () => state),
-    requestPermission: jest.fn(async () => {
-      state = { ...state, permission: nextPermission };
-      return nextPermission;
-    }),
+    requestPermission: jest.fn(
+      async (eligible = () => true, automatic = false) => {
+        if (!eligible()) return state.permission;
+        state = {
+          ...state,
+          permission: 'granted',
+          hasAutoRequestedStudyNotificationPermission: automatic,
+        };
+        return 'granted';
+      },
+    ),
     configure: jest.fn(async (preferences, plan) => {
-      state = { ...state, preferences, scheduledIds: [], pendingError: fail };
+      state = {
+        ...state,
+        preferences,
+        scheduledIds:
+          fail || state.permission !== 'granted' ? [] : plan.map(p => p.id),
+        pendingError: fail,
+      };
       if (fail) throw new Error('Schedule unavailable');
-      if (state.permission === 'granted')
-        state.scheduledIds = plan.map(item => item.id);
       return state;
     }),
     takeTap: jest.fn(async () => {
-      const current = tap;
+      const value = tap;
       tap = null;
-      return current;
+      return value;
     }),
     openSettings: jest.fn(async () => {}),
   };
   return {
     adapter,
-    service: createStudyReminders(adapter),
+    service: createStudyReminders(adapter, readContext, () => now),
+    readContext,
     state: () => state,
-    permission: (p: ReminderPermission) => {
-      nextPermission = p;
-      state = { ...state, permission: p };
+    fail: (v: boolean) => {
+      fail = v;
     },
-    fail: (value: boolean) => {
-      fail = value;
+    permission: (permission: ReminderPermission) => {
+      state = { ...state, permission };
     },
-    tap: (value: ReminderTap) => {
-      tap = value;
+    tap: (v: ReminderTap) => {
+      tap = v;
     },
   };
 }
-
-describe('device-local study reminder flow', () => {
-  it('starts off, never prompts on reconciliation and merges equal daily times into one private reminder', async () => {
+it('keeps fresh-install intent on without prompting or claiming authorization on hydration', async () => {
+  const f = fixture();
+  await f.service.reconcile(scope, 'vi');
+  expect(f.state().preferences).toEqual(defaultReminders(scope));
+  expect(f.adapter.requestPermission).not.toHaveBeenCalled();
+  expect(reminderActive(f.state(), scope)).toBe(false);
+});
+it('prompts once only with a live Home guard and reconciles actual granted permission', async () => {
+  const f = fixture();
+  await f.service.autoRequest(scope, 'vi', () => false);
+  expect(f.adapter.requestPermission).not.toHaveBeenCalled();
+  await Promise.all([
+    f.service.autoRequest(scope, 'vi', () => true),
+    f.service.autoRequest(scope, 'vi', () => true),
+  ]);
+  expect(f.adapter.requestPermission).toHaveBeenCalledTimes(1);
+  expect(f.state().scheduledIds.length).toBeGreaterThan(0);
+});
+it.each(['denied', 'unsupported'] as const)(
+  'does not auto-request after %s',
+  async permission => {
     const f = fixture();
-    await f.service.reconcile(scope, 'vi');
+    f.permission(permission);
+    await f.service.autoRequest(scope, 'vi', () => true);
     expect(f.adapter.requestPermission).not.toHaveBeenCalled();
-    expect(f.state().scheduledIds).toEqual([]);
-    await f.service.update(scope, 'vi', { dailyStudyEnabled: true });
-    await f.service.update(scope, 'vi', {
-      reviewEnabled: true,
-      reviewLocalTime: '20:00',
-    });
-    expect(f.state().scheduledIds).toEqual(['gstudy.reminder.study']);
-    const plan = buildReminderPlan(f.state().preferences!);
-    expect(plan[0].target).toBe('today');
-    expect(plan[0].body).not.toMatch(/\d/);
-    expect(reminderActive(f.state(), scope)).toBe(true);
-  });
-  it('does not persist a new enabled preference after denied permission, and never loops the OS prompt', async () => {
-    const f = fixture();
-    f.permission('denied');
-    await f.service.update(scope, 'en', { dailyStudyEnabled: true });
-    expect(f.adapter.requestPermission).not.toHaveBeenCalled();
-    expect(f.state().preferences).toBeNull();
-    expect(reminderActive(f.state(), scope)).toBe(false);
-  });
-  it('keeps enabled intent after scheduling failure, retry recovers and off cancels only its finite schedule', async () => {
-    const f = fixture();
-    f.permission('granted');
-    f.fail(true);
-    await expect(
-      f.service.update(scope, 'en', { reviewEnabled: true }),
-    ).rejects.toThrow('Schedule unavailable');
-    expect(f.service.current().snapshot?.preferences?.reviewEnabled).toBe(true);
-    expect(reminderActive(f.state(), scope)).toBe(false);
-    f.fail(false);
-    await f.service.reconcile(scope, 'en');
-    expect(f.state().scheduledIds).toEqual(['gstudy.reminder.review']);
-    await f.service.update(scope, 'en', { reviewEnabled: false });
-    expect(f.state().scheduledIds).toEqual([]);
-  });
-  it('turns reminders off across same-owner restore and rejects stale notification revisions and owners', async () => {
-    const f = fixture();
-    f.permission('granted');
-    await f.service.update(scope, 'vi', { reviewEnabled: true });
-    const revision = f.state().preferences!.revision;
-    f.tap({ ...scope, revision, target: 'review' });
-    expect(await f.service.consumeTap(scope, true)).toBe('review');
-    expect(await f.service.consumeTap(scope, true)).toBeNull();
-    await f.service.disableForRestore();
-    expect(f.state().preferences?.reviewEnabled).toBe(false);
-    f.tap({ ...scope, revision, target: 'review' });
-    expect(await f.service.consumeTap(scope, true)).toBe('today');
-    await f.service.reconcile(
-      { ownerId: 'new-owner', languageProfileId: 'new-profile' },
-      'vi',
-    );
-    expect(f.state().scheduledIds).toEqual([]);
-  });
-  it('opens Review from an explicit action on a valid daily slot, preserving stale/disabled/capability guards', async () => {
-    const f = fixture();
-    f.permission('granted');
-    await f.service.update(scope, 'vi', { dailyStudyEnabled: true });
-    const revision = f.state().preferences!.revision;
-    f.tap({ ...scope, revision, target: 'today' });
-    expect(await f.service.consumeTap(scope, true)).toBe('today');
-    f.tap({ ...scope, revision, target: 'today', openReview: true });
-    expect(await f.service.consumeTap(scope, true)).toBe('review');
-    f.tap({ ...scope, revision, target: 'today', openReview: true });
-    expect(await f.service.consumeTap(scope, false)).toBe('today');
-    await f.service.update(scope, 'vi', { dailyStudyEnabled: false });
-    f.tap({ ...scope, revision, target: 'today', openReview: true });
-    expect(await f.service.consumeTap(scope, true)).toBe('today');
-  });
-  it('rejects invalid local times before prompting or writing', async () => {
+  },
+);
+it('persists enabled intent after denial, respects off and same-owner restore, retains opt-out across workspace changes', async () => {
+  const f = fixture();
+  f.permission('denied');
+  await f.service.update(scope, 'vi', { studyRemindersEnabled: true });
+  expect(f.state().preferences?.studyRemindersEnabled).toBe(true);
+  await f.service.update(scope, 'vi', { studyRemindersEnabled: false });
+  await f.service.autoRequest(scope, 'vi', () => true);
+  expect(f.adapter.requestPermission).not.toHaveBeenCalled();
+  await f.service.disableForRestore();
+  await f.service.reconcile({ ownerId: 'new', languageProfileId: 'new' }, 'vi');
+  expect(f.state().preferences?.studyRemindersEnabled).toBe(false);
+});
+it('keeps failed native scheduling intent and recovers with retry; off clears schedules', async () => {
+  const f = fixture();
+  f.permission('granted');
+  f.fail(true);
+  await expect(
+    f.service.update(scope, 'vi', { studyReminderEndHour: 20 }),
+  ).rejects.toThrow();
+  expect(f.service.current().snapshot?.preferences?.studyReminderEndHour).toBe(
+    20,
+  );
+  f.fail(false);
+  await f.service.reconcile(scope, 'vi');
+  expect(reminderActive(f.state(), scope)).toBe(true);
+  await f.service.update(scope, 'vi', { studyRemindersEnabled: false });
+  expect(f.state().scheduledIds).toEqual([]);
+});
+it('validates tap owner/revision/source/capability without starting learning', async () => {
+  const f = fixture();
+  f.permission('granted');
+  await f.service.reconcile(scope, 'vi');
+  const tap: ReminderTap = {
+    ...scope,
+    revision: 0,
+    target: 'translation',
+    materialId: 'material',
+    segmentId: 'segment',
+    contentVersion: 1,
+  };
+  f.tap(tap);
+  expect(await f.service.consumeTap(scope, true)).toEqual(
+    expect.objectContaining({ target: 'translation', segmentId: 'segment' }),
+  );
+  f.tap({ ...tap, contentVersion: 2 });
+  expect(await f.service.consumeTap(scope, true)).toBe('today');
+  f.tap({ ...tap, ownerId: 'other' });
+  expect(await f.service.consumeTap(scope, true)).toBe('today');
+  f.tap(tap);
+  expect(await f.service.consumeTap(scope, false)).toBe('today');
+  await f.service.disableForRestore();
+  f.tap(tap);
+  expect(await f.service.consumeTap(scope, true)).toBe('today');
+});
+it.each([
+  [22, 23],
+  [6, 10],
+  [15, 10],
+  [8.5, 20],
+  [8, 21.5],
+])(
+  'rejects invalid/quiet/reversed window %s–%s before permission or mutation',
+  async (startHour, endHour) => {
     const f = fixture();
     await expect(
       f.service.update(scope, 'vi', {
-        dailyStudyEnabled: true,
-        dailyStudyLocalTime: '24:01',
+        studyReminderStartHour: startHour,
+        studyReminderEndHour: endHour,
       }),
     ).rejects.toThrow();
-    expect(f.adapter.requestPermission).not.toHaveBeenCalled();
     expect(f.adapter.configure).not.toHaveBeenCalled();
-    expect(
-      buildReminderPlan({
-        ...defaultReminders(scope),
-        dailyStudyEnabled: true,
-        reviewEnabled: true,
-      }),
-    ).toHaveLength(2);
-  });
-});
+    expect(f.adapter.requestPermission).not.toHaveBeenCalled();
+  },
+);

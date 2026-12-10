@@ -67,6 +67,7 @@ jest.mock('@kittentts/react-native', () => ({
     }) => mockClearModelCache(storageDirectory),
   },
   approximateDownloadBytes: () => 10,
+  modelDisplayName: (model: string) => model || 'fixture model',
 }));
 
 const root = '/documents/KittenTTS';
@@ -84,10 +85,15 @@ function addModel(directory: string) {
 }
 
 function createProvider() {
-  return createKittenSpeechProvider({
-    loadSdk: async () => kittenSdk,
-    loadFileSystem: async () => fileSystem,
-  });
+  return createKittenSpeechProvider(
+    {
+      loadSdk: async () => kittenSdk,
+      loadFileSystem: async () => fileSystem,
+    },
+    async input => {
+      await mockPredownload({ storageDirectory: input.storageDirectory });
+    },
+  );
 }
 
 beforeEach(() => {
@@ -167,4 +173,48 @@ test('a verified replacement can open after restart and clears the legacy model'
   expect(await createProvider().prepare('NanoInt8')).toMatchObject({
     kind: 'right',
   });
+});
+
+test('Settings can read installed model metadata while native download is still pending', async () => {
+  let start!: () => void;
+  const started = new Promise<void>(resolve => {
+    start = resolve;
+  });
+  let finish!: () => void;
+  mockPredownload.mockImplementationOnce(({ storageDirectory }) => {
+    start();
+    return new Promise<void>(resolve => {
+      finish = () => {
+        addModel(storageDirectory);
+        resolve();
+      };
+    });
+  });
+  const provider = createProvider();
+  const transfer = provider.install('NanoInt8', false, jest.fn());
+  await started;
+  // Metadata reads must not queue behind an unresponsive transfer: reopened UI
+  // needs its model list and cancellation controls before native I/O settles.
+  const catalog = await provider.models();
+  expect(catalog.kind).toBe('right');
+  if (catalog.kind === 'right')
+    expect(
+      catalog.value.find(model => model.id === 'NanoInt8')?.installed,
+    ).toBe(false);
+  finish();
+  expect(await transfer).toMatchObject({ kind: 'right' });
+});
+
+test('an atomic model promotion racing a cache stat is a cache miss, not a broken Settings screen', async () => {
+  addModel(installed);
+  const stat = jest
+    .spyOn(fileSystem, 'stat')
+    .mockRejectedValueOnce(
+      Object.assign(new Error('File renamed'), { code: 'ENOENT' }),
+    );
+  try {
+    expect(await createProvider().models()).toMatchObject({ kind: 'right' });
+  } finally {
+    stat.mockRestore();
+  }
 });

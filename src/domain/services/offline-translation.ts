@@ -14,6 +14,8 @@ export type OfflineTranslationError = {
     | 'wifiRequired'
     | 'networkUnavailable'
     | 'downloadFailed'
+    | 'downloadTimeout'
+    | 'downloadWaitStopped'
     | 'modelError';
 };
 export type OfflineTranslationResult<T> = ResultState<
@@ -43,6 +45,8 @@ export interface OfflineTranslationRuntime {
   cacheGeneration(): number;
   status(): Promise<OfflineTranslationResult<OfflineTranslationStatus>>;
   download(allowCellular: boolean): Promise<OfflineTranslationResult<void>>;
+  /** Stops the bounded app wait only; Android ML Kit exposes no reliable transfer cancellation. */
+  stopDownloadWait?(): void;
   remove(): Promise<OfflineTranslationResult<void>>;
   translate(
     input: LanguagePair & { text: string },

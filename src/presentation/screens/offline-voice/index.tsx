@@ -65,6 +65,7 @@ export function OfflineVoiceScreen({ route }: Route) {
           <Text>{detail}</Text>
           <Button
             t18n={title}
+            testID="offlineTts.confirm"
             variant={destructive ? 'destructive' : 'primary'}
             onPress={() => {
               dismiss();
@@ -101,12 +102,31 @@ export function OfflineVoiceScreen({ route }: Route) {
         safeAreaEdges={['left', 'right', 'bottom']}
         testID="offlineTts.screen"
         footer={
-          section === 'voices' && (
-            <Button
-              t18n="offlineTts.saveVoice"
-              disabled={busy || !model.settings || savedVoice === voiceDraft}
-              onPress={() => model.saveVoice(voiceDraft)}
-            />
+          model.downloadModel ? (
+            <Block gap="xs">
+              <Text tone="secondary">
+                {offlineModelLabels[model.downloadModel]}
+              </Text>
+              <Button
+                t18n={
+                  model.cancellingDownload
+                    ? 'offlineTts.cancellingDownload'
+                    : 'offlineTts.cancelDownload'
+                }
+                variant="outline"
+                disabled={model.cancellingDownload}
+                onPress={model.cancelDownload}
+                testID={`offlineTts.cancelDownload.${model.downloadModel}`}
+              />
+            </Block>
+          ) : (
+            section === 'voices' && (
+              <Button
+                t18n="offlineTts.saveVoice"
+                disabled={busy || !model.settings || savedVoice === voiceDraft}
+                onPress={() => model.saveVoice(voiceDraft)}
+              />
+            )
           )
         }
       >
@@ -204,6 +224,7 @@ export function OfflineVoiceScreen({ route }: Route) {
                         {!item.installed ? (
                           <Button
                             t18n="offlineTts.download"
+                            testID={`offlineTts.download.${item.id}`}
                             disabled={busy}
                             onPress={() =>
                               confirm(

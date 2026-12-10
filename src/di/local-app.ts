@@ -1,3 +1,5 @@
+import { reminderContentUpdates } from './reminder-content';
+import { readReminderSources } from '@/data/repositories/reminders/sources';
 import { createUserDataDeletion } from '@/domain/user-data/deletion';
 import type { UserDataCleanup } from '@/domain/user-data/deletion';
 import { createUserDataDeletionRepository } from '@/data/repositories/user-data/sqlite-user-data-deletion';
@@ -291,12 +293,14 @@ export function createLocalApp(
       ));
     },
     invalidateRemoteUpdates() {
+      reminderContentUpdates.invalidate();
       updateChecker?.invalidate();
       dailyEnglish?.invalidate();
       remoteItems?.invalidate();
       learningBatch?.interrupt().catch(() => {});
     },
     suspendRemoteUpdates() {
+      reminderContentUpdates.invalidate();
       if (!database) throw new Error('Local database is unavailable.');
       learningBatch?.interrupt().catch(() => {});
       updateChecker ??= createUpdateChecker(
@@ -638,6 +642,10 @@ export function createLocalApp(
       return createMistakes(
         createSqliteMistakeRepository(database, scope, now),
       );
+    },
+    reminderSources(scope: MaterialScope) {
+      if (!database) throw new Error('Local database is unavailable.');
+      return readReminderSources(database, scope, now());
     },
     analytics(scope: MaterialScope) {
       if (!database)

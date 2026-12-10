@@ -1,3 +1,4 @@
+import { notifyStudyProgress } from '@/domain/analytics/progress-events';
 import type {
   SqliteDatabase,
   SqliteExecutor,
@@ -43,12 +44,15 @@ export function createSqliteTranslationRepository(
 ): TranslationRepository {
   async function transact<T>(
     action: (transaction: SqliteExecutor) => Promise<TranslationResult<T>>,
+    notify = false,
   ): Promise<TranslationResult<T>> {
     try {
       let result: TranslationResult<T> | undefined;
       await database.transaction(async transaction => {
         result = await action(transaction);
       });
+      if (notify && result?.kind === 'right')
+        notifyStudyProgress({ ownerId, languageProfileId });
       return result ?? failure('storage');
     } catch {
       return failure('storage');
@@ -296,7 +300,7 @@ export function createSqliteTranslationRepository(
           );
         }
         return success(mapTranslationAttempt(row));
-      });
+      }, submit);
     },
     history(id, offset, limit) {
       return transact(async transaction => {

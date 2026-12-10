@@ -1,3 +1,4 @@
+import { notifyStudyProgress } from '@/domain/analytics/progress-events';
 import { readActivityTimeline } from './read-activity-timeline';
 import { readTodayActivity } from './read-today-activity';
 import type { AnalyticsRepository } from '@/domain/analytics/repository';
@@ -71,6 +72,7 @@ export function createSqliteAnalyticsRepository(
         'UPDATE study_preferences SET daily_minutes=? WHERE owner_id=? AND language_profile_id=?',
         [minutes, ...args],
       );
+      notifyStudyProgress(scope);
     },
     async saveSegment(segment: StudySegment) {
       if (
@@ -113,6 +115,7 @@ export function createSqliteAnalyticsRepository(
           segment.attemptId ?? null,
         ],
       );
+      notifyStudyProgress(scope);
     },
     async home(): Promise<AnalyticsHomeSummary> {
       await preferences();

@@ -4,12 +4,10 @@ import { useLocalWorkspace } from '@/app/local-workspace-provider';
 import { studyReminders } from '@/di/study-reminders';
 import {
   defaultReminders,
-  reminderActive,
   sameReminderScope,
 } from '@/domain/reminders/reminders';
 import type { ReminderSnapshot } from '@/domain/reminders/reminders';
 
-type Kind = 'study' | 'review';
 /** Screen owns transient consent/loading/retry; the serial service owns persistent intent and OS scheduling. */
 export function useStudyRemindersViewModel() {
   const navigation = useNavigation();
@@ -21,7 +19,7 @@ export function useStudyRemindersViewModel() {
   const [snapshot, setSnapshot] = useState<ReminderSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [consent, setConsent] = useState<Kind | null>(null);
+  const [consent, setConsent] = useState(false);
   const [retries, setRetries] = useState(0);
   const attempts = useRef(0);
   const pending = useRef(false);
@@ -31,7 +29,7 @@ export function useStudyRemindersViewModel() {
     mounted.current = true;
     const token = ++generation.current;
     setSnapshot(null);
-    setConsent(null);
+    setConsent(false);
     setFailed(false);
     return () => {
       mounted.current = false;
@@ -87,15 +85,11 @@ export function useStudyRemindersViewModel() {
     snapshot?.preferences && sameReminderScope(snapshot.preferences, scope)
       ? snapshot.preferences
       : defaultReminders(scope);
-  const enabled = (kind: Kind) =>
-    kind === 'study' ? p.dailyStudyEnabled : p.reviewEnabled;
-  function update(kind: Kind, on: boolean) {
+  function update(on: boolean) {
     return run(() =>
-      studyReminders.update(
-        scope,
-        settings.uiLocale,
-        kind === 'study' ? { dailyStudyEnabled: on } : { reviewEnabled: on },
-      ),
+      studyReminders.update(scope, settings.uiLocale, {
+        studyRemindersEnabled: on,
+      }),
     );
   }
   return {
@@ -105,35 +99,28 @@ export function useStudyRemindersViewModel() {
     failed,
     consent,
     retries,
-    active: snapshot ? reminderActive(snapshot, scope) : false,
     unsupported: snapshot?.permission === 'unsupported',
     denied: snapshot?.permission === 'denied',
-    merged:
-      p.dailyStudyEnabled &&
-      p.reviewEnabled &&
-      p.dailyStudyLocalTime === p.reviewLocalTime,
+    needsPermission: snapshot?.permission === 'notDetermined',
     back: navigation.goBack,
-    toggle(kind: Kind) {
+    toggle() {
       if (pending.current) return;
-      if (enabled(kind)) void update(kind, false);
-      else setConsent(kind);
+      if (p.studyRemindersEnabled) void update(false);
+      else void update(true);
     },
-    cancelConsent: () => setConsent(null),
+    requestPermission: () => setConsent(true),
+    cancelConsent: () => setConsent(false),
     async confirmConsent() {
       if (!consent || pending.current) return;
-      const kind = consent;
-      setConsent(null);
-      await update(kind, true);
+      setConsent(false);
+      await update(true);
     },
-    saveTime: (kind: Kind, time: string) =>
+    saveWindow: (startHour: number, endHour: number) =>
       run(() =>
-        studyReminders.update(
-          scope,
-          settings.uiLocale,
-          kind === 'study'
-            ? { dailyStudyLocalTime: time }
-            : { reviewLocalTime: time },
-        ),
+        studyReminders.update(scope, settings.uiLocale, {
+          studyReminderStartHour: startHour,
+          studyReminderEndHour: endHour,
+        }),
       ),
     retry() {
       if (pending.current || attempts.current >= 3) return;

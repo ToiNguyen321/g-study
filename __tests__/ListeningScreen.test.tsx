@@ -116,3 +116,49 @@ test('mở S10 từ Reader, ẩn câu gốc, giữ nháp, chấm offline và m�
       .rows,
   ).toEqual([{ provider: 'local' }, { provider: 'local' }]);
 });
+
+test('listening retains the transcript choice across sentences while dictation hides each new sentence', async () => {
+  const root = await render(<App />);
+  await skipOnboarding(root);
+  await click(root, 'navigation.tab.library');
+  await click(root, 'library.button.add');
+  await enter(
+    root,
+    'library.editor.input.title',
+    'Persistent listening reveal',
+  );
+  await enter(
+    root,
+    'library.editor.input.source',
+    'First sentence. Second sentence.',
+  );
+  await click(root, 'library.editor.save');
+  await click(root, 'library.preview.read');
+  await click(root, 'reader.practice.open');
+  await click(root, 'reader.practice.listening');
+  await click(root, 'listening.transcript.toggle');
+  expect(findNative(root, 'listening.transcript')[0].props.children).toBe(
+    'First sentence.',
+  );
+  const player = findNative(root, 'sampleAudio.root')[0];
+  await click(root, 'listening.next');
+  expect(findNative(root, 'listening.transcript')[0].props.children).toBe(
+    'Second sentence.',
+  );
+  expect(findNative(root, 'sampleAudio.root')[0]).toBe(player);
+  await click(root, 'listening.previous');
+  expect(findNative(root, 'listening.transcript')[0].props.children).toBe(
+    'First sentence.',
+  );
+  await click(root, 'listening.mode.dictation');
+  const dictationPlayer = findNative(root, 'sampleAudio.root')[0];
+  expect(findNative(root, 'listening.transcript')).toHaveLength(0);
+  await click(root, 'listening.transcript.toggle');
+  expect(findNative(root, 'listening.transcript')[0].props.children).toBe(
+    'First sentence.',
+  );
+  await click(root, 'listening.next');
+  expect(findNative(root, 'listening.transcript')).toHaveLength(0);
+  expect(field(root, 'listening.answer').props.value).toBe('');
+  expect(findNative(root, 'sampleAudio.root')[0]).toBe(dictationPlayer);
+});

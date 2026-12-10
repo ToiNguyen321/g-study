@@ -1,5 +1,5 @@
 import { useIsFocused } from '@react-navigation/native';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import type {
   OfflineLesson,
@@ -18,6 +18,10 @@ import { useOfflineTts } from '@/presentation/hooks/use-offline-tts';
 export function useOfflineVoice() {
   const service = useOfflineTts();
   const focused = useIsFocused();
+  const download = useSyncExternalStore(
+    service.subscribeDownloads,
+    service.getDownloadSnapshot,
+  );
   const [settings, setSettings] = useState<OfflineSettings | null>(null);
   const [models, setModels] = useState<OfflineModel[] | null>(null);
   const [lessons, setLessons] = useState<OfflineLesson[] | null>(null);
@@ -58,12 +62,13 @@ export function useOfflineVoice() {
     return () => {
       active = false;
     };
-  }, [attempt, focused, service]);
+  }, [attempt, focused, service, download.model]);
 
   async function run(key: string, action: () => Promise<AudioResult<void>>) {
     if (pending.current) return;
     pending.current = true;
     setBusy(key);
+    service.clearDownloadError();
     setError(null);
     setProgress(null);
     try {
@@ -84,10 +89,14 @@ export function useOfflineVoice() {
     models,
     lessons,
     audioBytes,
-    error,
-    busy,
-    progress,
+    error: error ?? download.error,
+    busy: download.model ?? busy,
+    progress: download.progress ?? progress,
+    downloadModel: download.model,
+    cancellingDownload: download.cancelling,
+    cancelDownload: service.cancelInstall,
     reload() {
+      service.clearDownloadError();
       setError(null);
       setAttempt(value => value + 1);
     },

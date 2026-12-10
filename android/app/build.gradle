@@ -55,11 +55,6 @@ react {
 }
 
 /**
- * Set this to true to Run Proguard on Release builds to minify the Java bytecode.
- */
-def enableProguardInReleaseBuilds = false
-
-/**
  * The preferred build flavor of JavaScriptCore (JSC)
  *
  * For example, to use the international variant, you can use:
@@ -103,8 +98,20 @@ android {
         applicationId "com.danik.gstudy.en"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // Play already received code 1; marketing version stays independent of upload codes.
+        versionCode 2
+        versionName "1.0.0"
+    }
+    // Build AABs normally, then APKs separately with -PgstudySplitApks=true.
+    // AGP resource shrinking cannot bundle multiple APK outputs (issue 402800800).
+    // This flag affects APK packaging only; all supported ABIs remain available.
+    splits {
+        abi {
+            enable providers.gradleProperty("gstudySplitApks").map { it.toBoolean() }.orElse(false).get()
+            reset()
+            include(*providers.gradleProperty("reactNativeArchitectures").get().split(","))
+            universalApk false
+        }
     }
     signingConfigs {
         release {
@@ -128,10 +135,25 @@ android {
         }
         release {
             signingConfig signingConfigs.release
-            minifyEnabled enableProguardInReleaseBuilds
+            // Optimize only Release; JNI entry points are preserved in proguard-rules.pro.
+            minifyEnabled true
+            shrinkResources true
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }
     }
+}
+
+// ORT declares JVM test frameworks as runtime dependencies. None are referenced
+// by its Android main sources; exclude only Release so upstream/local tests keep
+// their own tools. Do not suppress R8 diagnostics or remove feature libraries.
+configurations.matching {
+    it.name in ["releaseCompileClasspath", "releaseRuntimeClasspath"]
+}.configureEach {
+    exclude group: "org.mockito"
+    exclude group: "junit"
+    exclude group: "net.bytebuddy"
+    exclude group: "org.objenesis"
+    exclude group: "org.hamcrest"
 }
 
 dependencies {

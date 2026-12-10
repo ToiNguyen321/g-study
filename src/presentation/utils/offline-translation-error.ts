@@ -11,6 +11,8 @@ export const offlineTranslationErrorKeys = {
   tooLong: 'offlineTranslation.tooLong',
   invalidResponse: 'offlineTranslation.invalidResponse',
   downloadFailed: 'offlineTranslation.downloadFailed',
+  downloadTimeout: 'offlineTranslation.downloadTimeout',
+  downloadWaitStopped: 'offlineTranslation.downloadWaitStopped',
   wifiRequired: 'offlineTranslation.wifiRequired',
   networkUnavailable: 'offlineTranslation.networkUnavailable',
   modelError: 'offlineTranslation.modelError',

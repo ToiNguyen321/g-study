@@ -27,14 +27,16 @@ test('production scoring is explicitly experimental and retains the reference-sc
     expect(translate('pronunciation.qaPreview')).toContain('kết quả tham khảo');
   });
 });
-test.each([
-  { channel: 'disabled', noticeRequired: true },
-  { channel: 'experimental', noticeRequired: false },
-])(
-  'production cannot score without both owner-approved channel and required notice: %j',
-  policy => {
+test.each(
+  [false, true].flatMap(debug => [
+    { debug, channel: 'disabled', noticeRequired: true },
+    { debug, channel: 'experimental', noticeRequired: false },
+  ]),
+)(
+  'every build requires the approved channel and notice: %j',
+  ({ debug, ...policy }) => {
     Object.defineProperty(global, '__DEV__', {
-      value: false,
+      value: debug,
       configurable: true,
       writable: true,
     });

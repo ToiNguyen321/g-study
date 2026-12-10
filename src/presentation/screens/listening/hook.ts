@@ -153,8 +153,10 @@ export function useListeningViewModel(params: ListeningParams) {
     setDraft(null);
     setRepeat(false);
     setAnswer('');
-    setShowTranscript(false);
-    setSeenTranscript(false);
+    // Listening reveal is a session preference; dictation starts each sentence
+    // hidden and tracks assistance for that sentence only.
+    if (mode === 'dictation') setShowTranscript(false);
+    setSeenTranscript(mode === 'listen' && showTranscript);
     setError(null);
   }
 

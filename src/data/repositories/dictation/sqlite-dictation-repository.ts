@@ -1,3 +1,4 @@
+import { notifyStudyProgress } from '@/domain/analytics/progress-events';
 import type {
   SqliteDatabase,
   SqliteExecutor,
@@ -36,12 +37,15 @@ export function createSqliteDictationRepository(
 
   async function transact<T>(
     action: (executor: SqliteExecutor) => Promise<DictationResult<T>>,
+    notify = false,
   ) {
     try {
       let result: DictationResult<T> | undefined;
       await database.transaction(async executor => {
         result = await action(executor);
       });
+      if (notify && result?.kind === 'right')
+        notifyStudyProgress({ ownerId, languageProfileId });
       return result ?? dictationFailure('storage');
     } catch {
       return dictationFailure('storage');
@@ -237,7 +241,7 @@ export function createSqliteDictationRepository(
           [timestamp, ownerId, ownerId, attempt.id],
         );
         return submitted;
-      });
+      }, true);
     },
     readResult(id) {
       return transact(async executor => {

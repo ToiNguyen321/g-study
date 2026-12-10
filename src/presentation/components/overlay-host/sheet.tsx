@@ -92,6 +92,7 @@ export function Sheet({
       snapPoints={snapPoints}
       enableDynamicSizing={snapPoints === undefined}
       enablePanDownToClose={!guarded}
+      enableContentPanningGesture={options.enableContentPanningGesture ?? true}
       accessible={false}
       topInset={topInset}
       handleComponent={renderHandle}

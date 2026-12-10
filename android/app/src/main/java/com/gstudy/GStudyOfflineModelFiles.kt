@@ -154,14 +154,26 @@ internal class GStudyOfflineModelFiles(private val context: Context) {
     running = false
   }
 
-  fun download(url: String, stage: String, file: String, hosts: Set<String>, maxBytes: Long, wifiOnly: Boolean) {
+  fun download(url: String, stage: String, file: String, hosts: Set<String>, maxBytes: Long, wifiOnly: Boolean, voiceDestination: String? = null) {
     var ownedTarget: File? = null
     try {
-      require(token.matches(file) && maxBytes in 1..(2L * 1024 * 1024 * 1024))
-      generation(stage, "stage_")
-      val folder = child(stage)
-      val target = File(folder, file)
-      check(folder.isDirectory && target == target.canonicalFile)
+      require(maxBytes in 1..(2L * 1024 * 1024 * 1024))
+      val target = if (voiceDestination == null) {
+        require(token.matches(file))
+        generation(stage, "stage_")
+        File(child(stage), file)
+      } else {
+        // Voice downloads can write only the SDK's four known files in private staging.
+        // Installed/previous models and arbitrary sandbox paths are never writable here.
+        val root = File(context.filesDir.absoluteFile, "KittenTTS")
+        val candidate = File(voiceDestination)
+        val relative = candidate.relativeTo(root).invariantSeparatorsPath
+        require(Regex("(NanoInt8|Nano|Micro|Mini)-staging/(kitten-tts-(nano|micro|mini)-0[.]8(-int8)?/(kitten_tts_(nano|micro|mini)_v0_8[.]onnx|voices[.]npz)|CEPhonemizer/(en_rules|en_list))").matches(relative))
+        val expected = File(root.canonicalFile, relative)
+        check(candidate.canonicalFile == expected)
+        expected
+      }
+      check(target.parentFile?.isDirectory == true && target == target.canonicalFile)
       var current = url.toHttpUrl()
       allow(current, hosts)
       require(current.query == null)
@@ -174,13 +186,15 @@ internal class GStudyOfflineModelFiles(private val context: Context) {
             override fun lookup(hostname: String): List<InetAddress> = network.getAllByName(hostname).asList()
           }).build()
       } else client
-      val timeoutNanos = TimeUnit.SECONDS.toNanos(30 + maxBytes / (128 * 1024))
+      val boundedTransport = if (voiceDestination == null) transport else
+        transport.newBuilder().readTimeout(15, TimeUnit.SECONDS).build()
+      val timeoutNanos = TimeUnit.SECONDS.toNanos(if (voiceDestination == null) 30 + maxBytes / (128 * 1024) else 300)
       val started = System.nanoTime()
       repeat(6) { hop ->
         val remaining = timeoutNanos - (System.nanoTime() - started)
         check(remaining > 0)
         val request = Request.Builder().url(current).header("Accept-Encoding", "identity").build()
-        val call = transport.newCall(request)
+        val call = boundedTransport.newCall(request)
         call.timeout().timeout(remaining, TimeUnit.NANOSECONDS)
         synchronized(lock) {
           if (canceled) throw CancellationException()
@@ -209,7 +223,7 @@ internal class GStudyOfflineModelFiles(private val context: Context) {
                   output.write(buffer, 0, count)
                   total += count
                 }
-                check(total == maxBytes)
+                check(if (voiceDestination == null) total == maxBytes else total > 0)
                 output.fd.sync()
               }
             }

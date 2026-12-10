@@ -19,6 +19,7 @@
     "@gorhom/bottom-sheet": "5.2.14",
     "@kittentts/react-native": "1.2.0",
     "@op-engineering/op-sqlite": "19.0.4",
+    "@quidone/react-native-wheel-picker": "1.7.3",
     "@react-native/normalize-colors": "0.88.1",
     "@react-navigation/bottom-tabs": "^7",
     "@react-navigation/native": "^7",

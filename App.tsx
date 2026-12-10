@@ -1,3 +1,4 @@
+import { ReminderNavigationReady } from '@/presentation/features/study-reminders/use-home-permission';
 import { UserDataDeletionProvider } from '@/app/user-data-deletion-provider';
 import { AppBuildInfoContext } from '@/app/app-build-info';
 import type { AppBuildInfo } from '@/app/app-build-info';
@@ -50,33 +51,48 @@ function ThemedNavigation() {
   const navigationRef = useNavigationContainerRef();
   const [navReady, setNavReady] = useState(false);
   const consumed = useRef(false);
-  useStudyDeepLinkAndWidgets(navigationRef, navReady);
-  useStudyReminders(navigationRef, navReady);
+  const [onboardingTargetSettled, setOnboardingTargetSettled] = useState(
+    !settings.onboardingMaterialId,
+  );
+  const linksSettled = useStudyDeepLinkAndWidgets(navigationRef, navReady);
+  const remindersSettled = useStudyReminders(navigationRef, navReady);
   useStartupUpdateToast(navigationRef, navReady);
   return (
-    <AppNavigation
-      ref={
-        navigationRef as unknown as ComponentProps<typeof AppNavigation>['ref']
+    <ReminderNavigationReady.Provider
+      value={
+        navReady && linksSettled && remindersSettled && onboardingTargetSettled
       }
-      theme={navigationThemes[rt.themeName ?? 'light']}
-      onReady={() => {
-        setNavReady(true);
-        if (!consumed.current && settings.onboardingMaterialId) {
-          consumed.current = true;
-          localApp.consumeOnboardingTarget(settings).then(result => {
-            if (
-              result.kind === 'right' &&
-              result.value &&
-              navigationRef.isReady()
-            )
-              navigationRef.navigate('Reader', {
-                materialId: result.value,
-                sampleHint: true,
-              });
-          });
+    >
+      <AppNavigation
+        ref={
+          navigationRef as unknown as ComponentProps<
+            typeof AppNavigation
+          >['ref']
         }
-      }}
-    />
+        theme={navigationThemes[rt.themeName ?? 'light']}
+        onReady={() => {
+          setNavReady(true);
+          if (!consumed.current && settings.onboardingMaterialId) {
+            consumed.current = true;
+            localApp
+              .consumeOnboardingTarget(settings)
+              .then(result => {
+                if (
+                  result.kind === 'right' &&
+                  result.value &&
+                  navigationRef.isReady()
+                )
+                  navigationRef.navigate('Reader', {
+                    materialId: result.value,
+                    sampleHint: true,
+                  });
+              })
+              .catch(() => {})
+              .finally(() => setOnboardingTargetSettled(true));
+          }
+        }}
+      />
+    </ReminderNavigationReady.Provider>
   );
 }
 

@@ -1,3 +1,4 @@
+import { notifyStudyProgress } from '@/domain/analytics/progress-events';
 import type {
   SqliteDatabase,
   SqliteExecutor,
@@ -26,12 +27,15 @@ export function createSqliteSpeaking(
   const select = speakingSnapshotQuery;
   async function transact<T>(
     work: (tx: SqliteExecutor) => Promise<SpeakingResult<T>>,
+    notify = false,
   ): Promise<SpeakingResult<T>> {
     try {
       let result: SpeakingResult<T> | undefined;
       await database.transaction(async tx => {
         result = await work(tx);
       });
+      if (notify && result?.kind === 'right')
+        notifyStudyProgress({ ownerId, languageProfileId });
       return result ?? speakingFailure({ code: 'storage' });
     } catch {
       return speakingFailure({ code: 'storage' });
@@ -131,7 +135,7 @@ export function createSqliteSpeaking(
         const saved = await stored(tx, readerText(attempt, 'id'));
         if (!saved) throw new Error('Missing submitted speaking attempt.');
         return success(saved);
-      });
+      }, true);
     },
     readResult(id) {
       return transact(async tx => {

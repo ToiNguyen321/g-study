@@ -80,3 +80,6 @@ F  [Nộp bài] (chỉ chính tả)
 
 ## Theo dõi triển khai
 Xem [IMPLEMENTATION_STATUS](../IMPLEMENTATION_STATUS.md) cho trạng thái và bằng chứng thực tế; không ghi trùng status trong đặc tả.
+
+
+Delta sửa theo chủ dự án 10/12/2026: Luyện nghe giữ lựa chọn hiện/ẩn câu gốc qua Trước/Sau trong cùng phiên; chép chính tả vẫn ẩn từng câu và tracking assisted riêng. Giữ player/form shell khi đổi câu, không remount player hoặc thay toàn form bằng spinner rồi dựng lại gây nháy/nhảy layout; chặn mutation draft khi draft mới chưa mở xong, không lộ nháp/câu gốc của câu trước.

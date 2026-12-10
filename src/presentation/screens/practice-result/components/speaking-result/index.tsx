@@ -1,3 +1,4 @@
+import type { PronunciationError } from '@/domain/entities/pronunciation/pronunciation';
 import { View } from 'react-native';
 import { Icon } from '@/presentation/components/icon';
 import { styles } from './styles';
@@ -23,9 +24,11 @@ import { useSpeakingResult } from './hook';
 export function SpeakingResultContent({
   attemptId,
   assessPronunciation,
+  pronunciationError,
 }: {
   attemptId: string;
   assessPronunciation?: boolean;
+  pronunciationError?: PronunciationError['code'];
 }) {
   const model = useSpeakingResult(attemptId);
   const [acousticBusy, setAcousticBusy] = useState(false);
@@ -174,6 +177,7 @@ export function SpeakingResultContent({
             )}
             <PronunciationAssessmentPanel
               requested={assessPronunciation}
+              initialError={pronunciationError}
               key={attemptId}
               attemptId={attemptId}
               disabled={model.busy || model.sampleBusy}

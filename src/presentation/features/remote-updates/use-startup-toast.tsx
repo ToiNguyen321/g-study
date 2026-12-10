@@ -75,7 +75,7 @@ export function useStartupUpdateToast(
             return;
           }
         }
-        // Learning rollout stays DEV-only. Its toast must not consume or overlap the app prompt.
+        // Content rollout is independent of the app-version prompt. Its toast must not consume or overlap the app prompt.
         if (!remoteUpdatesEnabled) {
           presented = true;
           return;

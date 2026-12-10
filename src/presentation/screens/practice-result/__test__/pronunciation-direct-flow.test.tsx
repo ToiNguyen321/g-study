@@ -163,3 +163,45 @@ beforeEach(() => {
 afterEach(() => {
   AppState.currentState = previousAppState;
 });
+
+test('stop-and-assess starts delayed scoring immediately and opens a completed result without a second action', async () => {
+  let complete!: (value: {
+    kind: 'right';
+    value: ReturnType<typeof pronunciationDetails>;
+  }) => void;
+  mockAssess.mockImplementationOnce(
+    () =>
+      new Promise(resolve => {
+        complete = resolve;
+      }),
+  );
+  const before = mockAssess.mock.calls.length;
+  const root = await render(<App />);
+  const skip = findNative(root, 'onboarding.skip')[0];
+  if (skip) await press(skip);
+  await tap(root, 'navigation.tab.library');
+  await tap(root, 'library.button.add');
+  await enter(root, 'library.editor.input.title', 'Delayed pronunciation');
+  await enter(root, 'library.editor.input.source', 'Hello there.');
+  await tap(root, 'library.editor.save');
+  await tap(root, 'library.preview.read');
+  await tap(root, 'reader.practice.open');
+  await tap(root, 'reader.recording.open');
+  await tap(root, 'recording.start');
+  await tap(root, 'pronunciation.finishAndAssess');
+  expect(mockAssess).toHaveBeenCalledTimes(before + 1);
+  expect(findNative(root, 'speaking.result.root')).toHaveLength(0);
+  expect(findNative(root, 'recording.screen.root')).toHaveLength(1);
+  expect(
+    findNative(root, 'pronunciation.submitAndAssess')[0].props
+      .accessibilityState.busy,
+  ).toBe(true);
+  await act(async () =>
+    complete({ kind: 'right', value: pronunciationDetails() }),
+  );
+  expect(findNative(root, 'speaking.result.root')).toHaveLength(1);
+  expect(findNative(root, 'pronunciation.overall')[0].props.children).toBe(
+    '80/100',
+  );
+  expect(mockAssess).toHaveBeenCalledTimes(before + 1);
+});

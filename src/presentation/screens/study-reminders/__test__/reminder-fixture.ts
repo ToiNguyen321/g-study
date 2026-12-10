@@ -9,12 +9,13 @@ export let state: ReminderSnapshot = {
   pendingError: false,
 };
 export let failSchedule = false;
-export function reset() {
+export function reset(patch: Partial<ReminderSnapshot> = {}) {
   state = {
     preferences: null,
     permission: 'notDetermined',
     scheduledIds: [],
     pendingError: false,
+    ...patch,
   };
   failSchedule = false;
   jest.clearAllMocks();
@@ -24,10 +25,17 @@ export function rejectSchedule(value: boolean) {
 }
 export const adapter: ReminderAdapter = {
   read: jest.fn(async () => state),
-  requestPermission: jest.fn(async () => {
-    state = { ...state, permission: 'granted' };
-    return 'granted';
-  }),
+  requestPermission: jest.fn(
+    async (eligible = () => true, automatic = false) => {
+      if (!eligible()) return state.permission;
+      state = {
+        ...state,
+        permission: 'granted',
+        hasAutoRequestedStudyNotificationPermission: automatic,
+      };
+      return 'granted';
+    },
+  ),
   configure: jest.fn(async (preferences, plan) => {
     state = {
       ...state,

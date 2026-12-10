@@ -1,3 +1,4 @@
+import nativeMedia from '@/specs/NativeGStudyMedia';
 import { AppState, Platform } from 'react-native';
 
 import {
@@ -9,6 +10,7 @@ import {
 import type {
   OfflineTranslationError,
   OfflineTranslationRuntime,
+  OfflineTranslationResult,
   OfflineTranslationStatus,
 } from '@/domain/services/offline-translation';
 import nativeTranslation from '@/specs/NativeGStudyTranslation';
@@ -44,13 +46,16 @@ function leaseFailure(kind: 'busy' | 'canceled') {
 
 /** Maps SDK lifecycle and serializes local inference. Interactive requests take the next
  * sentence boundary ahead of article work. SDK downloads cannot be canceled reliably,
- * so they keep the shared transfer slot until their real completion callback.
+ * so SDK-owned downloads are tracked independently of app-owned file writers.
+ * A bounded/stoppable UI wait never pretends to cancel the SDK's transfer.
  */
 export function createNativeTranslationRuntime(
   native: Spec | null,
 ): OfflineTranslationRuntime {
   let generation = 0;
   let managing = false;
+  let sdkDownload: Promise<void> | null = null;
+  let waitingDownload: AbortController | null = null;
   let operation: 'downloading' | 'removing' | null = null;
   const listeners = new Set<() => void>();
   function setOperation(next: typeof operation) {
@@ -188,16 +193,23 @@ export function createNativeTranslationRuntime(
         return failure(error, 'modelError');
       }
     },
+    stopDownloadWait() {
+      waitingDownload?.abort();
+    },
     async download(allowCellular) {
       if (!native || !runtime.available)
         return offlineTranslationFailure('unsupported');
       if (managing || running) return offlineTranslationFailure('busy');
       managing = true;
       let started = false;
+      const controller = new AbortController();
+      waitingDownload = controller;
       try {
         // The SDK's durable model registry survives process/runtime recreation.
         // Reopening Reader must not turn an installed model into another transfer.
         const installed = await runtime.status();
+        if (controller.signal.aborted)
+          return offlineTranslationFailure('downloadWaitStopped');
         if (installed.kind === 'left') return installed;
         if (!installed.value.supported)
           return offlineTranslationFailure('unsupported');
@@ -205,16 +217,61 @@ export function createNativeTranslationRuntime(
         started = true;
         generation++;
         setOperation('downloading');
-        const result = await offlineModelDownloads.run(async () => {
+        if (
+          typeof nativeMedia?.getLearningConnectivity === 'function' &&
+          !(await nativeMedia.getLearningConnectivity())
+        )
+          return offlineTranslationFailure('networkUnavailable');
+        if (controller.signal.aborted)
+          return offlineTranslationFailure('downloadWaitStopped');
+        if (!sdkDownload) {
           await close();
-          await native.download(allowCellular);
+          if (controller.signal.aborted)
+            return offlineTranslationFailure('downloadWaitStopped');
+          const transfer = native.download(allowCellular);
+          sdkDownload = transfer;
+          // Track the real SDK task even after the user stops waiting. A retry
+          // rejoins it; there is no duplicate request or fake SDK cancellation.
+          transfer
+            .finally(() => {
+              if (sdkDownload === transfer) sdkDownload = null;
+              listeners.forEach(listener => listener());
+            })
+            .catch(() => {});
+        }
+        const transfer = sdkDownload;
+        return await new Promise<OfflineTranslationResult<void>>(resolve => {
+          let settled = false;
+          const finish = (result: OfflineTranslationResult<void>) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timeout);
+            network?.remove();
+            controller.signal.removeEventListener('abort', stopped);
+            resolve(result);
+          };
+          const stopped = () =>
+            finish(offlineTranslationFailure('downloadWaitStopped'));
+          const timeout = setTimeout(
+            () => finish(offlineTranslationFailure('downloadTimeout')),
+            120_000,
+          );
+          let network: { remove(): void } | undefined;
+          controller.signal.addEventListener('abort', stopped, { once: true });
+          network = nativeMedia?.onLearningConnectivity?.(({ online }) => {
+            if (!online)
+              finish(offlineTranslationFailure('networkUnavailable'));
+          });
+          if (settled) network?.remove();
+          transfer.then(
+            () => finish(success(undefined)),
+            error => finish(failure(error, 'downloadFailed')),
+          );
         });
-        return result.kind === 'completed'
-          ? success(undefined)
-          : leaseFailure(result.kind);
       } catch (error) {
         return failure(error, 'downloadFailed');
       } finally {
+        waitingDownload = null;
         managing = false;
         if (started) {
           generation++;
@@ -225,7 +282,8 @@ export function createNativeTranslationRuntime(
     async remove() {
       if (!native || !runtime.available)
         return offlineTranslationFailure('unsupported');
-      if (managing || running) return offlineTranslationFailure('busy');
+      if (managing || running || sdkDownload)
+        return offlineTranslationFailure('busy');
       managing = true;
       generation++;
       setOperation('removing');

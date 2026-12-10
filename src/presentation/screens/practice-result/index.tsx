@@ -1,3 +1,4 @@
+import type { PronunciationError } from '@/domain/entities/pronunciation/pronunciation';
 import { OfflineTranslationPreview } from '@/presentation/features/offline-translation/preview';
 import type { StaticScreenProps } from '@react-navigation/native';
 import { useNavigation } from '@react-navigation/native';
@@ -114,13 +115,18 @@ function Assessment({
 
 export function PracticeResultScreen({
   route,
-}: StaticScreenProps<{ attemptId: string; assessPronunciation?: boolean }>) {
+}: StaticScreenProps<{
+  attemptId: string;
+  assessPronunciation?: boolean;
+  pronunciationError?: PronunciationError['code'];
+}>) {
   const attemptId = route.params?.attemptId ?? '';
   return (
     <PracticeResultRoute
       key={attemptId}
       attemptId={attemptId}
       assessPronunciation={route.params?.assessPronunciation}
+      pronunciationError={route.params?.pronunciationError}
     />
   );
 }
@@ -128,9 +134,11 @@ export function PracticeResultScreen({
 function PracticeResultRoute({
   attemptId,
   assessPronunciation,
+  pronunciationError,
 }: {
   attemptId: string;
   assessPronunciation?: boolean;
+  pronunciationError?: PronunciationError['code'];
 }) {
   const model = usePracticeResultRoute(attemptId);
   if (model.kind?.kind === 'right') {
@@ -138,6 +146,7 @@ function PracticeResultRoute({
       <SpeakingResultContent
         attemptId={attemptId}
         assessPronunciation={assessPronunciation}
+        pronunciationError={pronunciationError}
       />
     ) : model.kind.value === 'dictation' ? (
       <DictationResultContent attemptId={attemptId} />

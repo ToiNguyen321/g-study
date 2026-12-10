@@ -131,6 +131,5 @@ export const pronunciationModels = createPronunciationModels(
   false,
   // Owner approved an experimental production channel on 2026-12-08.
   // Keep qualityApproved=false; the existing preview flag requires the visible notice.
-  __DEV__ ||
-    (releasePolicy.channel === 'experimental' && releasePolicy.noticeRequired),
+  releasePolicy.channel === 'experimental' && releasePolicy.noticeRequired,
 );

@@ -5,7 +5,6 @@ import type {
   OfflineJob,
   OfflineJobState,
   OfflineModelId,
-  OfflineModelProgress,
   OfflineProgress,
   OfflineVoiceId,
 } from '@/domain/entities/audio/offline-tts';
@@ -22,6 +21,7 @@ import type {
 import { encodeUtf8, sha256Hex } from '@/domain/use-cases/backup/sha256';
 
 import { wavDuration } from './wav';
+import { createModelInstallController } from './model-install-controller';
 
 const right = <T>(value: T) => ({ kind: 'right', value } as const);
 const pipelineVersion = 'kitten-rn-1.2.0-model-0.8-wav24-v1';
@@ -250,6 +250,11 @@ export function createOfflineTts(
     return right({ items, available });
   }
 
+  const downloads = createModelInstallController(
+    (id, repair, progress, signal) =>
+      withMaintenance(() => provider.install(id, repair, progress, signal)),
+  );
+
   return {
     settings: repository.settings,
     models: provider.models,
@@ -258,11 +263,11 @@ export function createOfflineTts(
     storage: repository.storage,
     lessons: repository.listLessons,
     readSentence,
-    install: (
-      id: OfflineModelId,
-      repair: boolean,
-      progress: (update: OfflineModelProgress) => void,
-    ) => withMaintenance(() => provider.install(id, repair, progress)),
+    install: downloads.install,
+    getDownloadSnapshot: downloads.getSnapshot,
+    subscribeDownloads: downloads.subscribe,
+    cancelInstall: downloads.cancel,
+    clearDownloadError: downloads.clearError,
     useModel: (id: OfflineModelId) =>
       withMaintenance(async () => {
         const settings = await repository.settings();

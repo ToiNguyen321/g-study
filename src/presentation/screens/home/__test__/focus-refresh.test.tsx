@@ -13,7 +13,11 @@ const mockDashboard = { today: mockToday };
 const mockLibrary = {};
 jest.mock('@react-navigation/native', () => ({
   useIsFocused: () => mockFocused,
-  useNavigation: () => ({ navigate: jest.fn() }),
+  useNavigation: () => ({
+    navigate: jest.fn(),
+    getParent: () => undefined,
+    isFocused: () => mockFocused,
+  }),
 }));
 jest.mock('@/presentation/hooks/use-dashboard', () => ({
   useDashboard: () => mockDashboard,
@@ -25,6 +29,7 @@ jest.mock('@/app/local-workspace-provider', () => ({
   useLocalWorkspace: () => ({
     profile: { id: 'owner' },
     languageProfile: { id: 'en' },
+    settings: { uiLocale: 'vi', onboardingCompleted: true },
   }),
 }));
 jest.mock('@/presentation/components/material-editor/overlay', () => ({

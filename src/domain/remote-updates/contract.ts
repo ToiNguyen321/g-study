@@ -19,6 +19,12 @@ export type DailyDescriptor = DownloadDescriptor & {
   version: number;
   itemCount: number;
 };
+export type ReminderDescriptor = DownloadDescriptor & {
+  schemaVersion: 1;
+  catalogVersion: string;
+  locale: 'vi-VN';
+  templateCount: number;
+};
 export type AppRelease = {
   latestVersion: string;
   latestBuild: number;
@@ -56,6 +62,7 @@ export type UpdateManifest = {
     packs?: LearningPack[];
   };
   dailyContent?: DailyDescriptor;
+  studyReminders?: ReminderDescriptor;
   announcements: Announcement[];
 };
 export type RemoteItem = {
@@ -135,6 +142,33 @@ function descriptor(value: unknown, cap: number): DownloadDescriptor {
   };
 }
 /** Daily paths stay within the same pinned Assets root; old manifests may omit the descriptor. */
+/** Optional T23 extension: malformed reminder metadata cannot invalidate app policy or learning sections. */
+export function parseReminderDescriptor(
+  value: unknown,
+): ReminderDescriptor | undefined {
+  if (value === undefined) return undefined;
+  try {
+    const d = object(value),
+      result = descriptor(d, 512 * 1024);
+    const version = text(d.catalogVersion, 40);
+    if (
+      d.schemaVersion !== 1 ||
+      d.locale !== 'vi-VN' ||
+      !/^\d+\.\d+\.\d+$/.test(version) ||
+      !result.path.startsWith('study-reminders/vi/')
+    )
+      return undefined;
+    return {
+      ...result,
+      schemaVersion: 1,
+      catalogVersion: version,
+      locale: 'vi-VN',
+      templateCount: integer(d.templateCount, 1, 1000),
+    };
+  } catch {
+    return undefined;
+  }
+}
 function dailyDescriptor(value: unknown): DailyDescriptor {
   const d = object(value),
     result = descriptor(d, 2 * 1024 * 1024);
@@ -327,6 +361,7 @@ export function parseManifest(raw: string): UpdateManifest {
     ...(m.dailyContent === undefined
       ? {}
       : { dailyContent: dailyDescriptor(m.dailyContent) }),
+    studyReminders: parseReminderDescriptor(m.studyReminders),
     announcements,
   };
 }

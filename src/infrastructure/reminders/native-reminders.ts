@@ -4,7 +4,6 @@ import type {
   ReminderPermission,
   ReminderSnapshot,
 } from '@/domain/reminders/reminders';
-import { buildReminderPlan } from '@/domain/reminders/reminders';
 import { reminderStore } from './device-store';
 import {
   deviceTimeZone,
@@ -12,7 +11,7 @@ import {
   reminderChannel,
   reminderCategory,
   reminderAction,
-  reminderIds,
+  isReminderId,
   reminderSource,
 } from './notification-api';
 
@@ -44,7 +43,9 @@ export function createNativeReminders(): ReminderAdapter {
     if (settings.authorizationStatus === sdk.AuthorizationStatus.DENIED) {
       const saved = await reminderStore.read();
       // Android may report denied before its first prompt. Never re-prompt after an explicit attempt.
-      return Platform.OS === 'android' && !saved.permissionAsked
+      return Platform.OS === 'android' &&
+        Number(Platform.Version) >= 33 &&
+        !saved.permissionAsked
         ? 'notDetermined'
         : 'denied';
     }
@@ -71,17 +72,12 @@ export function createNativeReminders(): ReminderAdapter {
       .filter(
         ({ notification }) =>
           p &&
-          reminderIds.some(id => id === notification.id) &&
+          isReminderId(notification.id) &&
           notification.data?.source === reminderSource &&
           notification.data.ownerId === p.ownerId &&
           notification.data.languageProfileId === p.languageProfileId &&
           notification.data.revision === String(p.revision) &&
-          notification.data.actionVersion === '1' &&
-          buildReminderPlan(p).some(
-            slot =>
-              slot.id === notification.id &&
-              notification.data?.localTime === slot.time,
-          ),
+          notification.data.actionVersion === '2',
       )
       .map(item => item.notification.id!);
     return {
@@ -89,16 +85,37 @@ export function createNativeReminders(): ReminderAdapter {
       permission: await permission(),
       scheduledIds,
       pendingError: saved.pendingError,
+      selections: saved.selections ?? [],
+      hasAutoRequestedStudyNotificationPermission:
+        saved.hasAutoRequestedStudyNotificationPermission,
     };
   }
   return {
     read,
-    async requestPermission() {
+    async requestPermission(eligible = () => true, automatic = false) {
       const sdk = await notificationApi();
       if (!sdk) return 'unsupported';
-      if ((await permission()) !== 'notDetermined') return permission();
+      const status = await permission();
+      if (status !== 'notDetermined') return status;
+      if (typeof sdk.default.requestPermission !== 'function')
+        throw new Error('Permission request unavailable.');
       const saved = await reminderStore.read();
-      await reminderStore.write({ ...saved, permissionAsked: true });
+      if (
+        !eligible() ||
+        (automatic && saved.hasAutoRequestedStudyNotificationPermission)
+      )
+        return status;
+      // Mark before invoking, then re-check focus after storage I/O. Losing eligibility does not consume a prompt.
+      await reminderStore.write({
+        ...saved,
+        permissionAsked: true,
+        hasAutoRequestedStudyNotificationPermission:
+          automatic || saved.hasAutoRequestedStudyNotificationPermission,
+      });
+      if (!eligible()) {
+        await reminderStore.write(saved);
+        return status;
+      }
       await sdk.default.requestPermission({
         alert: true,
         sound: true,
@@ -113,8 +130,9 @@ export function createNativeReminders(): ReminderAdapter {
       const saved = await reminderStore.read();
       const current = await read();
       const ownedIds = (await sdk.default.getTriggerNotificationIds()).filter(
-        id => reminderIds.some(owned => owned === id),
+        id => isReminderId(id),
       );
+      const signature = JSON.stringify(plan);
       const expected = current.permission === 'granted' ? plan : [];
       // Rating/foreground reconciliations are normally no-ops. Do not clear a just-delivered
       // reminder or rewrite device files when scope, wall-clock zone and OS schedule still match.
@@ -122,6 +140,7 @@ export function createNativeReminders(): ReminderAdapter {
         !saved.pendingError &&
         saved.zone === deviceTimeZone() &&
         JSON.stringify(saved.preferences) === JSON.stringify(p) &&
+        saved.planSignature === signature &&
         ownedIds.length === expected.length &&
         expected.every(item => current.scheduledIds.includes(item.id))
       )
@@ -132,25 +151,68 @@ export function createNativeReminders(): ReminderAdapter {
         preferences: p,
         pendingError: true,
         zone: deviceTimeZone(),
+        planSignature: signature,
+        selections: [
+          ...(saved.preferences?.ownerId === p.ownerId &&
+          saved.preferences.languageProfileId === p.languageProfileId
+            ? (saved.selections ?? []).filter(
+                item =>
+                  item.at <= Date.now() && item.at >= Date.now() - 7 * 86400000,
+              )
+            : []),
+          ...expected.map(({ id, at, templateId, scenario, target }) => ({
+            id,
+            at,
+            templateId,
+            scenario,
+            target,
+          })),
+        ].slice(-80),
       };
       await reminderStore.write(intent);
+      const sameOwner =
+        saved.preferences?.ownerId === p.ownerId &&
+        saved.preferences?.languageProfileId === p.languageProfileId;
       try {
-        await sdk.default.cancelTriggerNotifications([...reminderIds]);
-        await sdk.default.cancelDisplayedNotifications([...reminderIds]);
+        if (
+          !sameOwner ||
+          !p.studyRemindersEnabled ||
+          current.permission !== 'granted'
+        )
+          await sdk.default.cancelTriggerNotifications(ownedIds);
+        if (
+          !p.studyRemindersEnabled ||
+          (saved.preferences &&
+            (saved.preferences.ownerId !== p.ownerId ||
+              saved.preferences.languageProfileId !== p.languageProfileId))
+        ) {
+          const displayed = await sdk.default.getDisplayedNotifications();
+          await sdk.default.cancelDisplayedNotifications(
+            displayed.map(item => item.id).filter(isReminderId),
+          );
+        }
         if (plan.length && (await permission()) === 'granted') {
-          const actionTitle = p.locale === 'vi' ? 'Ôn tập' : 'Review';
           if (Platform.OS === 'ios') {
             const categories = await sdk.default.getNotificationCategories();
+            const unique = [
+              ...new Map(plan.map(item => [item.target, item])).values(),
+            ];
             await sdk.default.setNotificationCategories([
               ...categories.filter(
-                category => category.id !== reminderCategory,
+                category =>
+                  category.id !== reminderCategory &&
+                  !category.id.startsWith(`${reminderCategory}.`),
               ),
-              {
-                id: reminderCategory,
+              ...unique.map(item => ({
+                id: `${reminderCategory}.${item.target}`,
                 actions: [
-                  { id: reminderAction, title: actionTitle, foreground: true },
+                  {
+                    id: reminderAction,
+                    title: item.actionLabel,
+                    foreground: true,
+                  },
                 ],
-              },
+              })),
             ]);
           }
           if (Platform.OS === 'android')
@@ -174,7 +236,13 @@ export function createNativeReminders(): ReminderAdapter {
                 body: item.body,
                 data: {
                   source: reminderSource,
-                  actionVersion: '1',
+                  actionVersion: '2',
+                  materialId: item.materialId ?? '',
+                  segmentId: item.segmentId ?? '',
+                  contentVersion:
+                    item.contentVersion === undefined
+                      ? ''
+                      : String(item.contentVersion),
                   ownerId: p.ownerId,
                   languageProfileId: p.languageProfileId,
                   revision: String(p.revision),
@@ -187,7 +255,7 @@ export function createNativeReminders(): ReminderAdapter {
                   pressAction: { id: 'default' },
                   actions: [
                     {
-                      title: actionTitle,
+                      title: item.actionLabel,
                       pressAction: {
                         id: reminderAction,
                         launchActivity: 'default',
@@ -199,7 +267,7 @@ export function createNativeReminders(): ReminderAdapter {
                   showTimestamp: false,
                 },
                 ios: {
-                  categoryId: reminderCategory,
+                  categoryId: `${reminderCategory}.${item.target}`,
                   sound: 'default',
                   foregroundPresentationOptions: {
                     banner: false,
@@ -211,18 +279,25 @@ export function createNativeReminders(): ReminderAdapter {
               },
               {
                 type: sdk.TriggerType.TIMESTAMP,
-                timestamp: nextReminderTime(item.time, new Date()),
-                repeatFrequency: sdk.RepeatFrequency.DAILY,
+                timestamp: item.at,
                 alarmManager: { type: sdk.AlarmType.SET },
               },
             );
           }
         }
+        await sdk.default.cancelTriggerNotifications(
+          ownedIds.filter(id => !expected.some(item => item.id === id)),
+        );
         await reminderStore.write({ ...intent, pendingError: false });
       } catch (cause) {
-        // Roll back partial schedules, retain desired preferences and surface the original failure.
+        // Keep valid same-owner schedules on a failed refresh. A scope replacement must never retain old-owner requests.
         try {
-          await sdk.default.cancelTriggerNotifications([...reminderIds]);
+          if (!sameOwner)
+            await sdk.default.cancelTriggerNotifications(
+              (
+                await sdk.default.getTriggerNotificationIds()
+              ).filter(isReminderId),
+            );
         } catch {
           /* pendingError stays true; retry will cancel again. */
         }
@@ -235,7 +310,16 @@ export function createNativeReminders(): ReminderAdapter {
       const sdk = await notificationApi();
       if (!sdk) return;
       if (Platform.OS === 'ios') await Linking.openSettings();
-      else await sdk.default.openNotificationSettings(reminderChannel);
+      else {
+        // Fresh denial has no channel yet. Android cannot open a settings page for a nonexistent channel.
+        const settings = await sdk.default.getNotificationSettings();
+        const channel =
+          settings.authorizationStatus !== sdk.AuthorizationStatus.DENIED &&
+          (await sdk.default.isChannelCreated(reminderChannel))
+            ? reminderChannel
+            : undefined;
+        await sdk.default.openNotificationSettings(channel);
+      }
     },
   };
 }
@@ -244,8 +328,13 @@ export function createNativeReminders(): ReminderAdapter {
 export async function clearDeviceReminders() {
   const sdk = await notificationApi();
   if (sdk) {
-    await sdk.default.cancelTriggerNotifications([...reminderIds]);
-    await sdk.default.cancelDisplayedNotifications([...reminderIds]);
+    await sdk.default.cancelTriggerNotifications(
+      (await sdk.default.getTriggerNotificationIds()).filter(isReminderId),
+    );
+    const displayed = await sdk.default.getDisplayedNotifications();
+    await sdk.default.cancelDisplayedNotifications(
+      displayed.map(item => item.id).filter(isReminderId),
+    );
   }
   await reminderStore.reset();
 }

@@ -2,7 +2,7 @@
 
 <!-- feature-meta:start -->
 ```json
-{"featureId":"T30","specVersion":"0.4.17","ownerTasks":["T30"],"dependsOn":["T21_LEARNING_CONTENT.md","T17_VOCABULARY_IMPORT.md","F08_SETTINGS_BACKUP.md"],"ui":true,"format":3}
+{"featureId":"T30","specVersion":"0.4.18","ownerTasks":["T30"],"dependsOn":["T21_LEARNING_CONTENT.md","T17_VOCABULARY_IMPORT.md","F08_SETTINGS_BACKUP.md"],"ui":true,"format":3}
 ```
 <!-- feature-meta:end -->
 
@@ -246,3 +246,6 @@ Component/state: startup hook điều phối claim có scope app/content, dùng 
 
 
 Làm rõ tên hiển thị theo chủ dự án trong delta0.4.17: mọi wordmark/copy bên trong màn bắt cập nhật và popup phải là **GStudy English** theo PROJECT. **GStudy EN** chỉ là nhãn hệ điều hành/launcher; giữ nguyên applicationId, tên QA launcher và native config.
+
+
+Delta theo yêu cầu chủ dự án 10/12/2026: bỏ gate __DEV__ cho tính năng remote updates/học liệu. Debug và Release cùng có chuông/inbox Home, banner, mục Cập nhật, discovery/download manager, content toast, reconcile/refresh Daily English và remote catalog nhắc học. Các policy/version validation/persistence/claim/privacy và fallback offline giữ nguyên. Đây là bật tính năng trong binary, không cấp quyền publish remote config hay nội dung/artifact. Native dev support/Metro/dev menu vẫn theo build type. Pronunciation dùng cùng explicit experimental policy ở cả hai build, bỏ debug bypass; không đổi qualityApproved/scoring/disclaimer.

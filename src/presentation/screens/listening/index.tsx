@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useStudyInteraction } from '@/presentation/features/analytics/use-study-tracking';
 import type { StaticScreenProps } from '@react-navigation/native';
 import { View } from 'react-native';
@@ -37,7 +37,10 @@ function ListeningContent({ params }: { params: ListeningParams }) {
   useEffect(() => {
     if (model.busy || model.attempt?.status === 'submitted') activity.stop();
   }, [model.busy, model.attempt?.status, activity]);
-  const locked = model.busy !== null || model.confirmMove !== null;
+  const draftLoading = model.mode === 'dictation' && model.draft === null;
+  const locked =
+    model.busy !== null || model.confirmMove !== null || draftLoading;
+  const [playerHeight, setPlayerHeight] = useState(0);
   const { attempt, source } = model;
 
   return (
@@ -83,8 +86,9 @@ function ListeningContent({ params }: { params: ListeningParams }) {
             !model.loadError &&
             !!source &&
             model.mode === 'dictation' &&
-            model.draft?.kind === 'right' &&
-            attempt?.status === 'draft' && (
+            (draftLoading ||
+              (model.draft?.kind === 'right' &&
+                attempt?.status === 'draft')) && (
               <Block gap="sm">
                 <Button
                   t18n="translation.saveDraft"
@@ -143,11 +147,18 @@ function ListeningContent({ params }: { params: ListeningParams }) {
                   testID="listening.mode.dictation"
                 />
               </View>
-              <SampleAudioPlayer
-                onPlaybackChange={activity.playback}
-                key={source.segmentId}
-                source={source}
-              />
+              <View
+                onLayout={event => {
+                  const height = event.nativeEvent.layout.height;
+                  setPlayerHeight(value => Math.max(value, height));
+                }}
+                style={{ minHeight: playerHeight }}
+              >
+                <SampleAudioPlayer
+                  onPlaybackChange={activity.playback}
+                  source={source}
+                />
+              </View>
               {model.mode === 'listen' && (
                 <Button
                   t18n="offlineTts.lesson"
@@ -199,7 +210,14 @@ function ListeningContent({ params }: { params: ListeningParams }) {
               {model.mode === 'dictation' && (
                 <>
                   {!model.draft ? (
-                    <Loading />
+                    <Input
+                      labelKey="listening.answer"
+                      value=""
+                      onChangeText={model.changeAnswer}
+                      multiline
+                      disabled
+                      testID="listening.answer.loading"
+                    />
                   ) : model.draft.kind === 'left' ? (
                     <ErrorState
                       titleKey={dictationErrorKeys[model.draft.error.code]}

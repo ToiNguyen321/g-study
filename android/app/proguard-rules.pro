@@ -1,14 +1,16 @@
-# Add project specific ProGuard rules here.
-# By default, the flags in this file are appended to flags specified
-# in /usr/local/Cellar/android-sdk/24.3.3/tools/proguard/proguard-android.txt
-# You can edit the include path and order by changing the proguardFiles
-# directive in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
-
-# Add any project specific keep options here:
+# App-owned JNI names and SDK reflection boundaries used by Release builds.
+# Keep these narrow: blanket package keeps would disable useful R8 optimization.
 # JNI looks up sherpa API classes by their stable names.
 -keep class com.k2fsa.sherpa.onnx.** { *; }
 # JNI names are intentionally stable across Release shrinking.
 -keep class com.gstudy.PronunciationNativeCore { *; }
+
+# ML Kit discovers these registrars through manifest strings and reflection.
+# Its consumer rule keeps the class names but R8 full mode removes the no-arg
+# constructors; the component registry then cannot provide RemoteModelManager.
+-keep class com.google.mlkit.common.internal.CommonComponentRegistrar {
+    public <init>();
+}
+-keep class com.google.mlkit.nl.translate.NaturalLanguageTranslateRegistrar {
+    public <init>();
+}

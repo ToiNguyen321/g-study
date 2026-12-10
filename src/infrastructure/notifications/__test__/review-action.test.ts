@@ -47,6 +47,9 @@ it('captures only the owned review action, preserving original slot target for s
     revision: 1,
     target: 'today',
     openReview: true,
+    materialId: undefined,
+    segmentId: undefined,
+    contentVersion: undefined,
   });
   jest.mocked(reminderStore.saveTap).mockClear();
   mockForeground({

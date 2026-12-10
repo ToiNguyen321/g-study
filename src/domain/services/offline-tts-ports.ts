@@ -22,6 +22,7 @@ export interface OfflineSpeechProvider {
     id: OfflineModelId,
     repair: boolean,
     onProgress: (progress: OfflineModelProgress) => void,
+    signal?: AbortSignal,
   ): Promise<AudioResult<void>>;
   prepare(id: OfflineModelId): Promise<AudioResult<void>>;
   remove(id: OfflineModelId): Promise<AudioResult<void>>;

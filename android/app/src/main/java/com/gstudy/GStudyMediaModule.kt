@@ -395,6 +395,10 @@ class GStudyMediaModule(private val context: ReactApplicationContext) :
     abandonFocus()
   }
 
+  override fun microphonePermission(promise: Promise) {
+    promise.resolve(if (micAllowed()) "granted" else "denied")
+  }
+
   override fun requestMicrophone(promise: Promise) {
     // React Native presents Android's runtime permission prompt from the UI.
     promise.resolve(if (micAllowed()) "granted" else "denied")
@@ -812,6 +816,33 @@ class GStudyMediaModule(private val context: ReactApplicationContext) :
     }
   }
 
+  override fun downloadVoiceModelFile(url: String, destination: String, maxBytes: Double, promise: Promise) {
+    if (!maxBytes.isFinite() || maxBytes.toLong().toDouble() != maxBytes || maxBytes <= 0 || maxBytes > 200 * 1024 * 1024) {
+      promise.reject("invalid", "Invalid voice model request"); return
+    }
+    try { modelFiles.reserveDownload() } catch (_: Exception) {
+      promise.reject("unavailable", "Model transfer is busy"); return
+    }
+    try { modelIo.execute {
+      try {
+        modelFiles.download(url, "", "", setOf("huggingface.co", "us.aws.cdn.hf.co", "cdn-lfs.huggingface.co", "cdn-lfs-us-1.hf.co", "cdn-lfs-eu-1.hf.co", "cas-bridge.xethub.hf.co", "raw.githubusercontent.com"), maxBytes.toLong(), false, destination)
+        promise.resolve(null)
+      } catch (error: Exception) {
+        val code = if (error is java.io.InterruptedIOException) "timeout" else "downloadFailed"
+        promise.reject(code, "Voice model transfer failed")
+      }
+    } } catch (_: java.util.concurrent.RejectedExecutionException) {
+      modelFiles.releaseDownload(); promise.reject("unavailable", "Model transfer is unavailable")
+    }
+  }
+
+  /** Native link validation is a preflight only; transfer timeouts still cover blocked hosts. */
+  override fun getLearningConnectivity(promise: Promise) {
+    val caps = connectivity.getNetworkCapabilities(connectivity.activeNetwork)
+    promise.resolve(caps?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true &&
+      caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED))
+  }
+
   override fun cancelOfflineModelDownload(promise: Promise) {
     modelFiles.cancel()
     promise.resolve(null)
@@ -929,8 +960,14 @@ class GStudyMediaModule(private val context: ReactApplicationContext) :
       learningNetwork?.let { connectivity.unregisterNetworkCallback(it) }; learningNetwork = null
       if (enabled) {
         val callback = object : android.net.ConnectivityManager.NetworkCallback() {
-          override fun onAvailable(network: android.net.Network) { emitOnLearningConnectivity(com.facebook.react.bridge.Arguments.createMap().apply { putBoolean("online", true) }) }
-          override fun onLost(network: android.net.Network) { emitOnLearningConnectivity(com.facebook.react.bridge.Arguments.createMap().apply { putBoolean("online", false) }) }
+          override fun onAvailable(network: android.net.Network) { emitCurrentConnectivity() }
+          override fun onLost(network: android.net.Network) { emitCurrentConnectivity() }
+          override fun onCapabilitiesChanged(network: android.net.Network, caps: android.net.NetworkCapabilities) { emitCurrentConnectivity() }
+          private fun emitCurrentConnectivity() {
+            val caps = connectivity.getNetworkCapabilities(connectivity.activeNetwork)
+            val online = caps?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true && caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            emitOnLearningConnectivity(com.facebook.react.bridge.Arguments.createMap().apply { putBoolean("online", online) })
+          }
         }
         learningNetwork = callback
         if (Build.VERSION.SDK_INT >= 24) connectivity.registerDefaultNetworkCallback(callback)

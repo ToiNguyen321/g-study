@@ -1,3 +1,4 @@
+import type { PronunciationError } from '@/domain/entities/pronunciation/pronunciation';
 import { useEffect, useState } from 'react';
 
 import { Block } from '@/presentation/components/block';
@@ -14,6 +15,7 @@ import { usePronunciationAssessment } from './hook';
 export function PronunciationAssessmentPanel({
   attemptId,
   requested = false,
+  initialError,
   disabled,
   onActivityChange,
   referenceText,
@@ -23,6 +25,7 @@ export function PronunciationAssessmentPanel({
 }: {
   attemptId: string;
   requested?: boolean;
+  initialError?: PronunciationError['code'];
   disabled: boolean;
   onActivityChange: (busy: boolean) => void;
   referenceText: string;
@@ -35,6 +38,7 @@ export function PronunciationAssessmentPanel({
     attemptId,
     requested,
     disabled || playing,
+    initialError,
   );
   useEffect(() => {
     onActivityChange(model.busy);

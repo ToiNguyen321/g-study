@@ -4,7 +4,12 @@ import { AppState } from 'react-native';
 
 import { useLocalWorkspace } from '@/app/local-workspace-provider';
 import { composeRecording } from '@/di/recording';
-import { pronunciationResources } from '@/di/pronunciation';
+import {
+  pronunciationResources,
+  composePronunciation,
+} from '@/di/pronunciation';
+import type { PronunciationError } from '@/domain/entities/pronunciation/pronunciation';
+import { translate } from '@/locales/i18n';
 import type {
   ReaderLocation,
   ReaderSegment,
@@ -21,7 +26,7 @@ import type {
 
 import { useReader } from '@/presentation/hooks/use-reader';
 
-type Operation = 'start' | 'finish' | 'cancel' | 'play' | 'submit';
+type Operation = 'start' | 'finish' | 'cancel' | 'play' | 'submit' | 'assess';
 export type RecordingParams = { materialId: string; segmentId: string };
 let sessionSequence = 0;
 
@@ -65,6 +70,42 @@ export function useRecordingViewModel({
         languageProfileId: languageProfile.id,
       }),
     [profile.id, languageProfile.id],
+  );
+  const pronunciation = useMemo(
+    () =>
+      composePronunciation({
+        ownerId: profile.id,
+        languageProfileId: languageProfile.id,
+      }),
+    [profile.id, languageProfile.id],
+  );
+  /** The recording CTA owns grading until it settles. Navigation cannot consume
+   * or cancel its one-shot intent before native scoring actually starts. */
+  const openSubmittedResult = useCallback(
+    async (attemptId: string, assess: boolean, signal: AbortSignal) => {
+      let pronunciationError: PronunciationError['code'] | undefined;
+      if (assess) {
+        setBusy('assess');
+        try {
+          const jobId = await pronunciation.createJobId();
+          if (signal.aborted) return;
+          const result = await pronunciation.assess(attemptId, {
+            jobId,
+            summary: translate('pronunciation.savedSummary'),
+            signal,
+          });
+          if (result.kind === 'left') pronunciationError = result.error.code;
+        } catch {
+          pronunciationError = 'engineError';
+        }
+      }
+      if (!signal.aborted)
+        navigation.navigate('PracticeResult', {
+          attemptId,
+          ...(pronunciationError ? { pronunciationError } : {}),
+        });
+    },
+    [navigation, pronunciation],
   );
   const [foreground, setForeground] = useState(
     AppState.currentState !== 'background',
@@ -199,6 +240,7 @@ export function useRecordingViewModel({
         if (signal.aborted) return;
         if (result.kind === 'left') setError(result.error.code);
         else {
+          setCapturing(false);
           setDraft({
             asset: result.value.asset,
             available: true,
@@ -216,11 +258,7 @@ export function useRecordingViewModel({
             );
             if (signal.aborted) return;
             if (saved.kind === 'left') setSubmitError(saved.error);
-            else
-              navigation.navigate('PracticeResult', {
-                attemptId: saved.value.id,
-                assessPronunciation: true,
-              });
+            else await openSubmittedResult(saved.value.id, true, signal);
           }
         }
       } catch {
@@ -233,7 +271,15 @@ export function useRecordingViewModel({
         }
       }
     },
-    [capturing, draft, location, recording, mode, speaking, navigation],
+    [
+      capturing,
+      draft,
+      location,
+      recording,
+      mode,
+      speaking,
+      openSubmittedResult,
+    ],
   );
 
   useEffect(() => {
@@ -278,7 +324,7 @@ export function useRecordingViewModel({
   }, [capturing, playing, focused, foreground, recording, player, finish]);
 
   async function run(
-    operation: Exclude<Operation, 'finish'>,
+    operation: Exclude<Operation, 'finish' | 'assess'>,
     assessPronunciation = false,
   ) {
     const session = current.current;
@@ -312,10 +358,11 @@ export function useRecordingViewModel({
         if (signal.aborted) return;
         if (saved.kind === 'left') setSubmitError(saved.error);
         else
-          navigation.navigate('PracticeResult', {
-            attemptId: saved.value.id,
-            ...(assessPronunciation ? { assessPronunciation: true } : {}),
-          });
+          await openSubmittedResult(
+            saved.value.id,
+            assessPronunciation,
+            signal,
+          );
       } else if (operation === 'start') {
         setInterrupted(false);
         await player.stop(id);

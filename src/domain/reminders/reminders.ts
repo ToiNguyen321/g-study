@@ -1,45 +1,84 @@
-/** Device-local intent. Never export this state or treat an enabled preference as OS permission. */
-export type ReminderPreferences = {
-  ownerId: string;
-  languageProfileId: string;
-  dailyStudyEnabled: boolean;
-  dailyStudyLocalTime: string;
-  reviewEnabled: boolean;
-  reviewLocalTime: string;
+/** Device-local preferences, independent of OS authorization and excluded from learning backups. */
+export type ReminderScope = { ownerId: string; languageProfileId: string };
+/** Internal migration fence; no frequency choice is exposed in Settings. */
+export type ReminderDailyLimit = 1 | 2 | 3;
+export type ReminderTarget =
+  | 'today'
+  | 'translation'
+  | 'speaking'
+  | 'listening'
+  | 'review';
+export type ReminderPreferences = ReminderScope & {
+  studyRemindersEnabled: boolean;
+  studyReminderStartHour: number;
+  studyReminderEndHour: number;
+  studyReminderDailyLimit: ReminderDailyLimit;
   revision: number;
   locale: 'vi' | 'en';
 };
-export type ReminderScope = Pick<
-  ReminderPreferences,
-  'ownerId' | 'languageProfileId'
->;
 export type ReminderPermission =
   | 'notDetermined'
   | 'denied'
   | 'granted'
   | 'unsupported';
-export type ReminderPlan = {
-  id: 'gstudy.reminder.study' | 'gstudy.reminder.review';
-  time: string;
-  target: 'today' | 'review';
-  title: string;
-  body: string;
+/** Only IDs/version travel outside the app; learning text never enters notification payloads. */
+export type ReminderDestination = {
+  target: ReminderTarget;
+  materialId?: string;
+  segmentId?: string;
+  contentVersion?: number;
 };
+export type ReminderSelection = {
+  id: string;
+  at: number;
+  templateId: string;
+  scenario: string;
+  target: ReminderTarget;
+};
+export type ReminderPlan = ReminderDestination &
+  ReminderSelection & {
+    time: string;
+    title: string;
+    body: string;
+    actionLabel: string;
+  };
 export type ReminderSnapshot = {
   preferences: ReminderPreferences | null;
   permission: ReminderPermission;
   scheduledIds: string[];
   pendingError: boolean;
+  selections?: ReminderSelection[];
+  hasAutoRequestedStudyNotificationPermission?: boolean;
 };
-export type ReminderTap = ReminderScope & {
-  /** Explicit action retains the schedule target for validation before opening Review. */
-  openReview?: boolean;
-  revision: number;
-  target: 'today' | 'review';
+export type ReminderTap = ReminderScope &
+  ReminderDestination & {
+    revision: number;
+    /** Compatibility with already delivered T29 v1 actions. */
+    openReview?: boolean;
+  };
+export type ReminderCandidate = ReminderDestination & {
+  target: Exclude<ReminderTarget, 'today'>;
+  completedToday?: boolean;
 };
+/** Owner-provided committed facts. Null progress never means the learner has not studied. */
+export type ReminderContext = ReminderScope & {
+  capturedAt: number;
+  day: string;
+  studiedToday: boolean | null;
+  studiedYesterday: boolean;
+  studiedMinutes: number;
+  goalMinutes: number | null;
+  streakDays: number;
+  dueCount: number;
+  candidates: ReminderCandidate[];
+};
+/** Adapter owns OS I/O; application service owns decisions and serializes all mutations. */
 export interface ReminderAdapter {
   read(): Promise<ReminderSnapshot>;
-  requestPermission(): Promise<ReminderPermission>;
+  requestPermission(
+    eligible?: () => boolean,
+    automatic?: boolean,
+  ): Promise<ReminderPermission>;
   configure(
     preferences: ReminderPreferences,
     plan: ReminderPlan[],
@@ -49,13 +88,47 @@ export interface ReminderAdapter {
 }
 export const validReminderTime = (value: string) =>
   /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+export const isReminderTarget = (value: unknown): value is ReminderTarget =>
+  ['today', 'translation', 'speaking', 'listening', 'review'].some(
+    t => t === value,
+  );
+export function validReminderDailyLimit(
+  value: unknown,
+): value is ReminderDailyLimit {
+  return value === 1 || value === 2 || value === 3;
+}
+/** One source of truth for the displayed cap and scheduler: a short window reduces the daily maximum. */
+export function reminderWindowLimit(
+  startHour: number,
+  endHour: number,
+  dailyLimit: ReminderDailyLimit,
+): number {
+  return Math.min(dailyLimit, Math.floor((endHour - startHour) / 2) + 1);
+}
+/** Whole local hours only; both endpoints are usable reminder hours, outside the quiet period. */
+export const reminderHours = Array.from(
+  { length: 15 },
+  (_, index) => index + 7,
+);
+export function validReminderHour(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= 7 &&
+    value <= 21
+  );
+}
+export function validReminderWindow(start: unknown, end: unknown): boolean {
+  return validReminderHour(start) && validReminderHour(end) && start <= end;
+}
+/** Fresh installs retain enabled intent until the user chooses otherwise, even without permission. */
 export function defaultReminders(scope: ReminderScope): ReminderPreferences {
   return {
     ...scope,
-    dailyStudyEnabled: false,
-    dailyStudyLocalTime: '20:00',
-    reviewEnabled: false,
-    reviewLocalTime: '19:30',
+    studyRemindersEnabled: true,
+    studyReminderStartHour: 8,
+    studyReminderEndHour: 21,
+    studyReminderDailyLimit: 3,
     revision: 0,
     locale: 'vi',
   };
@@ -63,59 +136,23 @@ export function defaultReminders(scope: ReminderScope): ReminderPreferences {
 export function sameReminderScope(a: ReminderScope, b: ReminderScope) {
   return a.ownerId === b.ownerId && a.languageProfileId === b.languageProfileId;
 }
-/** At most two recurring wall-clock slots. Equal times merge; generic copy never contains due counts or learning text. */
-export function buildReminderPlan(p: ReminderPreferences): ReminderPlan[] {
+export function validateReminderPreferences(p: ReminderPreferences) {
   if (
-    !validReminderTime(p.dailyStudyLocalTime) ||
-    !validReminderTime(p.reviewLocalTime)
+    !validReminderWindow(p.studyReminderStartHour, p.studyReminderEndHour) ||
+    !validReminderDailyLimit(p.studyReminderDailyLimit)
   )
-    throw new Error('Invalid reminder time.');
-  const vi = p.locale === 'vi';
-  const merged =
-    p.dailyStudyEnabled &&
-    p.reviewEnabled &&
-    p.dailyStudyLocalTime === p.reviewLocalTime;
-  const result: ReminderPlan[] = [];
-  if (p.dailyStudyEnabled)
-    result.push({
-      id: 'gstudy.reminder.study',
-      time: p.dailyStudyLocalTime,
-      target: 'today',
-      title: 'GStudy English',
-      body: merged
-        ? vi
-          ? 'Đến giờ học và ôn từ vựng.'
-          : 'Time to study and review vocabulary.'
-        : vi
-        ? 'Đến giờ học cùng GStudy English.'
-        : 'Time to study with GStudy English.',
-    });
-  if (p.reviewEnabled && !merged)
-    result.push({
-      id: 'gstudy.reminder.review',
-      time: p.reviewLocalTime,
-      target: 'review',
-      title: 'GStudy English',
-      body: vi ? 'Đến giờ ôn từ vựng.' : 'Time to review vocabulary.',
-    });
-  return result;
+    throw new Error('Invalid reminder settings.');
 }
+/** Authorization alone is not a delivery guarantee. Zero scheduled slots can mean today's goal is done. */
 export function reminderActive(
   snapshot: ReminderSnapshot,
   scope: ReminderScope,
 ) {
-  const p = snapshot.preferences;
-  if (
-    !p ||
-    !sameReminderScope(p, scope) ||
-    snapshot.permission !== 'granted' ||
-    snapshot.pendingError
-  )
-    return false;
-  const plan = buildReminderPlan(p);
   return (
-    plan.length > 0 &&
-    snapshot.scheduledIds.length === plan.length &&
-    plan.every(item => snapshot.scheduledIds.includes(item.id))
+    !!snapshot.preferences &&
+    sameReminderScope(snapshot.preferences, scope) &&
+    snapshot.preferences.studyRemindersEnabled &&
+    snapshot.permission === 'granted' &&
+    !snapshot.pendingError
   );
 }

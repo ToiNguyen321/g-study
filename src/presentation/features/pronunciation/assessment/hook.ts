@@ -18,6 +18,7 @@ export function usePronunciationAssessment(
   attemptId: string,
   requested = false,
   disabled = false,
+  initialError?: PronunciationError['code'],
 ) {
   const navigation = useNavigation();
   const { profile, languageProfile } = useLocalWorkspace();
@@ -32,7 +33,10 @@ export function usePronunciationAssessment(
   const focused = useIsFocused();
   const pending = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<PronunciationError | null>(null);
+  const initialFailure = useRef(initialError);
+  const [error, setError] = useState<PronunciationError | null>(
+    initialError ? { code: initialError } : null,
+  );
   const [revision, setRevision] = useState(0);
   const [foreground, setForeground] = useState(
     AppState.currentState === 'active',
@@ -53,7 +57,7 @@ export function usePronunciationAssessment(
     return () => listener.remove();
   }, []);
   useEffect(() => {
-    setError(null);
+    setError(initialFailure.current ? { code: initialFailure.current } : null);
     if (!focused) pending.current?.abort();
     return () => {
       pending.current?.abort();
@@ -62,6 +66,8 @@ export function usePronunciationAssessment(
   async function assess() {
     if (pending.current || !focused || !foreground || !service.available)
       return;
+    initialFailure.current = undefined;
+    if (initialError) navigation.setParams({ pronunciationError: undefined });
     const controller = new AbortController();
     pending.current = controller;
     setBusy(true);

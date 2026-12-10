@@ -1,3 +1,4 @@
+import { useHomeReminderPermission } from '@/presentation/features/study-reminders/use-home-permission';
 import { Block } from '@/presentation/components/block';
 import { ErrorState } from '@/presentation/components/error-state';
 import { Loading } from '@/presentation/components/loading';
@@ -19,6 +20,7 @@ import { useHomeViewModel } from './hook';
 export function HomeScreen() {
   const model = useHomeViewModel();
   const { summary, error } = model;
+  useHomeReminderPermission(!!summary && !model.loading);
 
   return (
     <ScreenWrapper

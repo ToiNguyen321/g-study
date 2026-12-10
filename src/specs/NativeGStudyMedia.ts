@@ -6,6 +6,12 @@ export interface Spec extends TurboModule {
     online: boolean;
   }>;
   observeLearningConnectivity(enabled: boolean): Promise<void>;
+  getLearningConnectivity(): Promise<boolean>;
+  downloadVoiceModelFile(
+    url: string,
+    destination: string,
+    maxBytes: number,
+  ): Promise<void>;
   downloadLearningText(
     requestId: string,
     url: string,
@@ -39,6 +45,8 @@ export interface Spec extends TurboModule {
   widgetHandleRestore(outcome: string): Promise<string>;
   widgetPublishSnapshot(snapshotJson: string): Promise<string>;
   widgetUpdateQueueMetadata(metadataJson: string): Promise<void>;
+  /** Read-only capability check for suggestions; never presents a permission dialog. */
+  microphonePermission(): Promise<string>;
   requestMicrophone(): Promise<string>;
   recordStart(session: string): Promise<void>;
   recordState(session: string): Promise<string>;

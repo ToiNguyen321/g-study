@@ -695,3 +695,17 @@ Xem [IMPLEMENTATION_STATUS](../IMPLEMENTATION_STATUS.md) cho trạng thái và b
 - Mọi row nghiệp vụ bổ sung ownerId, revision/trường chung theo [Data Contract](../project/DATA_CONTRACT.md); nullable dùng null tại persistence. Cache dedupe không vượt owner scope. Tên targetType/targetId là hợp đồng logic, không yêu cầu đổi tên cột đã tồn tại nếu mapper rõ ràng.
 - Model/voice/phonemizer chỉ từ nguồn nhà cung cấp đã xác minh, pin phiên bản/license, kiểm tra integrity theo metadata/checksum tin cậy nếu có; kiểm tra kích thước tải/giải nén, tài nguyên hỏng/tải dở, giữ model cũ khi cập nhật lỗi. Không dùng URL do bài học cung cấp. Thiếu bằng chứng SDK hoặc integrity cần ghi giới hạn trước go/no-go.
 - Kích hoạt offline generation chỉ khi spike native và kiểm tra model/voice, file WAV, cache/player và offline đạt; không đổi hành vi player/cache cũ khi capability chưa sẵn sàng.
+
+
+### Delta sửa vòng đời tải model · 10/12/2026
+
+- Chặn tải khi native xác nhận không có mạng Internet; mạng có kết nối không chứng minh endpoint tải truy cập được, nên vẫn kiểm tra HTTP và giới hạn chờ. Không tự lặp nhiều lần khi host bị chặn.
+- Một lượt tải model giọng đọc có owner theo hồ sơ, tiến độ/lỗi dùng chung giữa onboarding và Settings. Mở lại Settings phải thấy lượt đang chạy và có nút Hủy; bấm lại cùng model dùng chung lượt, không trả lỗi audio bận giả.
+- Hủy/mất mạng/quá 30 giây không có byte tiến triển (tối đa 5 phút toàn lượt) dừng native download, đợi native settle rồi dọn riêng staging và nhả khóa; không Promise.race để bỏ rơi transfer. Native connect/read timeout 15 giây làm chặn I/O hữu hạn. Giữ gói đã cài, engine và audio có sẵn khi thất bại; không tự chạy tiếp sau cancel.
+- Phân biệt mất mạng, timeout, hủy tải, lỗi HTTP/download và gói khác đang tải; không hướng dẫn tạm dừng tạo audio khi khóa đang do download giữ. Tải thành công vẫn xác minh model/voices/phonemizer trước promotion.
+- AC-27: offline trước khi bấm → báo thiếu mạng, không gọi download; online nhưng endpoint treo → timeout hữu hạn, stop native và giải phóng slot sau settle, retry được.
+- AC-28: đang tải → Hủy hoặc mất mạng → dừng transfer, dọn staging, giữ bản cũ, tải model khác được sau khi đã dừng thật.
+- AC-29: onboarding tải rồi rời màn → Settings thấy cùng owner/progress/Hủy; không tạo transfer trùng và không báo audio busy sai.
+- AC-30: regression timeout/cancel/error/late callbacks và native Release QA ở hồ sơ riêng; không dùng dữ liệu người dùng để gây lỗi mạng hoặc xóa model thử.
+
+Delta bổ sung 10/12/2026: Tải TTS dùng lại native bounded model writer (OkHttp/NSURLSession) có hủy socket thực, timeout và host allowlist cho mọi redirect; không dùng downloader RNFS/SDK có đường redirect thiếu read timeout. URL/layout giữ đúng SDK1.2.0; model/phonemizer vẫn phải khởi tạo hợp lệ trước promote.

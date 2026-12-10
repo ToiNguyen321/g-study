@@ -17,7 +17,8 @@ jest.mock('@/infrastructure/storage/learning-download', () => ({
     throw new Error('offline');
   },
 }));
-// Exercise Release's disabled remote rollout while retaining React's test runtime.
+// Exercise the offline fallback with the content switch explicitly disabled.
+// Product builds now enable it equally; fallback behavior must still be safe.
 // Daily selection, persistence, the screen and navigation all run their real logic.
 jest.mock('@/presentation/features/remote-updates/use-updates', () => ({
   ...jest.requireActual('@/presentation/features/remote-updates/use-updates'),
@@ -26,7 +27,7 @@ jest.mock('@/presentation/features/remote-updates/use-updates', () => ({
 afterAll(() => mockConnection.close());
 afterEach(() => jest.useRealTimers());
 
-test('Home shows the bilingual daily sentence with Release rollout disabled, keeps it through navigation and changes it after midnight offline', async () => {
+test('Home shows the bilingual daily sentence with the content switch disabled, keeps it through navigation and changes it after midnight offline', async () => {
   jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
   jest.setSystemTime(new Date(2026, 11, 9, 23, 59, 59));
   const root = await render(<App />);
