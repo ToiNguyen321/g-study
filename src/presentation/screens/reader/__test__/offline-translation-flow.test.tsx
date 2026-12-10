@@ -84,7 +84,7 @@ test('Reader preserves a manual draft while downloading, then previews and expli
     await act(async () => {
       buttons?.[1]?.onPress?.();
     });
-    expect(mockDownload).toHaveBeenCalledWith(false);
+    expect(mockDownload).toHaveBeenCalledWith(true);
     expect(mockTranslate).not.toHaveBeenCalled();
     expect(findNative(root, 'offlineTranslation.models')).toHaveLength(0);
     expect(

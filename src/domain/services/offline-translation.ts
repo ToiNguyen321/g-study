@@ -29,7 +29,14 @@ export type OfflineTranslationStatus = {
   model: string | null;
   /** Absent when the platform SDK does not expose measured transfer progress. */
   downloadProgress?: DownloadProgress;
-  downloadState?: 'waitingForWifi' | 'waitingForNetwork' | 'downloading';
+  /** Task-owned wall-clock anchor; reopening a modal must not restart elapsed time. */
+  downloadStartedAt?: number;
+  downloadState?:
+    | 'preparing'
+    | 'installing'
+    | 'waitingForWifi'
+    | 'waitingForNetwork'
+    | 'downloading';
 };
 export const offlineTranslationInputLimit = 2_000;
 export const offlineTranslationOutputLimit = 8_000;

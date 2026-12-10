@@ -2,6 +2,9 @@
 // SDK integration is authorized; compile, model and quality gates remain separate.
 package com.gstudy
 
+import android.os.SystemClock
+import android.util.Log
+import com.google.mlkit.common.MlKitException
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.common.LifecycleState
@@ -26,6 +29,9 @@ class GStudyTranslationModule(private val context: ReactApplicationContext) : Na
   private var translator: Translator? = null
   private var direction: String? = null
   private var busy = false
+  private var downloading = false
+  private var downloadTicket = 0L
+  private val progress = TranslationDownloadProgress(context)
   private var sdkTasks = 0
   @Volatile private var invalidated = false
 
@@ -78,20 +84,65 @@ class GStudyTranslationModule(private val context: ReactApplicationContext) : Na
   override fun status(promise: Promise) = execute(promise) {
     observe(manager.isModelDownloaded(vietnamese), promise) { task ->
         if (!task.isSuccessful) promise.reject("modelError", "Translation status unavailable")
-        else promise.resolve(JSONObject().put("supported", !invalidated).put("ready", !invalidated && task.result == true)
-          .put("model", "com.google.mlkit:translate:17.0.3:vi:revision-unknown").toString())
+        else {
+          val json = JSONObject().put("supported", !invalidated).put("ready", !invalidated && task.result == true)
+            .put("model", "com.google.mlkit:translate:17.0.3:vi:revision-unknown")
+          if (downloading && task.result != true) progress.appendTo(json)
+          promise.resolve(json.toString())
+        }
       }
   }
 
   override fun download(allowCellular: Boolean, promise: Promise) = execute(promise) {
     if (busy) { promise.reject("busy", "Translation is busy"); return@execute }
+    prepareDownload(allowCellular, promise)
+  }
+
+  override fun restartDownload(allowCellular: Boolean, promise: Promise) = execute(promise) {
+    if (busy && !downloading) { promise.reject("busy", "Translation is busy"); return@execute }
+    prepareDownload(allowCellular, promise)
+  }
+
+  /** Explicit user download repairs the SDK's stale request through its public
+   * deletion API only when its own registry says the model is absent. Installed
+   * models are reused. Ticket fencing stops a late old callback clearing a new job.
+   */
+  private fun prepareDownload(allowCellular: Boolean, promise: Promise) {
+    val ticket = ++downloadTicket
+    val began = SystemClock.elapsedRealtime()
     busy = true
+    downloading = true
     closeTranslator()
-    val conditions = DownloadConditions.Builder().apply { if (!allowCellular) requireWifi() }.build()
-    observe(manager.download(vietnamese, conditions), promise) { task ->
+    fun finish(error: Exception? = null) {
+      if (ticket != downloadTicket) { promise.reject("cancelled", "Translation download superseded"); return }
       busy = false
-      if (!task.isSuccessful || invalidated) promise.reject("downloadFailed", "Translation model download failed")
+      downloading = false
+      val code = (error as? MlKitException)?.errorCode ?: 0
+      val cause = error?.cause?.javaClass?.simpleName ?: "none"
+      // No URL, token, source text, translation, model file or user identifiers.
+      Log.i(NAME, "download settled ms=${SystemClock.elapsedRealtime() - began} sdkCode=$code cause=$cause success=${error == null}")
+      if (error != null || invalidated) promise.reject("downloadFailed", "Translation model download failed")
       else promise.resolve(null)
+    }
+    Log.i(NAME, "download preparing allowMetered=$allowCellular")
+    observe(manager.isModelDownloaded(vietnamese), promise) { ready ->
+      if (ticket != downloadTicket) { promise.reject("cancelled", "Translation download superseded"); return@observe }
+      if (!ready.isSuccessful) { finish(ready.exception ?: IllegalStateException()); return@observe }
+      Log.i(NAME, "download registry ready=${ready.result == true}")
+      if (ready.result == true) { finish(); return@observe }
+      // Translate 17.0.3 deleteDownloadedModel cancels its pending loader/download
+      // before deleting an absent model. Do not call SDK internals or touch files.
+      observe(manager.deleteDownloadedModel(vietnamese), promise) { cleared ->
+        if (ticket != downloadTicket) { promise.reject("cancelled", "Translation download superseded"); return@observe }
+        if (!cleared.isSuccessful) { finish(cleared.exception ?: IllegalStateException()); return@observe }
+        Log.i(NAME, "download SDK reset completed")
+        progress.begin()
+        val conditions = DownloadConditions.Builder().apply { if (!allowCellular) requireWifi() }.build()
+        Log.i(NAME, "download SDK request started")
+        observe(manager.download(vietnamese, conditions), promise) { task ->
+          finish(if (task.isSuccessful) null else task.exception ?: IllegalStateException())
+        }
+      }
     }
   }
 

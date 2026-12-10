@@ -8,6 +8,8 @@ import { TurboModuleRegistry } from 'react-native';
 export interface Spec extends TurboModule {
   status(): Promise<string>;
   download(allowCellular: boolean): Promise<void>;
+  /** Explicit repair of a stalled Android SDK request; never remove a ready model. */
+  restartDownload(allowCellular: boolean): Promise<void>;
   remove(): Promise<void>;
   translate(
     text: string,

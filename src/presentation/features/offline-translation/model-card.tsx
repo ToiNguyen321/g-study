@@ -65,7 +65,11 @@ export function TranslationModelCard({
             <Loading
               labelKey={
                 model.operation === 'downloading'
-                  ? model.status?.downloadState === 'waitingForWifi'
+                  ? model.status?.downloadState === 'preparing'
+                    ? 'offlineTranslation.preparingDownload'
+                    : model.status?.downloadState === 'installing'
+                    ? 'offlineTranslation.installingModel'
+                    : model.status?.downloadState === 'waitingForWifi'
                     ? 'offlineTranslation.waitingForWifi'
                     : model.status?.downloadState === 'waitingForNetwork'
                     ? 'offlineTranslation.waitingForNetwork'
@@ -76,6 +80,8 @@ export function TranslationModelCard({
             {model.operation === 'downloading' && (
               <DownloadProgressIndicator
                 progress={model.status?.downloadProgress ?? null}
+                startedAt={model.status?.downloadStartedAt}
+                indeterminate
                 testID="offlineTranslation.downloadProgress"
               />
             )}

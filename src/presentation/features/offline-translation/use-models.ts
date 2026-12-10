@@ -95,14 +95,10 @@ export function useTranslationModels() {
         [
           { text: translate('common.cancel'), style: 'cancel' },
           {
-            text: translate('offlineTranslation.wifiOnly'),
+            text: translate('offlineTranslation.download'),
             onPress: () => {
-              void mutate('download', false);
-            },
-          },
-          {
-            text: translate('offlineTranslation.useCellular'),
-            onPress: () => {
+              // User confirms the advertised size; hotspot and cellular Internet
+              // are equally valid. Do not leave an SDK Wi-Fi-only task pending.
               void mutate('download', true);
             },
           },

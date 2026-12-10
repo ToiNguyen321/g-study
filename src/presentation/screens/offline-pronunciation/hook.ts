@@ -121,13 +121,7 @@ export function usePronunciationModels() {
       [
         { text: translate('common.cancel'), style: 'cancel' },
         {
-          text: translate('pronunciation.wifi'),
-          onPress: () => {
-            void execute('install');
-          },
-        },
-        {
-          text: translate('pronunciation.cellular'),
+          text: translate('pronunciation.download'),
           onPress: () => {
             void execute('install', true);
           },

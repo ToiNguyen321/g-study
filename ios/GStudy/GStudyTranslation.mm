@@ -118,6 +118,10 @@ RCT_EXPORT_MODULE(GStudyTranslation)
   if (success && !_invalidated && [self ready]) { if (resolve) resolve(nil); }
   else if (reject) reject(@"downloadFailed", @"Translation model download failed", nil);
 }
+- (void)restartDownload:(BOOL)allowCellular resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject {
+  // Android repair capability only. JS fences this method by platform.
+  reject(@"unsupported", @"SDK download repair unavailable on this platform", nil);
+}
 - (void)download:(BOOL)allowCellular resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject {
   dispatch_async(_worker, ^{
     if (self->_invalidated) { reject(@"unsupported", @"Translation unavailable", nil); return; }

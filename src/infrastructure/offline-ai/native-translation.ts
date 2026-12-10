@@ -55,6 +55,11 @@ export function createNativeTranslationRuntime(
   let generation = 0;
   let managing = false;
   let sdkDownload: Promise<void> | null = null;
+  let sdkAllowsCellular: boolean | null = null;
+  let downloadNeedsRestart = false;
+  let lastDownloadProgressAt = 0;
+  let lastDownloadBytes = 0;
+  let downloadStartedAt: number | undefined;
   let waitingDownload: AbortController | null = null;
   let operation: 'downloading' | 'removing' | null = null;
   const listeners = new Set<() => void>();
@@ -127,6 +132,7 @@ export function createNativeTranslationRuntime(
       if (!native || !runtime.available)
         return success({ supported: false, ready: false, model: null });
       try {
+        const observedDownload = sdkDownload;
         const json = await native.status();
         if (json.length > 1024)
           return offlineTranslationFailure('invalidResponse');
@@ -154,9 +160,14 @@ export function createNativeTranslationRuntime(
           ready: value.ready,
           model: value.model,
         };
+        if (sdkDownload && downloadStartedAt !== undefined) {
+          status.downloadStartedAt = downloadStartedAt;
+        }
         if (
           'downloadState' in value &&
-          (value.downloadState === 'waitingForWifi' ||
+          (value.downloadState === 'preparing' ||
+            value.downloadState === 'installing' ||
+            value.downloadState === 'waitingForWifi' ||
             value.downloadState === 'waitingForNetwork' ||
             value.downloadState === 'downloading')
         ) {
@@ -186,6 +197,14 @@ export function createNativeTranslationRuntime(
               total: progress.total,
               unit: progress.unit,
             };
+            if (
+              sdkDownload &&
+              sdkDownload === observedDownload &&
+              progress.completed > lastDownloadBytes
+            ) {
+              lastDownloadBytes = progress.completed;
+              lastDownloadProgressAt = Date.now();
+            }
           }
         }
         return success(status);
@@ -224,17 +243,34 @@ export function createNativeTranslationRuntime(
           return offlineTranslationFailure('networkUnavailable');
         if (controller.signal.aborted)
           return offlineTranslationFailure('downloadWaitStopped');
-        if (!sdkDownload) {
-          await close();
-          if (controller.signal.aborted)
-            return offlineTranslationFailure('downloadWaitStopped');
-          const transfer = native.download(allowCellular);
+        const restart =
+          !!sdkDownload &&
+          (downloadNeedsRestart || sdkAllowsCellular !== allowCellular) &&
+          Platform.OS === 'android' &&
+          typeof native.restartDownload === 'function';
+        if (!sdkDownload || restart) {
+          if (!restart) {
+            await close();
+            if (controller.signal.aborted)
+              return offlineTranslationFailure('downloadWaitStopped');
+          }
+          const transfer = restart
+            ? native.restartDownload(allowCellular)
+            : native.download(allowCellular);
           sdkDownload = transfer;
-          // Track the real SDK task even after the user stops waiting. A retry
-          // rejoins it; there is no duplicate request or fake SDK cancellation.
+          sdkAllowsCellular = allowCellular;
+          downloadNeedsRestart = false;
+          downloadStartedAt = Date.now();
+          lastDownloadProgressAt = downloadStartedAt;
+          lastDownloadBytes = 0;
+          // Native repair settles the previous SDK task. Its late completion
+          // cannot clear the new request, which remains the sole active flight.
           transfer
             .finally(() => {
-              if (sdkDownload === transfer) sdkDownload = null;
+              if (sdkDownload === transfer) {
+                sdkDownload = null;
+                sdkAllowsCellular = null;
+              }
               listeners.forEach(listener => listener());
             })
             .catch(() => {});
@@ -242,20 +278,32 @@ export function createNativeTranslationRuntime(
         const transfer = sdkDownload;
         return await new Promise<OfflineTranslationResult<void>>(resolve => {
           let settled = false;
+          let progressPoll: ReturnType<typeof setInterval> | undefined;
+          let polling = false;
           const finish = (result: OfflineTranslationResult<void>) => {
             if (settled) return;
             settled = true;
             clearTimeout(timeout);
+            clearInterval(progressPoll);
             network?.remove();
             controller.signal.removeEventListener('abort', stopped);
             resolve(result);
           };
           const stopped = () =>
             finish(offlineTranslationFailure('downloadWaitStopped'));
-          const timeout = setTimeout(
-            () => finish(offlineTranslationFailure('downloadTimeout')),
-            120_000,
-          );
+          // Bound inactivity, not total transfer duration: measured forward
+          // progress keeps a slow healthy download alive beyond two minutes.
+          let timeout: ReturnType<typeof setTimeout>;
+          const checkProgress = () => {
+            const remaining = 120_000 - (Date.now() - lastDownloadProgressAt);
+            if (remaining > 0) {
+              timeout = setTimeout(checkProgress, remaining);
+            } else {
+              downloadNeedsRestart = true;
+              finish(offlineTranslationFailure('downloadTimeout'));
+            }
+          };
+          timeout = setTimeout(checkProgress, 120_000);
           let network: { remove(): void } | undefined;
           controller.signal.addEventListener('abort', stopped, { once: true });
           network = nativeMedia?.onLearningConnectivity?.(({ online }) => {
@@ -263,6 +311,20 @@ export function createNativeTranslationRuntime(
               finish(offlineTranslationFailure('networkUnavailable'));
           });
           if (settled) network?.remove();
+          else {
+            // Task-owned sampling survives modal/screen unmount. Never let a
+            // healthy hidden transfer time out because its UI stopped polling.
+            progressPoll = setInterval(() => {
+              if (polling || settled) return;
+              polling = true;
+              runtime
+                .status()
+                .finally(() => {
+                  polling = false;
+                })
+                .catch(() => {});
+            }, 5000);
+          }
           transfer.then(
             () => finish(success(undefined)),
             error => finish(failure(error, 'downloadFailed')),

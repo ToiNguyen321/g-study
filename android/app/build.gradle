@@ -98,8 +98,8 @@ android {
         applicationId "com.danik.gstudy.en"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        // Play already received code 1; marketing version stays independent of upload codes.
-        versionCode 2
+        // Build 2 already exists; each new Play upload needs a higher code.
+        versionCode 3
         versionName "1.0.0"
     }
     // Build AABs normally, then APKs separately with -PgstudySplitApks=true.

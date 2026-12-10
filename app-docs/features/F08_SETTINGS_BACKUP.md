@@ -132,3 +132,8 @@ Delta input mục tiêu 08/12/2026: tách rõ đơn vị thẻ ôn (1–100 th�
 
 
 Delta 10/12/2026: nhóm Dữ liệu có thêm entry “Xóa dữ liệu người dùng”. Contract/phạm vi xóa, giữ gói offline, xác nhận và recovery do [T31](T31_USER_DATA_DELETION.md) sở hữu; backup/restore F08 hiện hữu giữ hành vi.
+
+
+### Mốc dữ liệu nâng cấp 1.0.0 build 3 (10/12/2026)
+
+Theo yêu cầu chủ dự án, giữ fixture bất biến tại `test-utils/fixtures/upgrades/1.0.0-build3/` (SQLite user_version37, backup schema22), chỉ dữ liệu hư cấu và audio tone tổng hợp, không lấy database/bản ghi trên máy cá nhân. `baseline.json` giữ hash DB/media/migration1–37 và rows ở22 bảng có dữ liệu. Regression `__tests__/UpgradeBaseline.test.ts` copy DB cũ thật sang vùng tạm, chạy production migrator2 lần, so schema với cài mới, bảo toàn row/ID/quan hệ/lịch sử/settings/audio metadata, FK/integrity, media hash và backup snapshot roundtrip. Mốc này không được tái sinh từ schema mới để vượt test; thay đổi nghiệp vụ dữ liệu có chủ đích cần assertion nâng cấp riêng được review. Giữ mốc cũ và thêm mốc theo release sau. Không thay thế QA nâng cấp trên máy, native audio restore hoặc backup cá nhân. Không đưa fixture vào runtime bundle.

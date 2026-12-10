@@ -1,5 +1,5 @@
 import { offlineModelDownloads } from '../model-pack';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { createNativeTranslationRuntime } from '../native-translation';
 import type { Spec } from '@/specs/NativeGStudyTranslation';
 
@@ -35,6 +35,7 @@ test('an uninterruptible translation retains the slot and interactive work prece
     status: async () =>
       JSON.stringify({ supported: true, ready: true, model: 'fixture-sdk' }),
     download: jest.fn(async () => {}),
+    restartDownload: jest.fn(async () => {}),
     remove: jest.fn(async () => {}),
     close: jest.fn(async () => {}),
     translate: async text => {
@@ -106,6 +107,7 @@ test('an installed SDK model is reused after runtime recreation and idle release
     download: jest.fn(async () => {
       ready = true;
     }),
+    restartDownload: jest.fn(async () => {}),
     remove: jest.fn(async () => {
       ready = false;
     }),
@@ -174,6 +176,7 @@ test('Wi-Fi-required failure releases the transfer slot and allows an explicit m
       if (!allowCellular) throw { code: 'wifiRequired' };
       ready = true;
     }),
+    restartDownload: jest.fn(async () => {}),
     remove: jest.fn(async () => {}),
     translate: jest.fn(async () => 'fixture'),
     close: jest.fn(async () => {}),
@@ -209,6 +212,7 @@ test('an SDK download never blocks unrelated app-managed model transfers, stop-w
       announceStart();
       return sdkTask;
     }),
+    restartDownload: jest.fn(async () => {}),
     remove: jest.fn(async () => {}),
     translate: jest.fn(async () => 'fixture'),
     close: jest.fn(async () => {}),
@@ -252,6 +256,7 @@ test('SDK wait times out without falsely cancelling its task or holding another 
     status: async () =>
       JSON.stringify({ supported: true, ready: false, model: 'fixture-vi' }),
     download: jest.fn(() => sdkTask),
+    restartDownload: jest.fn(async () => {}),
     remove: jest.fn(async () => {}),
     translate: jest.fn(async () => 'fixture'),
     close: jest.fn(async () => {}),
@@ -283,6 +288,7 @@ test('an offline device never starts the SDK download', async () => {
     status: async () =>
       JSON.stringify({ supported: true, ready: false, model: 'fixture-vi' }),
     download: jest.fn(async () => {}),
+    restartDownload: jest.fn(async () => {}),
     remove: jest.fn(async () => {}),
     translate: jest.fn(async () => 'fixture'),
     close: jest.fn(async () => {}),
@@ -311,6 +317,7 @@ test('losing connectivity ends the visible SDK wait without blocking another mod
       announceStart();
       return sdkTask;
     }),
+    restartDownload: jest.fn(async () => {}),
     remove: jest.fn(async () => {}),
     translate: jest.fn(async () => 'fixture'),
     close: jest.fn(async () => {}),
@@ -329,4 +336,140 @@ test('losing connectivity ends the visible SDK wait without blocking another mod
   });
   complete();
   await Promise.resolve();
+});
+
+for (const reason of ['timeout', 'network-policy'] as const) {
+  test(`Android retry repairs a ${reason} SDK request and fences its late callback`, async () => {
+    jest.useFakeTimers();
+    const previous = Platform.OS;
+    Platform.OS = 'android';
+    let rejectOld!: (error: unknown) => void;
+    let finishNew!: () => void;
+    const oldTask = new Promise<void>((_, reject) => {
+      rejectOld = reject;
+    });
+    const newTask = new Promise<void>(resolve => {
+      finishNew = resolve;
+    });
+    const native: Spec = {
+      status: async () =>
+        JSON.stringify({ supported: true, ready: false, model: 'fixture-vi' }),
+      download: jest.fn(() => oldTask),
+      restartDownload: jest.fn(() => newTask),
+      remove: jest.fn(async () => {}),
+      translate: jest.fn(async () => 'fixture'),
+      close: jest.fn(async () => {}),
+    };
+    try {
+      const runtime = createNativeTranslationRuntime(native);
+      const first = runtime.download(reason === 'timeout');
+      await jest.advanceTimersByTimeAsync(0);
+      if (reason === 'timeout') await jest.advanceTimersByTimeAsync(120_000);
+      else runtime.stopDownloadWait?.();
+      expect((await first).kind).toBe('left');
+      const retry = runtime.download(true);
+      await jest.advanceTimersByTimeAsync(0);
+      expect(native.restartDownload).toHaveBeenCalledWith(true);
+      // SDK repair cancels the old request; its callback must not release the new flight.
+      rejectOld({ code: 'cancelled' });
+      await jest.advanceTimersByTimeAsync(0);
+      expect(runtime.operation()).toBe('downloading');
+      expect(native.remove).not.toHaveBeenCalled();
+      finishNew();
+      expect(await retry).toEqual({ kind: 'right', value: undefined });
+      expect(runtime.operation()).toBeNull();
+    } finally {
+      Platform.OS = previous;
+      jest.runOnlyPendingTimers();
+      jest.useRealTimers();
+    }
+  });
+}
+
+test('measured byte progress keeps a healthy SDK transfer alive beyond two minutes', async () => {
+  jest.useFakeTimers();
+  let bytes = 0;
+  let finish!: () => void;
+  const task = new Promise<void>(resolve => {
+    finish = resolve;
+  });
+  const native: Spec = {
+    status: async () =>
+      JSON.stringify({
+        supported: true,
+        ready: false,
+        model: 'fixture-vi',
+        downloadState: 'downloading',
+        downloadProgress: { completed: bytes, total: 1000, unit: 'bytes' },
+      }),
+    download: jest.fn(() => task),
+    restartDownload: jest.fn(async () => {}),
+    remove: jest.fn(async () => {}),
+    translate: jest.fn(async () => 'fixture'),
+    close: jest.fn(async () => {}),
+  };
+  try {
+    const runtime = createNativeTranslationRuntime(native);
+    const waiting = runtime.download(true);
+    let settled = false;
+    void waiting.then(() => {
+      settled = true;
+    });
+    await jest.advanceTimersByTimeAsync(100_000);
+    bytes = 100;
+    await runtime.status();
+    await jest.advanceTimersByTimeAsync(100_000);
+    bytes = 200;
+    await runtime.status();
+    expect(settled).toBe(false);
+    expect(runtime.operation()).toBe('downloading');
+    finish();
+    expect(await waiting).toEqual({ kind: 'right', value: undefined });
+  } finally {
+    jest.runOnlyPendingTimers();
+    jest.useRealTimers();
+  }
+});
+
+test('task-owned sampling keeps hidden transfers alive without a mounted screen and retains the original clock', async () => {
+  jest.useFakeTimers();
+  const began = Date.now();
+  let finish!: () => void;
+  const task = new Promise<void>(resolve => {
+    finish = resolve;
+  });
+  const native: Spec = {
+    status: async () =>
+      JSON.stringify({
+        supported: true,
+        ready: false,
+        model: 'fixture-vi',
+        downloadProgress: {
+          completed: Math.min(900, Math.floor((Date.now() - began) / 1000)),
+          total: 1000,
+          unit: 'bytes',
+        },
+      }),
+    download: jest.fn(() => task),
+    restartDownload: jest.fn(async () => {}),
+    remove: jest.fn(async () => {}),
+    translate: jest.fn(async () => 'fixture'),
+    close: jest.fn(async () => {}),
+  };
+  try {
+    const runtime = createNativeTranslationRuntime(native);
+    const pending = runtime.download(true);
+    await jest.advanceTimersByTimeAsync(210_000);
+    // No external status polling or UI subscriber exists during those 210 seconds.
+    expect(runtime.operation()).toBe('downloading');
+    expect(await runtime.status()).toMatchObject({
+      value: { downloadStartedAt: began },
+    });
+    expect(native.download).toHaveBeenCalledTimes(1);
+    finish();
+    expect(await pending).toMatchObject({ kind: 'right' });
+  } finally {
+    jest.runOnlyPendingTimers();
+    jest.useRealTimers();
+  }
 });

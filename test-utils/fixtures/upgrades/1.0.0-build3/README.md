@@ -1,0 +1,9 @@
+# Frozen baseline — Android 1.0.0 build 3
+
+SQLite `user_version=37`, backup schema 22. This is a synthetic upgrade fixture, never phone/user data and never imported by the app. Fictional reading/vocabulary content comes from the approved Store QA fixture; timestamps are fixed at 10 December 2026. Audio is a generated 440Hz tone (one second), not a user recording or pronunciation-quality sample.
+
+`app.sqlite` was created once with the actual migrations in this release, then seeded with 22 populated tables: settings/profile, materials/segments/progress/notes/translations, vocabulary/senses/context/deck/cards/review history, all three practice types and assessments, audio metadata, study goal and seven activity checkpoints. WAV/M4A files match the audio references, sizes and checksums. `baseline.json` pins file hashes, all populated rows and the 37 released migration source hashes.
+
+Do not regenerate/overwrite this fixture when adding a migration. The regression test copies it to a temporary directory and runs the current production migration runner twice, verifies the current schema against a fresh database, historical row preservation, foreign keys/integrity, media checksums and backup snapshot roundtrip. It also rejects changes to the historical migrations. A deliberate contract transformation needs an explicit reviewed upgrade assertion; do not rewrite the old input to make it pass. Add a new versioned baseline for future releases while retaining this one.
+
+Run: `yarn test --runInBand --watchman=false __tests__/UpgradeBaseline.test.ts`. The normal full Jest run also includes it. This protects the represented data paths; it does not replace device upgrade/kill/low-storage QA, native media restore QA or an actual personal backup. Empty/cache/SDK-owned model tables and secrets are not invented as user data.

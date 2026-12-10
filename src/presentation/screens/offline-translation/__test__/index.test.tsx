@@ -46,7 +46,7 @@ jest.mock('@/specs/NativeGStudyTranslation', () => ({
   close: async () => {},
 }));
 
-test('model screen does not preload and follows explicit Wi-Fi confirmation and SDK completion', async () => {
+test('model screen does not preload and follows explicit Internet confirmation and SDK completion', async () => {
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   let finish!: () => void;
   mockDownload.mockImplementationOnce(
@@ -71,7 +71,7 @@ test('model screen does not preload and follows explicit Wi-Fi confirmation and 
     await act(async () => {
       alert.mock.calls[0][2]?.[1]?.onPress?.();
     });
-    expect(mockDownload).toHaveBeenCalledWith(false);
+    expect(mockDownload).toHaveBeenCalledWith(true);
     expect(
       findNative(root, 'offlineTranslation.downloadProgress'),
     ).toHaveLength(1);
@@ -176,7 +176,7 @@ test('ready pack keeps the main screen concise and privacy details accessible on
   expect(mockDownload).toHaveBeenCalledTimes(before);
 });
 
-test('mobile data download requires the explicit cellular choice', async () => {
+test('download on current Internet requires explicit confirmation', async () => {
   mockReady = false;
   const before = mockDownload.mock.calls.length;
   mockDownload.mockImplementationOnce(async () => {
@@ -187,9 +187,9 @@ test('mobile data download requires the explicit cellular choice', async () => {
     const root = await render(<Navigation />);
     await press(findNative(root, 'offlineTranslation.download')[0]);
     expect(mockDownload).toHaveBeenCalledTimes(before);
-    expect(alert.mock.calls[0][2]).toHaveLength(3);
+    expect(alert.mock.calls[0][2]).toHaveLength(2);
     await act(async () => {
-      alert.mock.calls[0][2]?.[2]?.onPress?.();
+      alert.mock.calls[0][2]?.[1]?.onPress?.();
     });
     expect(mockDownload).toHaveBeenLastCalledWith(true);
     expect(findNative(root, 'offlineTranslation.remove')).toHaveLength(1);
@@ -198,7 +198,7 @@ test('mobile data download requires the explicit cellular choice', async () => {
   }
 });
 
-test('Wi-Fi-only rejection clears loading and permits an explicit cellular retry', async () => {
+test('SDK rejection clears loading and permits an explicit Internet retry', async () => {
   mockReady = false;
   mockDownload.mockRejectedValueOnce({ code: 'wifiRequired' });
   mockDownload.mockImplementationOnce(async () => {
@@ -220,7 +220,7 @@ test('Wi-Fi-only rejection clears loading and permits an explicit cellular retry
     ).toHaveLength(0);
     await press(findNative(root, 'offlineTranslation.download')[0]);
     await act(async () => {
-      alert.mock.calls[1][2]?.[2]?.onPress?.();
+      alert.mock.calls[1][2]?.[1]?.onPress?.();
     });
     expect(mockDownload).toHaveBeenLastCalledWith(true);
     expect(findNative(root, 'offlineTranslation.remove')).toHaveLength(1);
