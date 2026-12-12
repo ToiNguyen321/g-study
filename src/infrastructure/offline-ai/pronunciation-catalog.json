@@ -14,63 +14,63 @@
       "bytes": 3208,
       "sha256": "7b354bbe02686386593a4f5bfe72e9968ac6c17d987011f9cb767d7221649638",
       "format": "txt",
-      "url": "https://github.com/ToiNguyen321/g-study/releases/download/pronunciation-en-v1.0.0-799a5b9132ba16250ee292c9d2b092edb9eb10cef0496e7fbeaea4315321d17e/LEXICON-LICENSE.txt"
+      "url": "https://github.com/ToiNguyen321/g-study-assets/releases/download/pronunciation-en-v1.0.0-799a5b9132ba16250ee292c9d2b092edb9eb10cef0496e7fbeaea4315321d17e/LEXICON-LICENSE.txt"
     },
     {
       "name": "LICENSE",
       "bytes": 53279,
       "sha256": "e908bc682ac5112f07d283833f22c88d9dcc2f49fec9ab47aae20dcd9c649910",
       "format": "text",
-      "url": "https://github.com/ToiNguyen321/g-study/releases/download/pronunciation-en-v1.0.0-799a5b9132ba16250ee292c9d2b092edb9eb10cef0496e7fbeaea4315321d17e/LICENSE"
+      "url": "https://github.com/ToiNguyen321/g-study-assets/releases/download/pronunciation-en-v1.0.0-799a5b9132ba16250ee292c9d2b092edb9eb10cef0496e7fbeaea4315321d17e/LICENSE"
     },
     {
       "name": "NOTICE",
       "bytes": 8032,
       "sha256": "d2f785fe0de31ee76dbc744de55546351a5fcfb4224f9fe1988bc125104c4c31",
       "format": "text",
-      "url": "https://github.com/ToiNguyen321/g-study/releases/download/pronunciation-en-v1.0.0-799a5b9132ba16250ee292c9d2b092edb9eb10cef0496e7fbeaea4315321d17e/NOTICE"
+      "url": "https://github.com/ToiNguyen321/g-study-assets/releases/download/pronunciation-en-v1.0.0-799a5b9132ba16250ee292c9d2b092edb9eb10cef0496e7fbeaea4315321d17e/NOTICE"
     },
     {
       "name": "PROVENANCE.json",
       "bytes": 14226,
       "sha256": "af88a58a2a57416c652cb8a26efbba565b640c50b7fe7eb5ffd7f88e6349bc68",
       "format": "json",
-      "url": "https://github.com/ToiNguyen321/g-study/releases/download/pronunciation-en-v1.0.0-799a5b9132ba16250ee292c9d2b092edb9eb10cef0496e7fbeaea4315321d17e/PROVENANCE.json"
+      "url": "https://github.com/ToiNguyen321/g-study-assets/releases/download/pronunciation-en-v1.0.0-799a5b9132ba16250ee292c9d2b092edb9eb10cef0496e7fbeaea4315321d17e/PROVENANCE.json"
     },
     {
       "name": "en.lex.tsv",
       "bytes": 3443388,
       "sha256": "204ca59b5ed927da0ebf7335173db84151b605ea833110d6a1309b5b4acab546",
       "format": "tsv",
-      "url": "https://github.com/ToiNguyen321/g-study/releases/download/pronunciation-en-v1.0.0-799a5b9132ba16250ee292c9d2b092edb9eb10cef0496e7fbeaea4315321d17e/en.lex.tsv"
+      "url": "https://github.com/ToiNguyen321/g-study-assets/releases/download/pronunciation-en-v1.0.0-799a5b9132ba16250ee292c9d2b092edb9eb10cef0496e7fbeaea4315321d17e/en.lex.tsv"
     },
     {
       "name": "en.lts.tsv",
       "bytes": 290562,
       "sha256": "7de9d7556e3505757de4ef01005047c1f58b050f3603c9b78732db10f896ef5e",
       "format": "tsv",
-      "url": "https://github.com/ToiNguyen321/g-study/releases/download/pronunciation-en-v1.0.0-799a5b9132ba16250ee292c9d2b092edb9eb10cef0496e7fbeaea4315321d17e/en.lts.tsv"
+      "url": "https://github.com/ToiNguyen321/g-study-assets/releases/download/pronunciation-en-v1.0.0-799a5b9132ba16250ee292c9d2b092edb9eb10cef0496e7fbeaea4315321d17e/en.lts.tsv"
     },
     {
       "name": "model.onnx",
       "bytes": 52323977,
       "sha256": "b1daf6225cd93a792c7ea2b7159eb8fed11945a38a0af4deaabea06884228308",
       "format": "onnx",
-      "url": "https://github.com/ToiNguyen321/g-study/releases/download/pronunciation-en-v1.0.0-799a5b9132ba16250ee292c9d2b092edb9eb10cef0496e7fbeaea4315321d17e/model.onnx"
+      "url": "https://github.com/ToiNguyen321/g-study-assets/releases/download/pronunciation-en-v1.0.0-799a5b9132ba16250ee292c9d2b092edb9eb10cef0496e7fbeaea4315321d17e/model.onnx"
     },
     {
       "name": "pronunciada-en.bin",
       "bytes": 8930528,
       "sha256": "54b02d86523bcd26d099c570be59d9f4b4bf528fd1be27da49534065525b5415",
       "format": "bin",
-      "url": "https://github.com/ToiNguyen321/g-study/releases/download/pronunciation-en-v1.0.0-799a5b9132ba16250ee292c9d2b092edb9eb10cef0496e7fbeaea4315321d17e/pronunciada-en.bin"
+      "url": "https://github.com/ToiNguyen321/g-study-assets/releases/download/pronunciation-en-v1.0.0-799a5b9132ba16250ee292c9d2b092edb9eb10cef0496e7fbeaea4315321d17e/pronunciada-en.bin"
     },
     {
       "name": "manifest.json",
       "bytes": 2702,
       "sha256": "799a5b9132ba16250ee292c9d2b092edb9eb10cef0496e7fbeaea4315321d17e",
       "format": "json",
-      "url": "https://github.com/ToiNguyen321/g-study/releases/download/pronunciation-en-v1.0.0-799a5b9132ba16250ee292c9d2b092edb9eb10cef0496e7fbeaea4315321d17e/manifest.json"
+      "url": "https://github.com/ToiNguyen321/g-study-assets/releases/download/pronunciation-en-v1.0.0-799a5b9132ba16250ee292c9d2b092edb9eb10cef0496e7fbeaea4315321d17e/manifest.json"
     }
   ]
 }

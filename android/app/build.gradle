@@ -98,9 +98,9 @@ android {
         applicationId "com.danik.gstudy.en"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        // Build 2 already exists; each new Play upload needs a higher code.
-        versionCode 3
-        versionName "1.0.0"
+        // Keep increasing the build code across marketing versions for Android upgrades.
+        versionCode 4
+        versionName "1.0.1"
     }
     // Build AABs normally, then APKs separately with -PgstudySplitApks=true.
     // AGP resource shrinking cannot bundle multiple APK outputs (issue 402800800).

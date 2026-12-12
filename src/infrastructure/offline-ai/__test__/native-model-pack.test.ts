@@ -53,9 +53,9 @@ beforeEach(() => {
   }));
 });
 
-async function installer() {
+async function installer(catalog: readonly PinnedModelPack[] = [pack]) {
   const result = await createNativeModelPackInstaller(
-    [pack],
+    catalog,
     {
       smokeTest: mockSmoke,
       inUse: () => false,
@@ -68,6 +68,27 @@ async function installer() {
 }
 
 describe('installed model integrity', () => {
+  it('reuses the verified installed generation after its download repository changes', async () => {
+    // The installed metadata comes from the old catalog. Hosting is not model identity.
+    const migrated = {
+      ...pack,
+      hosts: ['github.com', 'release-assets.githubusercontent.com'],
+      files: pack.files.map(file => ({
+        ...file,
+        url: `https://github.com/ToiNguyen321/g-study-assets/releases/download/${pack.version}-${pack.revision}/${file.name}`,
+      })),
+    };
+    const models = await installer([migrated]);
+
+    await expect(models.read(pack.id)).resolves.toMatchObject({
+      kind: 'ready',
+      generation: mockGeneration,
+      version: pack.version,
+    });
+    expect(mockHash).toHaveBeenCalled();
+    expect(mockSmoke).not.toHaveBeenCalled();
+  });
+
   it('verifies bytes before reporting ready without opening the engine', async () => {
     const models = await installer();
 

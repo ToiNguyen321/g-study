@@ -38,6 +38,10 @@ E09–E11 cho bản có T14/T15: dùng AC của [T14](T14_OFFLINE_TTS.md), [T15]
 ## Theo dõi triển khai
 Xem [IMPLEMENTATION_STATUS](../IMPLEMENTATION_STATUS.md) cho trạng thái và bằng chứng thực tế; không ghi trùng status trong đặc tả.
 
+### Delta Android 1.0.1 (12/12/2026)
+
+Theo yêu cầu chủ dự án, bản Android tiếp theo dùng `versionName=1.0.1`, `versionCode=4` để nâng cấp từ 1.0.0/build 3; thay giá trị metadata Android tại AC-R01 cho bản này. iOS app/widget giữ version hiện có. Build AAB và APK Release theo lệnh/cấu hình ở trên, giữ signing, R8 và các ABI đã hỗ trợ. Catalog phát âm bundled dùng GitHub Release của `ToiNguyen321/g-study-assets`; giữ nguyên Release/link cũ ở `ToiNguyen321/g-study` cho app đã phát hành. Chỉ build artifact local và commit source; không bao gồm cài thiết bị, push source hoặc upload binary lên Store.
+
 ## Delta Google Play Store Assets (10/12/2026)
 
 Theo yêu cầu chủ dự án: tạo bộ marketing tại `store-assets/google-play/`, dùng hướng mẫu 3 (teal/mint, sách mở + sóng âm, minh họa học tập). Phạm vi chỉ asset/scripts/fixture QA và tài liệu; không đổi UI, theme, logic hoặc tài nguyên launcher đang dùng trong app.

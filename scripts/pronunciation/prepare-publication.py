@@ -8,8 +8,8 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import re
 import shutil
-import subprocess
 
 HERE = Path(__file__).resolve().parent
 
@@ -18,7 +18,11 @@ def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def prepare(release, inference, installer, q4, emulator=None):
+def prepare(release, inference, installer, q4, target_commit, emulator=None):
+    # The asset repository cannot resolve a commit from the app repository.
+    # Require the reviewed destination commit rather than borrowing local HEAD.
+    if not re.fullmatch(r'[a-f0-9]{40}', target_commit):
+        raise ValueError('Expected a full commit SHA from the destination asset repository')
     descriptor = json.loads((release / 'descriptor.json').read_text())
     pinned = json.loads((HERE / 'release-v1.json').read_text())
     if descriptor != pinned:
@@ -65,9 +69,9 @@ def prepare(release, inference, installer, q4, emulator=None):
     names = descriptor['uploadAssets'] + ['descriptor.json', 'SHA256SUMS', sidecar, *evidence,
                                          'license-review.json', 'RELEASE_NOTES.txt']
     plan = {
-        'status': 'awaiting-owner-publication-approval', 'repository': 'ToiNguyen321/g-study',
+        'status': 'awaiting-owner-publication-approval', 'repository': 'ToiNguyen321/g-study-assets',
         'releaseTag': descriptor['releaseTag'], 'releaseTitle': descriptor['releaseTitle'],
-        'targetCommit': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=HERE, text=True).strip(),
+        'targetCommit': target_commit,
         'archive': descriptor['archive'],
         'assets': [{'path': name, 'bytes': (release / name).stat().st_size, 'sha256': sha(release / name)}
                    for name in names if name != 'SHA256SUMS'],
@@ -89,7 +93,10 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ['release', 'inference', 'installer', 'q4']:
         parser.add_argument('--' + name, type=Path, required=True)
+    parser.add_argument('--target-commit', required=True,
+                        help='Reviewed full commit SHA in ToiNguyen321/g-study-assets')
     parser.add_argument('--emulator', type=Path)
     args = parser.parse_args()
     prepare(*(getattr(args, name).resolve() for name in ['release', 'inference', 'installer', 'q4']),
+            target_commit=args.target_commit,
             emulator=args.emulator.resolve() if args.emulator else None)

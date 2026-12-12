@@ -212,7 +212,7 @@ Original upstream NOTICE (retained; lists upstream components, not all shipped h
                 target.writestr(info, path.read_bytes(), compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
         revision = sha((files / 'manifest.json').read_bytes())
         release_tag = 'pronunciation-en-v' + VERSION + '-' + revision
-        release_base = 'https://github.com/ToiNguyen321/g-study/releases/download/' + release_tag
+        release_base = 'https://github.com/ToiNguyen321/g-study-assets/releases/download/' + release_tag
         runtime_files = [{**entry, 'url': release_base + '/' + entry['name']}
                          for entry in entries] + [{'name': 'manifest.json', 'bytes': (files / 'manifest.json').stat().st_size,
                                                    'sha256': revision, 'format': 'json', 'url': release_base + '/manifest.json'}]
