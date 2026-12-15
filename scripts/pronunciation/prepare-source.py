@@ -12,9 +12,9 @@ import shutil
 import tarfile
 import tempfile
 
-REVISION = '255fe7a5da6903eae9f94d690fcc77e9d1125cb7'
-SHA256 = '7ba93d5e35bcde5939a0cb7d2d4774dda024f60ae1b3931baf1f0ec7dc60d8e1'
-SIZE = 66944215
+REVISION = '6e276865024c25e59ea7bd1f4ccf5369aa074fb1'
+SHA256 = '058372fb163dd64280e0bc53c2b40463f9862ba89d7a7bb4ca9453dba2c91c95'
+SIZE = 134373
 PREFIX = f'pronunciada-{REVISION}/'
 
 
@@ -54,6 +54,8 @@ def prepare(archive, output):
                     raise ValueError('Missing source content')
                 with incoming:
                     content = incoming.read().decode('utf-8')
+                if relative == 'cpp/pronunciada/c-api/c-api.h':
+                    content += f'\n#define GSTUDY_PRONUNCIADA_REVISION "{REVISION}"\n'
                 # Rename direct C diagnostics only; fail rather than corrupt a qualified C++ call.
                 if 'std::fprintf' in content:
                     raise ValueError('Qualified logging requires an explicit patch review')
@@ -91,7 +93,8 @@ def prepare(archive, output):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--archive', type=Path, required=True)
+    parser.add_argument('--archive', type=Path,
+                        default=Path(__file__).with_name(f'pronunciada-{REVISION}.tar.gz'))
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     prepare(args.archive, args.output)

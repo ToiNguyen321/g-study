@@ -43,6 +43,15 @@ export function parseEnglishFrontendData(
 ): EnglishFrontendData {
   if (utf8Bytes(lexicon) > 8 * 1024 * 1024 || utf8Bytes(lts) > 1024 * 1024)
     throw new Error('Invalid frontend data size');
+  // A phone including its stress suffix has the same validity everywhere
+  // in this parse. Keep the set local and bounded even for malformed input.
+  const accepted = new Set<string>();
+  const acceptedPhone = (phone: string) => {
+    if (accepted.has(phone)) return true;
+    if (!validPhone(parsePhone(phone).ipa)) return false;
+    if (accepted.size < 512) accepted.add(phone);
+    return true;
+  };
   const words = new Map<string, string[][]>();
   const table = new Map<string, string>();
   const onsets = new Set<string>();
@@ -64,9 +73,7 @@ export function parseEnglishFrontendData(
       !prons.length ||
       prons.length > 32 ||
       prons.some(
-        pron =>
-          pron.length > 100 ||
-          pron.some(phone => !validPhone(parsePhone(phone).ipa)),
+        pron => pron.length > 100 || pron.some(phone => !acceptedPhone(phone)),
       )
     )
       throw new Error('Invalid frontend lexicon');
@@ -84,8 +91,7 @@ export function parseEnglishFrontendData(
       table.has(key) ||
       key.length > 32 ||
       value.length > 200 ||
-      (value &&
-        value.split('_').some(phone => !validPhone(parsePhone(phone).ipa)))
+      (value && value.split('_').some(phone => !acceptedPhone(phone)))
     )
       throw new Error('Invalid LTS data');
     table.set(key, value);

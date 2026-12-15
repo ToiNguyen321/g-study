@@ -45,7 +45,7 @@ if (mode === 'targets') {
       target,
       referenceText: target.text,
       durationMs: entry.durationMs,
-      engineVersion: 'pronunciada-255fe7a5da6903eae9f94d690fcc77e9d1125cb7',
+      engineVersion: 'pronunciada-6e276865024c25e59ea7bd1f4ccf5369aa074fb1',
       artifactVersion: 'pronunciation-en-v1.0.0',
       scoringVersion: 'pronunciada-en-v1-strictness-0.5-frontend-v1',
     });

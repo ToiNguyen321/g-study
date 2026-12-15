@@ -13,7 +13,7 @@ jest.mock('@/specs/NativeGStudyPronunciation', () => ({
   status: async () =>
     JSON.stringify({
       supported: true,
-      engineVersion: 'pronunciada-255fe7a5da6903eae9f94d690fcc77e9d1125cb7',
+      engineVersion: 'pronunciada-6e276865024c25e59ea7bd1f4ccf5369aa074fb1',
     }),
   score: () => mockScore(),
   readFrontend: () => mockReadFrontend(),

@@ -130,6 +130,6 @@ class GStudyPronunciationModule(private val context: ReactApplicationContext) : 
   }
   companion object {
     const val NAME = "GStudyPronunciation"
-    private const val ENGINE = "pronunciada-255fe7a5da6903eae9f94d690fcc77e9d1125cb7"
+    private const val ENGINE = "pronunciada-6e276865024c25e59ea7bd1f4ccf5369aa074fb1"
   }
 }
