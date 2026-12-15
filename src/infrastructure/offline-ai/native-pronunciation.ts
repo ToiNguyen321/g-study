@@ -1,3 +1,4 @@
+import engineLock from '@/assets/pronunciation/engine-lock.json';
 import type { PronunciationError } from '@/domain/entities/pronunciation/pronunciation';
 import { isPronunciationJobId } from '@/domain/entities/pronunciation/pronunciation';
 import type { PronunciationStatus } from '@/domain/services/pronunciation';
@@ -15,7 +16,7 @@ import {
   createPronunciationRuntime,
 } from './pronunciation-runtime';
 
-const engineVersion = 'pronunciada-6e276865024c25e59ea7bd1f4ccf5369aa074fb1';
+const engineVersion = 'pronunciada-' + engineLock.revision;
 const artifactVersion = 'pronunciation-en-v1.0.0';
 const scoringVersion = 'pronunciada-en-v1-strictness-0.5-frontend-v1';
 type Installer = NonNullable<

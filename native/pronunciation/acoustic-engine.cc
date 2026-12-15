@@ -2,18 +2,17 @@
 #include "pronunciada/c-api/c-api.h"
 #include <cmath>
 #include <cstring>
-#include <string_view>
 
 // A checkout may still contain generated sources from an earlier branch.
 #ifndef GSTUDY_PRONUNCIADA_REVISION
 #error "Regenerate vendor/pronunciation/upstream with prepare-source.py"
-#else
-static_assert(std::string_view(GSTUDY_PRONUNCIADA_REVISION) ==
-              "6e276865024c25e59ea7bd1f4ccf5369aa074fb1",
-              "Stale Pronunciada source. Run prepare-source.py and prepare-bindings.py");
 #endif
 
 namespace gstudy {
+const char *AcousticEngine::revision() noexcept {
+  return GSTUDY_PRONUNCIADA_REVISION;
+}
+
 struct AcousticEngine::Impl { const PronunciadaScorer *scorer = nullptr; };
 AcousticEngine::AcousticEngine() : impl_(std::make_unique<Impl>()) {}
 AcousticEngine::~AcousticEngine() { close(); }

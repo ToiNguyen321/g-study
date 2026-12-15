@@ -8,6 +8,10 @@
 #include <vector>
 
 int main(int argc, char **argv) {
+  if (argc == 2 && std::string(argv[1]) == "--version") {
+    std::cout << gstudy::AcousticEngine::revision() << '\n';
+    return 0;
+  }
   if (argc != 5) return 2;
   std::ifstream audio(argv[3], std::ios::binary | std::ios::ate);
   const auto length = audio.tellg();

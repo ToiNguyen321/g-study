@@ -16,18 +16,28 @@ path when changing revisions. Do not move a tree in use by another build.
 set -e
 vendor=vendor/pronunciation
 test -f "$vendor/dependencies/dependency-lock.json"
-if test -d "$vendor/upstream"; then
-  backup=$(mktemp -d "$vendor/previous.XXXXXX")
-  mv "$vendor/upstream" "$backup/upstream"
-  echo "Saved previous source in $backup"
-fi
-python3 scripts/pronunciation/prepare-source.py --output "$vendor/upstream"
+backup=$(mktemp -d "$vendor/previous.XXXXXX")
+python3 scripts/pronunciation/prepare-source.py --output "$backup/prepared"
+for item in upstream bindings GStudyPronunciationCore.podspec; do
+  if test -e "$vendor/$item"; then mv "$vendor/$item" "$backup/"; fi
+done
+echo "Saved previous files in $backup"
+mv "$backup/prepared" "$vendor/upstream"
 python3 scripts/pronunciation/prepare-bindings.py
+python3 scripts/pronunciation/prepare-bindings.py --check
 ```
 
 Run these steps before building Android or installing iOS pods. The extractor checks the
-size and SHA-256 before applying the privacy changes. The compiled worker checks the revision
-from the prepared header. Rebuild the native app after changing the engine.
+size and SHA-256 before applying the privacy changes. Android CMake checks the prepared sources at build
+time. CocoaPods checks both the sources and the copied bindings at install time.
+Run `pod install --project-directory=ios` again after regenerating the files.
+Rebuild the native app after changing the engine.
+
+Both bridges report the revision compiled into the worker. The app checks that
+revision against [engine-lock.json](../../src/assets/pronunciation/engine-lock.json)
+before accessing the model. The QA worker exposes the raw revision via `--version`.
+`smoke-release.py` rejects a mismatch before extracting the ZIP. Test this guard
+with `python3 -B -m unittest discover -s scripts/pronunciation -p 'test_engine_revision.py'`.
 
 ## Reproduce the source archive
 
@@ -40,5 +50,5 @@ git archive --format=tar.gz --prefix="pronunciada-$revision/" -o "pronunciada-$r
 shasum -a 256 "pronunciada-$revision.tar.gz"
 ```
 
-The expected checksum is in `prepare-source.py`. Keep the model release scripts, catalog and
+The expected checksum is in `src/assets/pronunciation/engine-lock.json`. Keep the model release scripts, catalog and
 signed-off metadata on their original revision when only the runtime changes.

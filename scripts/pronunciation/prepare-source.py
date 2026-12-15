@@ -12,9 +12,8 @@ import shutil
 import tarfile
 import tempfile
 
-REVISION = '6e276865024c25e59ea7bd1f4ccf5369aa074fb1'
-SHA256 = '058372fb163dd64280e0bc53c2b40463f9862ba89d7a7bb4ca9453dba2c91c95'
-SIZE = 134373
+LOCK = json.loads((Path(__file__).resolve().parents[2] / 'src/assets/pronunciation/engine-lock.json').read_text())
+REVISION, SHA256, SIZE = LOCK['revision'], LOCK['sha256'], LOCK['size']
 PREFIX = f'pronunciada-{REVISION}/'
 
 

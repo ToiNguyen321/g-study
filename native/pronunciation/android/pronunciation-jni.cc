@@ -9,6 +9,10 @@ void Fail(JNIEnv *env, const char *code) {
   if (!env->ExceptionCheck()) env->ThrowNew(env->FindClass("java/lang/IllegalStateException"), code);
 }
 }
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_gstudy_PronunciationNativeCore_revision(JNIEnv *env, jobject) {
+  return env->NewStringUTF(gstudy::AcousticEngine::revision());
+}
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_gstudy_PronunciationNativeCore_validate(JNIEnv *env, jobject, jstring model, jstring bundle) {
   try {

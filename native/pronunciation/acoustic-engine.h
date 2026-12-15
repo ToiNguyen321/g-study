@@ -15,6 +15,8 @@ struct AcousticResult {
 // these paths or PCM over React Native. One instance belongs to one serial worker.
 class AcousticEngine {
  public:
+  // Read from the compiled worker, even before a model has been opened.
+  static const char *revision() noexcept;
   AcousticEngine();
   ~AcousticEngine();
   AcousticEngine(const AcousticEngine &) = delete;

@@ -72,6 +72,11 @@ def compare(left, right):
 
 
 def smoke(release, candidate, binary, fixtures, work):
+    # Reject stale workers before unpacking the model or touching fixtures.
+    expected = json.loads((ROOT / 'src/assets/pronunciation/engine-lock.json').read_text())['revision']
+    revision = subprocess.check_output([str(binary), '--version'], text=True, timeout=10).strip()
+    if revision != expected:
+        raise ValueError('Unexpected pronunciation worker revision')
     work.mkdir()
     extracted = work / 'from-final-zip'
     descriptor = verify_extract(release, extracted)
@@ -121,7 +126,7 @@ def smoke(release, candidate, binary, fixtures, work):
             raise ValueError('Invalid audio produced an assessment: ' + name)
         negative.append({'id': name, 'exitCode': process.returncode, 'noAssessment': True})
     report = {'status': 'PASS-artifact-inference-not-held-out-acceptance', 'archive': descriptor['archive'],
-              'engineRevision': '6e276865024c25e59ea7bd1f4ccf5369aa074fb1',
+              'engineRevision': revision,
               'runtime': 'ONNX Runtime C 1.30.0, existing iOS Mac Catalyst arm64 slice, CPU, one thread',
               'extraction': 'strict member/byte/hash verification, fresh directory, exact loose-assets parity',
               'comparisons': comparisons, 'appMapper': mapper, 'negativeAudio': negative,

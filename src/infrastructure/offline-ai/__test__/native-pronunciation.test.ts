@@ -1,7 +1,8 @@
+import engineLock from '@/assets/pronunciation/engine-lock.json';
 import { createNativePronunciation } from '../native-pronunciation';
 import type nativePronunciation from '@/specs/NativeGStudyPronunciation';
 
-const engineVersion = 'pronunciada-6e276865024c25e59ea7bd1f4ccf5369aa074fb1';
+const engineVersion = 'pronunciada-' + engineLock.revision;
 function bridge(): NonNullable<typeof nativePronunciation> {
   return {
     status: async () => JSON.stringify({ supported: true, engineVersion }),
@@ -32,17 +33,23 @@ test('malformed native job IDs are refused before any persistence', async () => 
   ).rejects.toMatchObject({ code: 'invalidResult' });
 });
 
-test('rejects a stale native binary before reading model resources', async () => {
-  const native = bridge();
-  native.status = async () =>
-    JSON.stringify({
-      supported: true,
-      engineVersion: 'pronunciada-255fe7a5da6903eae9f94d690fcc77e9d1125cb7',
+test.each([
+  {
+    supported: true,
+    engineVersion: 'pronunciada-255fe7a5da6903eae9f94d690fcc77e9d1125cb7',
+  },
+  { supported: false, engineVersion: '' },
+  { supported: true },
+])(
+  'blocks incompatible native status %j before reading model resources',
+  async status => {
+    const native = bridge();
+    native.status = async () => JSON.stringify(status);
+    const service = createNativePronunciation(native, null, true);
+    expect(await service.resourceStatus()).toMatchObject({
+      supported: false,
+      engineVersion,
     });
-  const service = createNativePronunciation(native, null, true);
-  expect(await service.resourceStatus()).toMatchObject({
-    supported: false,
-    engineVersion,
-  });
-  expect(native.score).not.toHaveBeenCalled();
-});
+    expect(native.score).not.toHaveBeenCalled();
+  },
+);

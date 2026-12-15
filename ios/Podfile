@@ -22,6 +22,8 @@ target 'GStudy' do
   # T25 SDK-managed on-device EN/VI models; no model weights bundled in the app.
   pod 'GoogleMLKit/Translate', '9.0.0'
   # Reproducible source transforms in scripts/pronunciation; reuses the ORT pod above.
+  # CocoaPods builds generated copies. Reject stale sources before integrating them.
+  Pod::Executable.execute_command('python3', [File.expand_path('../scripts/pronunciation/prepare-bindings.py', __dir__), '--check'])
   pod 'GStudyPronunciationCore', :path => '../vendor/pronunciation'
 
   use_react_native!(

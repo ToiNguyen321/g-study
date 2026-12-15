@@ -1,3 +1,4 @@
+import mockEngineLock from '@/assets/pronunciation/engine-lock.json';
 import App from '../../../../../App';
 import { openTestDatabase } from '../../../../../test-utils/open-test-database';
 import { render, findNative, press } from '../../../../../test-utils/render';
@@ -13,7 +14,7 @@ jest.mock('@/specs/NativeGStudyPronunciation', () => ({
   status: async () =>
     JSON.stringify({
       supported: true,
-      engineVersion: 'pronunciada-6e276865024c25e59ea7bd1f4ccf5369aa074fb1',
+      engineVersion: 'pronunciada-' + mockEngineLock.revision,
     }),
   score: () => mockScore(),
   readFrontend: () => mockReadFrontend(),

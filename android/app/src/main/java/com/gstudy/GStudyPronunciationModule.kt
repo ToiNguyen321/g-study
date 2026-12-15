@@ -39,12 +39,18 @@ class GStudyPronunciationModule(private val context: ReactApplicationContext) : 
       }
     } catch (_: java.util.concurrent.RejectedExecutionException) { promise.reject("unsupported", "Pronunciation unavailable") }
   }
-  private fun supported(): Boolean {
-    if (Build.SUPPORTED_ABIS.firstOrNull() != "arm64-v8a") return false
-    return try { if (core == null) core = PronunciationNativeCore(); true } catch (_: LinkageError) { false }
+  // Older libraries may load successfully but lack the revision JNI symbol.
+  private fun engineVersion(): String? {
+    if (Build.SUPPORTED_ABIS.firstOrNull() != "arm64-v8a") return null
+    return try {
+      val worker = core ?: PronunciationNativeCore().also { core = it }
+      "pronunciada-${worker.revision()}"
+    } catch (_: LinkageError) { null }
   }
+  private fun supported() = engineVersion() != null
   override fun status(promise: Promise) = execute(promise) {
-    promise.resolve(JSONObject().put("supported", supported()).put("engineVersion", ENGINE).toString())
+    val version = engineVersion()
+    promise.resolve(JSONObject().put("supported", version != null).put("engineVersion", version ?: "").toString())
   }
   override fun createJobId(promise: Promise) { promise.resolve(java.util.UUID.randomUUID().toString()) }
   override fun validatePack(directory: String, promise: Promise) = execute(promise) {
@@ -130,6 +136,5 @@ class GStudyPronunciationModule(private val context: ReactApplicationContext) : 
   }
   companion object {
     const val NAME = "GStudyPronunciation"
-    private const val ENGINE = "pronunciada-6e276865024c25e59ea7bd1f4ccf5369aa074fb1"
   }
 }

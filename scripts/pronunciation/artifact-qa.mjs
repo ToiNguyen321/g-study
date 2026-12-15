@@ -2,6 +2,12 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { loadQaModule as load, repositoryRoot as root } from './qa-modules.mjs';
 
+const engine = JSON.parse(
+  readFileSync(
+    path.join(root, 'src/assets/pronunciation/engine-lock.json'),
+    'utf8',
+  ),
+);
 const [mode, pack, qa] = process.argv.slice(2);
 if (mode === 'targets') {
   const { parseEnglishFrontendData } = load(
@@ -45,7 +51,7 @@ if (mode === 'targets') {
       target,
       referenceText: target.text,
       durationMs: entry.durationMs,
-      engineVersion: 'pronunciada-6e276865024c25e59ea7bd1f4ccf5369aa074fb1',
+      engineVersion: 'pronunciada-' + engine.revision,
       artifactVersion: 'pronunciation-en-v1.0.0',
       scoringVersion: 'pronunciada-en-v1-strictness-0.5-frontend-v1',
     });

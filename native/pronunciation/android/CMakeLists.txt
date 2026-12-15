@@ -27,3 +27,9 @@ add_subdirectory("${CMAKE_CURRENT_LIST_DIR}/.." "${CMAKE_CURRENT_BINARY_DIR}/pro
 add_library(gstudy_pronunciation SHARED pronunciation-jni.cc)
 target_compile_features(gstudy_pronunciation PRIVATE cxx_std_17)
 target_link_libraries(gstudy_pronunciation PRIVATE gstudy-pronunciation)
+
+# Recheck on incremental builds too, including branch switches with cached CMake.
+add_custom_target(check-pronunciation-source
+  COMMAND python3 "${GSTUDY_ROOT}/scripts/pronunciation/prepare-bindings.py" --source-only
+  VERBATIM)
+add_dependencies(gstudy-pronunciation check-pronunciation-source)

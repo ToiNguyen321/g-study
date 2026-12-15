@@ -81,7 +81,7 @@ RCT_EXPORT_MODULE(GStudyPronunciation)
   return std::make_shared<facebook::react::NativeGStudyPronunciationSpecJSI>(params);
 }
 - (void)status:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject {
-  NSDictionary *status = @{@"supported":@(PronunciationSupported() && !_invalidated.load()), @"engineVersion":@"pronunciada-6e276865024c25e59ea7bd1f4ccf5369aa074fb1"};
+  NSDictionary *status = @{@"supported":@(PronunciationSupported() && !_invalidated.load()), @"engineVersion":[NSString stringWithFormat:@"pronunciada-%s", gstudy::AcousticEngine::revision()]};
   NSData *data = [NSJSONSerialization dataWithJSONObject:status options:0 error:nil];
   resolve([[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding]);
 }
